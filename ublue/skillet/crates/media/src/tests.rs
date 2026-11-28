@@ -62,6 +62,10 @@ fn containers_are_private_share_download_paths_and_hide_secrets() {
         "fixture",
     )
     .unwrap();
+    for category in ["sonarr", "radarr", "lidarr"] {
+        let path = format!("{}/downloads/{category}", CONFIG.files_path);
+        assert!(files.directory_metadata.lock().unwrap().contains_key(&path));
+    }
     let state = files.files.lock().unwrap();
     for app in CONFIG.apps() {
         let quadlet = String::from_utf8_lossy(

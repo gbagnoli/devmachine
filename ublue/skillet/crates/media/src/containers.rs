@@ -1,4 +1,4 @@
-use crate::{bootstrap, App, Config, Credentials, Error, CREDENTIAL};
+use crate::{bootstrap, App, Config, Credentials, DownloadBackend, Error, CREDENTIAL};
 use skillet_core::{
     files::{FileMutationResource, FileReadResource, Ownership, StorageResource},
     system::{AccountLookupResource, PodmanSecretResource, ServiceResource},
@@ -75,6 +75,16 @@ where
         config.music_path.into(),
     ] {
         files.ensure_directory(Path::new(&path), Some(0o2775), &config.ownership())?;
+    }
+    if config.has_backend(DownloadBackend::Putioarr) {
+        let downloads = Path::new(config.files_path).join("downloads");
+        for app in App::LIBRARIES {
+            files.ensure_directory(
+                &downloads.join(app.name()),
+                Some(0o2775),
+                &config.ownership(),
+            )?;
+        }
     }
     for app in config.apps() {
         if app == App::Sabnzbd {
