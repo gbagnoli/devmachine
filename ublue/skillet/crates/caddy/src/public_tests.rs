@@ -576,33 +576,50 @@ fn real_caddy_preparation_and_canonical_alias_configuration_adapts() {
         let sites = sites(&[service.clone()])
             .with_public_dns_mode(mode)
             .unwrap();
-        std::fs::write(&path, sites.render()).unwrap();
-        let output = std::process::Command::new("podman")
-            .args([
-                "run",
-                "--rm",
-                "--network",
-                "none",
-                "--volume",
-                &format!("{}:/etc/caddy/Caddyfile:ro,z", path.display()),
-                "--env",
-                "CF_API_TOKEN=fixture-only",
-                "ghcr.io/caddybuilds/caddy-cloudflare:2",
-                "caddy",
-                "adapt",
-                "--config",
-                "/etc/caddy/Caddyfile",
-                "--adapter",
-                "caddyfile",
-            ])
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
+        let output = adapt_caddyfile(&path, &sites.render());
         let value: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert!(value.to_string().contains("307"));
     }
+}
+
+#[test]
+#[ignore = "requires Podman and the Caddy container image"]
+fn real_caddy_dual_access_configuration_adapts() {
+    let root = tempfile::tempdir().unwrap();
+    let mut files = public_service();
+    files.name = "files".into();
+    files.public_names.clear();
+    files.tailnet_identity = true;
+    let config = sites(&[files]).render_dual_access(&["files"]).unwrap();
+    adapt_caddyfile(&root.path().join("Caddyfile"), &config);
+}
+
+fn adapt_caddyfile(path: &std::path::Path, config: &str) -> std::process::Output {
+    std::fs::write(path, config).unwrap();
+    let output = std::process::Command::new("podman")
+        .args([
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "--volume",
+            &format!("{}:/etc/caddy/Caddyfile:ro,z", path.display()),
+            "--env",
+            "CF_API_TOKEN=fixture-only",
+            "ghcr.io/caddybuilds/caddy-cloudflare:2",
+            "caddy",
+            "adapt",
+            "--config",
+            "/etc/caddy/Caddyfile",
+            "--adapter",
+            "caddyfile",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
 }

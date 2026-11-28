@@ -1682,6 +1682,36 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
         ]
     );
     assert!(DnsInventory::from_sites(&sites, &["plex"]).is_err());
+    let addresses = [
+        "100.64.0.1".parse().unwrap(),
+        "fd7a:115c:a1e0::1".parse().unwrap(),
+    ];
+    let inventory = DnsInventory::from_sites(&sites, donbot.dual_access_services).unwrap();
+    let hosts = inventory.pihole_hosts(&addresses).unwrap();
+    assert_eq!(hosts.len(), 8);
+    assert!(hosts.contains(&"100.64.0.1 files.donbot.ui.example.invalid".into()));
+    assert!(inventory
+        .pihole_hosts(&["192.0.2.1".parse().unwrap()])
+        .is_err());
+    let (oauth, users) = skillet_caddy::dual_access::google_proxy_config(
+        &inventory,
+        &["test@example.invalid".into()],
+    )
+    .unwrap();
+    assert!(oauth.contains("https://auth.donbot.ui.example.invalid/oauth2/callback"));
+    assert_eq!(users, "test@example.invalid\n");
+    let rendered = sites
+        .render_dual_access(donbot.dual_access_services)
+        .unwrap();
+    assert_eq!(rendered.matches("reverse_proxy @dual_public").count(), 3);
+    assert_eq!(rendered.matches("forward_auth @dual_tailnet").count(), 3);
+    assert_eq!(
+        rendered
+            .matches("@login path /oauth2/start /oauth2/callback")
+            .count(),
+        1
+    );
+    assert!(!sites.render().contains("skillet-oauth2-proxy"));
     sites.services[0].aliases.push(inventory.login_hostname);
     assert!(DnsInventory::from_sites(&sites, donbot.dual_access_services).is_err());
 }

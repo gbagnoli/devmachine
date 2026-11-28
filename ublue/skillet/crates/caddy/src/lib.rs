@@ -528,6 +528,16 @@ impl CaddySites {
     }
 
     pub fn render(&self) -> String {
+        self.render_with_dual_access(None)
+    }
+
+    /// Render the pilot only after its isolated OAuth upstream is available.
+    pub fn render_dual_access(&self, services: &[&str]) -> Result<String, CaddyError> {
+        let inventory = dual_access::DnsInventory::from_sites(self, services)?;
+        Ok(self.render_with_dual_access(Some(&inventory)))
+    }
+
+    fn render_with_dual_access(&self, inventory: Option<&dual_access::DnsInventory>) -> String {
         let acme = if self.acme_staging {
             "    acme_ca https://acme-staging-v02.api.letsencrypt.org/directory\n"
         } else {
@@ -550,8 +560,17 @@ impl CaddySites {
             .collect::<Vec<_>>();
         for service in &self.services {
             for hostname in std::iter::once(&service.hostname).chain(&service.aliases) {
-                config.push_str(&render_site(self, service, hostname, &homer_origins));
+                config.push_str(&render_site(
+                    self,
+                    service,
+                    hostname,
+                    &homer_origins,
+                    inventory.filter(|plan| plan.ui_hostnames.contains(hostname)),
+                ));
             }
+        }
+        if let Some(plan) = inventory {
+            config.push_str(&dual_access::render_login_site(&plan.login_hostname));
         }
         config
     }
@@ -562,16 +581,17 @@ fn render_site(
     service: &CaddySite,
     hostname: &str,
     homer_origins: &[String],
+    dual_access: Option<&dual_access::DnsInventory>,
 ) -> String {
     use std::fmt::Write as _;
 
     let mut config = format!("\n{hostname} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    route {{\n        header Strict-Transport-Security \"max-age=31536000\"\n");
-    if service.access == SiteAccess::Tailnet {
+    if service.access == SiteAccess::Tailnet && dual_access.is_none() {
         config.push_str("        @outside_tailnet not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48\n        respond @outside_tailnet \"Access denied by Skillet tailnet policy\" 403\n");
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
     if service.tailnet_identity {
-        render_identity_policy(&mut config, service, hostname, homer_origins);
+        render_identity_policy(&mut config, service, hostname, homer_origins, dual_access);
         if service.anonymous_token_refresh {
             // No application identity/token is minted. NO_AUTH backends ignore
             // this marker; Caddy must authorize every subsequent request too.
@@ -611,6 +631,7 @@ fn render_identity_policy(
     service: &CaddySite,
     hostname: &str,
     homer_origins: &[String],
+    dual_access: Option<&dual_access::DnsInventory>,
 ) {
     use std::fmt::Write as _;
 
@@ -692,7 +713,9 @@ fn render_identity_policy(
     }
     // A trailing '?' clears the inherited application query on the cloned auth
     // request; the backend keeps its original URI.
-    if service.name == "homeassistant" {
+    if let Some(plan) = dual_access {
+        config.push_str(&dual_access::render_auth(hostname, &plan.login_hostname));
+    } else if service.name == "homeassistant" {
         let _ = writeln!(
             config,
             "        @ha_mcp path {}\n        @human_ui not path {}",
