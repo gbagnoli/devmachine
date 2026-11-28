@@ -46,11 +46,11 @@ default_attributes(
   "ssh-hardening" => {
     "ssh" => {
       "client" => {
-        "kex" => "mlkem768x25519-sha256",
+        "kex" => "mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com",
         "cipher" => "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com",
       },
       "server" => {
-        "kex" => "mlkem768x25519-sha256",
+        "kex" => "mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com",
         "cipher" => "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com",
         "allow_tcp_forwarding" => "yes",
         "allow_root_with_key" => true,

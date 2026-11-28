@@ -46,7 +46,7 @@ LogLevel VERBOSE
 
 # Require authenticated encryption and hybrid post-quantum key exchange.
 Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
-KexAlgorithms mlkem768x25519-sha256
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com
 
 # Authentication
 # --------------

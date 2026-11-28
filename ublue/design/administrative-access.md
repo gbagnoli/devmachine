@@ -73,3 +73,15 @@ privileged operation. If kernel expiry is unavailable, use only bounded in-proce
 memory. `skillet auth lock` clears sudo credentials, independently of vault unlock
 and ssh-agent. Other workstation sudo consumers reuse this transport and generic
 purpose-separated kernel cache rather than adding another password mechanism.
+
+## SSH key exchange during the fleet migration
+
+Modern Chef and uCore configurations prefer hybrid ML-KEM and also offer
+`sntrup761x25519-sha512@openssh.com`. Rupik and Boxy use OpenSSH 9.6 and
+configure only the latter in both directions because their configuration parser
+rejects ML-KEM. Both paths require authenticated encryption with
+ChaCha20-Poly1305 or AES-256-GCM.
+
+Remove the temporary Streamlined NTRU Prime exchange from Chef, Skillet and
+ucore-images after both Rupik and Boxy are retired or upgraded and all remaining
+administrative clients can negotiate ML-KEM.

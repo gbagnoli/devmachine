@@ -17,6 +17,12 @@ default_attributes(
 )
 
 override_attributes(
+  "ssh-hardening" => {
+    "ssh" => {
+      "client" => { "kex" => "sntrup761x25519-sha512@openssh.com" },
+      "server" => { "kex" => "sntrup761x25519-sha512@openssh.com" },
+    },
+  },
   "apt" => {
     "unattended_upgrades" => {
       "allowed_origins" => [
