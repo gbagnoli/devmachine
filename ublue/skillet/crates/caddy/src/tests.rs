@@ -865,3 +865,50 @@ fn machine_mcp_scope_exists_only_on_homeassistant_and_preserves_native_auth() {
         assert!(!rendered.contains("request_header -Authorization"));
     }
 }
+
+#[test]
+fn dual_access_apply_isolates_oauth_and_keeps_secrets_out_of_quadlets() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    system
+        .ensure_podman_secret("cloudflare_acme_token", "fixture-token")
+        .unwrap();
+    let mut sites = CaddySites::from_host(
+        "fixture",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &[identity_service(
+            "syncthing",
+            "syncthing",
+            crate::UpstreamTransport::Bridge,
+            8384,
+        )],
+    )
+    .unwrap();
+    sites.tailnet_users = vec!["test@example.invalid".into()];
+    let google = super::dual_access::GoogleCredentials::parse(
+        &serde_json::json!({
+            "client_id": "test.apps.googleusercontent.com",
+            "client_secret": "fixture-private-secret",
+            "cookie_secret": "A".repeat(43)
+        })
+        .to_string(),
+    )
+    .unwrap();
+    super::apply_dual_access(&system, &files, &sites, "fixture", &["syncthing"], &google).unwrap();
+    let state = files.files.lock().unwrap();
+    let proxy =
+        String::from_utf8_lossy(&state["/etc/containers/systemd/skillet-oauth2-proxy.container"]);
+    let caddy = String::from_utf8_lossy(&state["/etc/containers/systemd/caddy.container"]);
+    assert!(proxy.contains("Network=fixture-oauth.network"));
+    assert!(caddy.contains("Network=fixture-oauth.network"));
+    assert!(caddy.contains("Wants=skillet-oauth2-proxy.service"));
+    assert!(
+        proxy.contains("Secret=ui_google_client_secret,type=env,target=OAUTH2_PROXY_CLIENT_SECRET")
+    );
+    assert!(!proxy.contains("PublishPort="));
+    assert!(!proxy.contains("fixture-private-secret"));
+    assert!(!caddy.contains("ui_google_client_secret"));
+}

@@ -1096,8 +1096,45 @@ where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
     F: FileMutationResource + FileReadResource + ?Sized,
 {
-    let (networks, auth_volumes) = backend_resources(system, files, sites, network_name)?;
-    let caddyfile = sites.render();
+    apply_config(system, files, sites, network_name, None)
+}
+
+/// Apply an explicitly configured dual-access pilot after provisioning its auth service.
+pub fn apply_dual_access<S, F>(
+    system: &S,
+    files: &F,
+    sites: &CaddySites,
+    network_name: &str,
+    services: &[&str],
+    google: &dual_access::GoogleCredentials,
+) -> Result<(), CaddyError>
+where
+    S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    let inventory = dual_access::DnsInventory::from_sites(sites, services)?;
+    dual_access::apply_google_proxy(system, files, sites, &inventory, google)?;
+    apply_config(system, files, sites, network_name, Some(&inventory))
+}
+
+fn apply_config<S, F>(
+    system: &S,
+    files: &F,
+    sites: &CaddySites,
+    network_name: &str,
+    dual_access: Option<&dual_access::DnsInventory>,
+) -> Result<(), CaddyError>
+where
+    S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    let (mut networks, auth_volumes) = backend_resources(system, files, sites, network_name)?;
+    let caddyfile = sites.render_with_dual_access(dual_access);
+    if dual_access.is_some() {
+        networks.push(NetworkAttachment::Bridge(
+            private_network(&sites.host, "oauth").unit_name,
+        ));
+    }
     let config_dir = Path::new("/etc/skillet/caddy");
     files.ensure_directory(
         config_dir,
@@ -1111,6 +1148,63 @@ where
         &Ownership::named(Some("root"), Some("root")),
     )?;
 
+    let mut config = PodmanConfig {
+        name: "caddy".to_string(),
+        image: sites.image().to_string(),
+        network_attachments: networks,
+        port_publications: [80, 443]
+            .into_iter()
+            .flat_map(|port| {
+                ["::", "0.0.0.0"].map(|address| PortPublication {
+                    host_address: match address {
+                        "::" => std::net::Ipv6Addr::UNSPECIFIED.into(),
+                        _ => std::net::Ipv4Addr::UNSPECIFIED.into(),
+                    },
+                    host_port: port,
+                    container_port: port,
+                    protocol: PortProtocol::Tcp,
+                })
+            })
+            .collect(),
+        storage_dependency: Some(MountDependency::shared_service_data()),
+        process_identity: ProcessIdentity::ImageDefault,
+        namespace_mapping: None,
+        volumes: state_volumes(),
+        secrets: vec![QuadletSecret {
+            secret_name: "cloudflare_acme_token".to_string(),
+            target: SecretTarget::Environment {
+                env_var_name: "CF_API_TOKEN".to_string(),
+            },
+        }],
+        config_revisions: vec![caddyfile.into_bytes()],
+        extra_config: caddy_unit_options(sites, dual_access.is_some()),
+    };
+    config.volumes.extend(auth_volumes);
+    if sites.services.iter().any(|site| site.name == "homer") {
+        config.volumes.push(Volume {
+            host_path: "/etc/skillet/homer".into(),
+            container_path: "/etc/skillet/homer".into(),
+            // Homer and Caddy share the rendered config and Homer assets.
+            // Use a shared SELinux label so either container can read it.
+            options: Some("ro,z".into()),
+            host_mode: None,
+            host_ownership: None,
+        });
+    }
+    // Preserve the caller's network configuration and let Podman create its
+    // persistent directories on the shared data filesystem.
+    for path in ["/var/lib/data/caddy/data", "/var/lib/data/caddy/config"] {
+        files.ensure_directory(
+            Path::new(path),
+            Some(0o755),
+            &Ownership::named(Some("root"), Some("root")),
+        )?;
+    }
+    skillet_podman::container(system, files, config)?;
+    Ok(())
+}
+
+fn caddy_unit_options(sites: &CaddySites, dual_access: bool) -> BTreeMap<String, Vec<String>> {
     let mut container = BTreeMap::new();
     container.insert(
         "Container".to_string(),
@@ -1145,61 +1239,14 @@ where
             .or_default()
             .extend(cache::container_options());
     }
+    if dual_access {
+        container.entry("Unit".into()).or_default().extend([
+            "Wants=skillet-oauth2-proxy.service".into(),
+            "After=skillet-oauth2-proxy.service".into(),
+        ]);
+    }
     add_host_upstream_dependencies(&mut container, sites);
-    let mut config = PodmanConfig {
-        name: "caddy".to_string(),
-        image: sites.image().to_string(),
-        network_attachments: networks,
-        port_publications: [80, 443]
-            .into_iter()
-            .flat_map(|port| {
-                ["::", "0.0.0.0"].map(|address| PortPublication {
-                    host_address: match address {
-                        "::" => std::net::Ipv6Addr::UNSPECIFIED.into(),
-                        _ => std::net::Ipv4Addr::UNSPECIFIED.into(),
-                    },
-                    host_port: port,
-                    container_port: port,
-                    protocol: PortProtocol::Tcp,
-                })
-            })
-            .collect(),
-        storage_dependency: Some(MountDependency::shared_service_data()),
-        process_identity: ProcessIdentity::ImageDefault,
-        namespace_mapping: None,
-        volumes: state_volumes(),
-        secrets: vec![QuadletSecret {
-            secret_name: "cloudflare_acme_token".to_string(),
-            target: SecretTarget::Environment {
-                env_var_name: "CF_API_TOKEN".to_string(),
-            },
-        }],
-        config_revisions: vec![caddyfile.into_bytes()],
-        extra_config: container,
-    };
-    config.volumes.extend(auth_volumes);
-    if sites.services.iter().any(|site| site.name == "homer") {
-        config.volumes.push(Volume {
-            host_path: "/etc/skillet/homer".into(),
-            container_path: "/etc/skillet/homer".into(),
-            // Homer and Caddy share the rendered config and Homer assets.
-            // Use a shared SELinux label so either container can read it.
-            options: Some("ro,z".into()),
-            host_mode: None,
-            host_ownership: None,
-        });
-    }
-    // Preserve the caller's network configuration and let Podman create its
-    // persistent directories on the shared data filesystem.
-    for path in ["/var/lib/data/caddy/data", "/var/lib/data/caddy/config"] {
-        files.ensure_directory(
-            Path::new(path),
-            Some(0o755),
-            &Ownership::named(Some("root"), Some("root")),
-        )?;
-    }
-    skillet_podman::container(system, files, config)?;
-    Ok(())
+    container
 }
 
 fn add_host_upstream_dependencies(

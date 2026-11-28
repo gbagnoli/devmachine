@@ -196,3 +196,138 @@ code_challenge_method = "S256"
     );
     Ok((config, format!("{}\n", users.join("\n"))))
 }
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GoogleCredentials {
+    client_id: String,
+    client_secret: String,
+    cookie_secret: String,
+}
+
+impl GoogleCredentials {
+    pub fn parse(payload: &str) -> Result<Self, CaddyError> {
+        let credentials: Self =
+            serde_json::from_str(payload).map_err(|_| google_credentials_error())?;
+        if !credentials
+            .client_id
+            .ends_with(".apps.googleusercontent.com")
+            || ![&credentials.client_id, &credentials.client_secret]
+                .into_iter()
+                .all(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic()))
+            || credentials.cookie_secret.len() != 43
+            || !credentials
+                .cookie_secret
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+        {
+            return Err(google_credentials_error());
+        }
+        Ok(credentials)
+    }
+}
+
+fn google_credentials_error() -> CaddyError {
+    CaddyError::InvalidConfiguration("invalid Google OAuth credentials".into())
+}
+
+pub(crate) fn apply_google_proxy<S, F>(
+    system: &S,
+    files: &F,
+    sites: &CaddySites,
+    inventory: &DnsInventory,
+    credentials: &GoogleCredentials,
+) -> Result<(), CaddyError>
+where
+    S: skillet_core::system::AccountLookupResource
+        + skillet_core::system::PodmanSecretResource
+        + skillet_core::system::ServiceResource
+        + ?Sized,
+    F: skillet_core::files::FileMutationResource + skillet_core::files::FileReadResource + ?Sized,
+{
+    use skillet_core::files::Ownership;
+    use skillet_podman::{
+        NetworkAttachment, PodmanConfig, ProcessIdentity, QuadletSecret, SecretTarget, Volume,
+    };
+    use std::{collections::BTreeMap, path::Path};
+
+    let (config, allowlist) = google_proxy_config(inventory, &sites.tailnet_users)?;
+    let network = crate::private_network(&sites.host, "oauth");
+    skillet_podman::ensure_network(system, files, &network)?;
+    let ownership = Ownership::named(Some("root"), Some("root"));
+    let directory = Path::new("/etc/skillet-oauth2-proxy");
+    files.ensure_directory(directory, Some(0o755), &ownership)?;
+    files.ensure_file(
+        &directory.join("oauth2-proxy.cfg"),
+        config.as_bytes(),
+        Some(0o644),
+        &ownership,
+    )?;
+    files.ensure_file(
+        &directory.join("allowed-emails"),
+        allowlist.as_bytes(),
+        Some(0o644),
+        &ownership,
+    )?;
+    let mut secrets = Vec::new();
+    for (name, variable, value) in [
+        (
+            "ui_google_client_id",
+            "OAUTH2_PROXY_CLIENT_ID",
+            &credentials.client_id,
+        ),
+        (
+            "ui_google_client_secret",
+            "OAUTH2_PROXY_CLIENT_SECRET",
+            &credentials.client_secret,
+        ),
+        (
+            "ui_google_cookie_secret",
+            "OAUTH2_PROXY_COOKIE_SECRET",
+            &credentials.cookie_secret,
+        ),
+    ] {
+        system.ensure_podman_secret(name, value)?;
+        secrets.push(QuadletSecret {
+            secret_name: name.into(),
+            target: SecretTarget::Environment {
+                env_var_name: variable.into(),
+            },
+        });
+    }
+    skillet_podman::container(
+        system,
+        files,
+        PodmanConfig {
+            name: "skillet-oauth2-proxy".into(),
+            image: "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6".into(),
+            network_attachments: vec![NetworkAttachment::Bridge(network.unit_name)],
+            port_publications: Vec::new(),
+            storage_dependency: None,
+            process_identity: ProcessIdentity::ImageDefault,
+            namespace_mapping: None,
+            volumes: vec![Volume {
+                host_path: directory.display().to_string(),
+                container_path: directory.display().to_string(),
+                options: Some("ro,Z".into()),
+                host_mode: None,
+                host_ownership: None,
+            }],
+            secrets,
+            config_revisions: vec![config.into_bytes(), allowlist.into_bytes()],
+            extra_config: BTreeMap::from([
+                (
+                    "Container".into(),
+                    vec![
+                        "ContainerName=skillet-oauth2-proxy".into(),
+                        "Exec=--config=/etc/skillet-oauth2-proxy/oauth2-proxy.cfg".into(),
+                        "DropCapability=ALL".into(),
+                        "NoNewPrivileges=true".into(),
+                    ],
+                ),
+                ("Service".into(), vec!["Restart=on-failure".into()]),
+            ]),
+        },
+    )?;
+    Ok(())
+}
