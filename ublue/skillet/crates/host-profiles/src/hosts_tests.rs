@@ -446,7 +446,7 @@ fn profile_capabilities_are_the_authority_for_services_credentials_network_and_s
     assert!(joey
         .services
         .iter()
-        .any(|service| matches!(service.config, ServiceConfig::Pihole)));
+        .any(|service| matches!(service.config, ServiceConfig::Pihole(_))));
 }
 
 #[test]
@@ -851,7 +851,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
         },
         requires_data_mount: false,
         services: vec![HostService {
-            config: ServiceConfig::Pihole,
+            config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::AllInterfaces),
             ui: None,
         }],
     };

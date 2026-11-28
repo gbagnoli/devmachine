@@ -255,9 +255,17 @@ fn add_service_nodes(profile: &HostProfile, nodes: &mut Vec<Node>, has_caddy: bo
             } else {
                 service
             });
+            let prerequisite = if service == "pihole"
+                && !profile.dual_access_services.is_empty()
+                && nodes.iter().any(|node| node.step == Step::TailnetReady)
+            {
+                Step::TailnetReady
+            } else {
+                BASE
+            };
             nodes.push(Node {
                 step: stage,
-                requires: vec![BASE],
+                requires: vec![prerequisite],
             });
             requires.push(stage);
         }

@@ -1,4 +1,5 @@
 pub mod dns;
+mod ingress;
 use skillet_core::files::{
     FileError, FileMutationResource, FileReadResource, Ownership, StorageResource,
 };
@@ -43,6 +44,12 @@ impl WebAuthentication {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DnsExposure {
+    AllInterfaces,
+    TailnetOnly,
+}
+
 pub struct PiholeUser {
     pub uid: Option<u32>,
     pub gid: Option<u32>,
@@ -57,6 +64,7 @@ pub fn apply<S, F>(
     user_config: &PiholeUser,
     authentication: WebAuthentication,
     network_name: String,
+    exposure: DnsExposure,
 ) -> Result<(), PiholeError>
 where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
@@ -142,6 +150,14 @@ where
         vec!["WantedBy=multi-user.target default.target".to_string()],
     );
 
+    if exposure == DnsExposure::TailnetOnly {
+        ingress::install(system, files)?;
+        extra_config.entry("Unit".into()).or_default().extend([
+            format!("Requires={}", ingress::UNIT),
+            format!("After={}", ingress::UNIT),
+        ]);
+    }
+
     skillet_podman::container(
         system,
         files,
@@ -160,6 +176,9 @@ where
         },
     )?;
 
+    if exposure == DnsExposure::AllInterfaces {
+        ingress::retire(system, files)?;
+    }
     Ok(())
 }
 

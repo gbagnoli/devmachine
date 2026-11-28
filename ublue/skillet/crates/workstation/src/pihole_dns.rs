@@ -19,6 +19,8 @@ pub enum Error {
     #[error(transparent)]
     Cloudflare(#[from] crate::cloudflare::CloudflareError),
     #[error(transparent)]
+    Caddy(#[from] skillet_caddy::CaddyError),
+    #[error(transparent)]
     Guest(#[from] skillet_vm::Error),
 }
 pub fn prefix(policy: ProvisioningPolicy) -> String {
@@ -154,9 +156,9 @@ pub fn deliver(
     guest: &impl skillet_vm::transport::GuestTransport,
     activation: skillet_vm::credential::ActivationPolicy,
 ) -> Result<(), Error> {
-    if !skillet_hosts::profile_for_name(host).is_some_and(|p| p.supports_service("pihole")) {
-        return Err(Error::Entry("host does not select Pi-hole".into()));
-    }
+    let profile = skillet_hosts::profile_for_name(host)
+        .filter(|p| p.supports_service("pihole"))
+        .ok_or_else(|| Error::Entry("host does not select Pi-hole".into()))?;
     let zone_id = vault
         .get(&policy.cloudflare_zone_entry())?
         .ok_or_else(|| Error::Entry(policy.cloudflare_zone_entry()))?;
@@ -167,9 +169,48 @@ pub fn deliver(
     if zone.id != zone_id {
         return Err(Error::Entry(policy.cloudflare_zone_entry()));
     }
-    let input = input(policy, &zone.name, &vault.entry_paths(), &|path, field| {
+    let mut input = input(policy, &zone.name, &vault.entry_paths(), &|path, field| {
         vault.get_field(path, field)
     })?;
+    let google_path = format!(
+        "skillet/environments/{}/hosts/{host}/google/oauth",
+        policy.vault_name()
+    );
+    if !profile.dual_access_services.is_empty() && vault.entry_paths().contains(&google_path) {
+        let prefix = vault.get(&policy.ui_domain_entry())?;
+        let domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
+        let sites = skillet_caddy::CaddySites::from_host_with_zone(
+            host,
+            &skillet_caddy::UiEnvironment {
+                ui_domain: domain,
+                acme_staging: policy.acme_staging(),
+            },
+            &profile.ui_services(),
+            Some(&zone.name),
+        )?;
+        let inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
+            &sites,
+            profile.dual_access_services,
+        )?;
+        let output = guest.execute(
+            &skillet_vm::transport::GuestCommand {
+                program: "/usr/bin/sudo",
+                arguments: &["-n", "podman", "exec", "tailscale", "tailscale", "ip"],
+            },
+            None,
+        )?;
+        if !output.status.success() {
+            return Err(Error::Entry(
+                "could not read guest tailnet addresses".into(),
+            ));
+        }
+        let addresses = String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(str::parse::<IpAddr>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| Error::Entry("invalid guest tailnet address".into()))?;
+        append_pilot_records(&mut input, inventory, addresses)?;
+    }
     skillet_vm::credential::install(
         guest,
         host,
@@ -180,6 +221,24 @@ pub fn deliver(
     )?;
     Ok(())
 }
+fn append_pilot_records(
+    input: &mut Input,
+    inventory: skillet_caddy::dual_access::DnsInventory,
+    addresses: Vec<IpAddr>,
+) -> Result<(), Error> {
+    inventory.pihole_hosts(&addresses)?;
+    input.records.push(Record {
+        names: inventory
+            .ui_hostnames
+            .into_iter()
+            .chain([inventory.login_hostname])
+            .collect(),
+        addresses,
+    });
+    input.validate()?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "pihole_dns/tests.rs"]
 mod tests;

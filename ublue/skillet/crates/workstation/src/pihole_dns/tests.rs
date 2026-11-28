@@ -123,3 +123,32 @@ fn misspelled_collection_group_is_an_error_instead_of_silent_empty_inventory() {
         Err(Error::Entry(_))
     ));
 }
+
+#[test]
+fn pilot_dns_preserves_existing_entries_and_rejects_conflicts() {
+    let inventory = || skillet_caddy::dual_access::DnsInventory {
+        suffix: "fixture.ui.example.invalid".into(),
+        login_hostname: "auth.fixture.ui.example.invalid".into(),
+        ui_hostnames: ["files.fixture.ui.example.invalid".into()].into(),
+    };
+    let addresses = vec![
+        "100.64.0.1".parse().unwrap(),
+        "fd7a:115c:a1e0::1".parse().unwrap(),
+    ];
+    let mut input = skillet_pihole::dns::Input {
+        version: 1,
+        records: vec![skillet_pihole::dns::Record {
+            names: vec!["printer.lan.example.invalid".into()],
+            addresses: vec!["192.0.2.1".parse().unwrap()],
+        }],
+    };
+    super::append_pilot_records(&mut input, inventory(), addresses.clone()).unwrap();
+    let hosts = input.hosts().unwrap();
+    assert_eq!(hosts.len(), 3);
+    assert!(hosts
+        .iter()
+        .any(|line| line == "192.0.2.1 printer.lan.example.invalid"));
+    assert!(hosts.iter().any(|line| line
+        == "100.64.0.1 files.fixture.ui.example.invalid auth.fixture.ui.example.invalid"));
+    assert!(super::append_pilot_records(&mut input, inventory(), addresses).is_err());
+}

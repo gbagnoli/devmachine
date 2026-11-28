@@ -64,7 +64,7 @@ pub enum ServiceConfig {
         staging_calendar: &'static str,
         reboot_calendar: &'static str,
     },
-    Pihole,
+    Pihole(skillet_pihole::DnsExposure),
     Syncthing {
         instance: skillet_syncthing::Instance,
         files_path: &'static str,
@@ -146,7 +146,7 @@ impl HostService {
             ServiceConfig::Kexec => "kexec",
             ServiceConfig::NormalReboot => "reboot",
             ServiceConfig::WeeklyReboot { .. } => "weekly-reboot",
-            ServiceConfig::Pihole => "pihole",
+            ServiceConfig::Pihole(_) => "pihole",
             ServiceConfig::Syncthing { instance, .. } => instance.name(),
             ServiceConfig::FileBrowser { .. } => "filebrowser",
             ServiceConfig::Homer => "homer",
@@ -239,7 +239,7 @@ impl HostService {
                 credential: super::CLOUDFLARE_DDNS_CONFIG_CREDENTIAL,
                 unit: "cloudflare-ddns.service",
             }],
-            ServiceConfig::Pihole => {
+            ServiceConfig::Pihole(_) => {
                 let mut consumers = vec![CredentialConsumer {
                     credential: skillet_pihole::dns::CREDENTIAL,
                     unit: skillet_pihole::dns::UNIT,
@@ -470,14 +470,14 @@ impl HostProfile {
     pub fn requires_pihole_dns_listener_policy(&self) -> bool {
         self.services
             .iter()
-            .any(|service| matches!(service.config, ServiceConfig::Pihole))
+            .any(|service| matches!(service.config, ServiceConfig::Pihole(_)))
     }
 
     pub fn requires_service_network(&self) -> bool {
         self.services.iter().any(|service| {
             matches!(
                 service.config,
-                ServiceConfig::Pihole
+                ServiceConfig::Pihole(_)
                     | ServiceConfig::Syncthing { .. }
                     | ServiceConfig::Ddns { .. }
             ) || service.ui.is_some()
@@ -657,7 +657,7 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
             listeners: Vec::new(),
             health_probe: None,
         },
-        ServiceConfig::Pihole => AcceptanceService {
+        ServiceConfig::Pihole(_) => AcceptanceService {
             unit: "pihole.service".into(),
             container: Some("pihole".into()),
             network_mode: Some(service.backend_network(profile)),
@@ -917,7 +917,7 @@ fn clamps() -> HostProfile {
                 ui: None,
             },
             HostService {
-                config: ServiceConfig::Pihole,
+                config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::AllInterfaces),
                 ui: Some(PIHOLE_UI),
             },
             HostService {
@@ -1002,7 +1002,7 @@ fn joey() -> HostProfile {
         requires_data_mount: true,
         services: vec![
             HostService {
-                config: ServiceConfig::Pihole,
+                config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::AllInterfaces),
                 ui: Some(PIHOLE_UI),
             },
             HostService {
@@ -1071,7 +1071,7 @@ fn donbot() -> HostProfile {
                 ui: None,
             },
             HostService {
-                config: ServiceConfig::Pihole,
+                config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::TailnetOnly),
                 ui: Some(PIHOLE_UI),
             },
             HostService {

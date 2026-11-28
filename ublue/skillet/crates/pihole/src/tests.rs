@@ -4,6 +4,7 @@ use skillet_core::{
     test_utils::{MockFiles, MockSystem},
 };
 use skillet_podman::{QuadletSecret, SecretTarget};
+use std::path::Path;
 
 #[test]
 fn pihole_uses_dual_stack_dns_network_and_registry_updates() {
@@ -39,6 +40,7 @@ fn pihole_uses_dual_stack_dns_network_and_registry_updates() {
             },
         }]),
         "clamps".to_string(),
+        crate::DnsExposure::AllInterfaces,
     )
     .unwrap();
 
@@ -64,4 +66,33 @@ fn pihole_uses_dual_stack_dns_network_and_registry_updates() {
         );
     }
     assert!(!quadlet.contains("Pod="));
+}
+
+#[test]
+fn tailnet_only_dns_requires_filtering_before_container_start() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    files.record_btrfs_mount(Path::new("/var"), "/dev/test", "/", "btrfs");
+    files.record_btrfs_mount(Path::new("/var/lib/data"), "/dev/test", "/data", "btrfs");
+    apply(
+        &system,
+        &files,
+        &PiholeUser {
+            uid: None,
+            gid: None,
+            name: "pihole".into(),
+            group_name: "pihole".into(),
+        },
+        crate::WebAuthentication::TailnetProxy,
+        "fixture-pihole".into(),
+        crate::DnsExposure::TailnetOnly,
+    )
+    .unwrap();
+    let state = files.files.lock().unwrap();
+    let unit = std::str::from_utf8(&state["/etc/containers/systemd/pihole.container"]).unwrap();
+    let rules = std::str::from_utf8(&state["/etc/skillet/pihole-dns-ingress.nft"]).unwrap();
+    assert!(unit.contains("Requires=skillet-pihole-dns-ingress.service"));
+    assert!(unit.contains("After=skillet-pihole-dns-ingress.service"));
+    assert!(rules.contains("hook prerouting priority -110"));
+    assert!(rules.contains(r#"iifname != { "lo", "tailscale0" } fib daddr type local meta l4proto { tcp, udp } th dport 53 drop"#));
 }

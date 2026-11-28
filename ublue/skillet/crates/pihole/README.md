@@ -85,3 +85,16 @@ removing the old entry. Host-specific multi-record DDNS template overrides
 remain explicit and must reference their own documented leaves.
 
 Design: [service network](../../../design/pihole-network.md).
+
+## Donbot split DNS
+
+Donbot selects tailnet-only DNS ingress. Skillet installs a dual-stack
+nftables filter before Pi-hole starts. It drops TCP and UDP port 53 arriving
+outside Tailscale or loopback, before Podman can translate the destination.
+Clamps and Joey keep their existing DNS ingress.
+
+When the Google OAuth pilot entry is present, Donbot's normal Pi-hole DNS
+apply also supplies local addresses for the pilot and login hostnames.
+Skillet derives them from the Caddy declarations and the guest's Tailscale
+addresses, preserving the configured LAN inventory. Tailscale's restricted
+nameserver and public Cloudflare records are configured separately.

@@ -369,7 +369,7 @@ fn apply_pihole(
     service: &HostService,
     credentials: &CredentialInputs,
 ) -> Result<(), ApplyError> {
-    let ServiceConfig::Pihole = service.config else {
+    let ServiceConfig::Pihole(exposure) = service.config else {
         return Err(ApplyError::FixtureInput(
             "incompatible Pi-hole declaration".into(),
         ));
@@ -413,6 +413,7 @@ fn apply_pihole(
         },
         authentication,
         network_name,
+        exposure,
     )?;
     Ok(())
 }
@@ -483,7 +484,7 @@ fn apply_profile(
             | ServiceConfig::Media { .. }
             | ServiceConfig::Plex(_)
             | ServiceConfig::Gokapi(_) => {}
-            ServiceConfig::Pihole => {
+            ServiceConfig::Pihole(_) => {
                 apply_pihole(system, files, profile, service, credentials)?;
             }
             ServiceConfig::Syncthing { .. } => apply_syncthing(system, files, profile, service)?,

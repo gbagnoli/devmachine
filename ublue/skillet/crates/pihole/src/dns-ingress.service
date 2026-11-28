@@ -1,0 +1,10 @@
+[Unit]
+Description=Restrict Pi-hole DNS ingress to Tailscale and loopback
+After=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/skillet/pihole-dns-ingress.nft
+ExecReload=/usr/sbin/nft -f /etc/skillet/pihole-dns-ingress.nft
+ExecStop=/usr/sbin/nft destroy table inet skillet_pihole_dns
