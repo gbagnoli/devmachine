@@ -274,6 +274,7 @@ pub struct HostProfile {
     pub id: HostId,
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
+    pub dual_access_services: &'static [&'static str],
     pub network: NetworkPolicy,
     pub requires_data_mount: bool,
     pub services: Vec<HostService>,
@@ -897,6 +898,7 @@ fn clamps() -> HostProfile {
     HostProfile {
         id: HostId::known("clamps"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
+        dual_access_services: &[],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -989,6 +991,7 @@ fn joey() -> HostProfile {
     HostProfile {
         id: HostId::known("joey"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-joey"),
+        dual_access_services: &[],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1050,6 +1053,7 @@ fn donbot() -> HostProfile {
     let mut profile = HostProfile {
         id: HostId::known("donbot"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
+        dual_access_services: &["homer", "files"],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.27.27.0/24",
@@ -1316,6 +1320,7 @@ fn agent_baseline() -> HostProfile {
     HostProfile {
         id: HostId::known("agent"),
         signed_image: None,
+        dual_access_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",

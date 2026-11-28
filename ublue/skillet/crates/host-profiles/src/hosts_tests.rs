@@ -793,6 +793,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
     let profile = HostProfile {
         id: HostId::parse("remote-node").unwrap(),
         signed_image: None,
+        dual_access_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -840,6 +841,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
     let profile = HostProfile {
         id: HostId::parse("pihole-node").unwrap(),
         signed_image: None,
+        dual_access_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -1652,4 +1654,34 @@ fn local_unifi_readiness_is_a_bounded_optional_ha_startup_dependency() {
         .contains("ExecStopPost=/usr/bin/podman rm --force --ignore"));
     assert!(!skillet_unifi::readiness::CONTENT.contains("[Install]"));
     assert!(!skillet_unifi::readiness::CONTENT.contains("Restart=always"));
+}
+
+#[test]
+fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
+    use skillet_caddy::{dual_access::DnsInventory, CaddySites, UiEnvironment};
+    let donbot = super::profile_for_name("donbot").unwrap();
+    let mut sites = CaddySites::from_host_with_zone(
+        "donbot",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &donbot.ui_services(),
+        Some("example.invalid"),
+    )
+    .unwrap();
+    let inventory = DnsInventory::from_sites(&sites, donbot.dual_access_services).unwrap();
+    assert_eq!(inventory.suffix, "donbot.ui.example.invalid");
+    assert_eq!(inventory.login_hostname, "auth.donbot.ui.example.invalid");
+    assert_eq!(
+        inventory.ui_hostnames.into_iter().collect::<Vec<_>>(),
+        [
+            "donbot.ui.example.invalid",
+            "files.donbot.ui.example.invalid",
+            "homer.donbot.ui.example.invalid",
+        ]
+    );
+    assert!(DnsInventory::from_sites(&sites, &["plex"]).is_err());
+    sites.services[0].aliases.push(inventory.login_hostname);
+    assert!(DnsInventory::from_sites(&sites, donbot.dual_access_services).is_err());
 }

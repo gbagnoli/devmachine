@@ -13,7 +13,7 @@ Only unfinished implementation and acceptance belongs here. Commands live in
 | Firmware | [Clamps supervised firmware/BIOS maintenance](CLAMPS-FIRMWARE.md) |
 | Encryption | [TPM/recovery acceptance](TPM-ENCRYPTED-ROOT.md), [automatic failed-boot recovery](FAILED-BOOT-RECOVERY.md) |
 | File browsing | [Quantum replacement and phone trial](FILEBROWSER-QUANTUM.md) |
-| UIs | [Private UI/browser acceptance](GENERIC-PRIVATE-UIS.md) |
+| UIs | [Private UI/browser acceptance](GENERIC-PRIVATE-UIS.md) and [Donbot dual access](DONBOT-DUAL-UI.md) |
 | DDNS | [Rotation and post-reboot publication](CLAMPS-CLOUDFLARE-DDNS.md) |
 | Monitoring / UPS | [Physical Agent and NUT recovery/ingestion](CLAMPS-DATADOG.md), [Clamps switch monitoring](NETWORK-SWITCH-MONITORING.md) |
 | SMTP | [Sender checks and separate enhancements](CLAMPS-EMAIL.md) |

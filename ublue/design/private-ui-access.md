@@ -79,3 +79,10 @@ References: [DNS-only records](https://developers.cloudflare.com/dns/proxy-statu
 [rebinding](https://tailscale.com/docs/reference/faq/dns-rebinding/),
 [DNS-01](https://letsencrypt.org/docs/challenge-types/),
 [Caddy DNS challenge](https://caddyserver.com/docs/caddyfile/directives/tls).
+
+Donbot's opt-in dual-access pilot uses one hostname per UI with split DNS and
+selects Tailscale WhoIs or Google authentication from the direct peer. Map both
+verified identities to the same allowlisted backend account. The split resolver
+is scoped to Donbot's UI suffix. Clamps' LAN clients continue to get public
+answers because the backup split resolver has its own tailnet-only view. See
+[the pilot plan](../plan/DONBOT-DUAL-UI.md) for implementation status.

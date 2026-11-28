@@ -14,6 +14,7 @@ use thiserror::Error;
 
 pub mod auth;
 pub mod cache;
+pub mod dual_access;
 pub mod host_proxy;
 pub mod sharing;
 
