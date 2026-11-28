@@ -33,6 +33,7 @@ pub enum FileBrowserError {
 
 pub struct Config<'a> {
     pub files_path: &'a str,
+    pub additional_libraries: &'a [(&'a str, &'a str)],
     pub owner: &'a str,
     pub group: &'a str,
     pub container_uid: u32,
@@ -80,7 +81,18 @@ where
         Some(0o755),
         &Ownership::named(Some(config.owner), Some(config.group)),
     )?;
-    skillet_podman::container(system, files, definition(config))?;
+    let mut container = definition(config);
+    for (source, name) in config.additional_libraries {
+        files.ensure_directory(Path::new(source), Some(0o2775), &owner)?;
+        container.volumes.push(Volume {
+            host_path: (*source).into(),
+            container_path: format!("/files/{name}"),
+            options: Some("ro,z".into()),
+            host_mode: None,
+            host_ownership: None,
+        });
+    }
+    skillet_podman::container(system, files, container)?;
     Ok(())
 }
 

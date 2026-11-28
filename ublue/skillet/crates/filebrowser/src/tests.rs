@@ -36,6 +36,7 @@ fn private_scope_and_namespace_match_syncthing_without_publishing_a_port() {
         .insert("/etc/subgid".into(), b"owner:200000:65536\n".to_vec());
     let config = Config {
         files_path: "/var/lib/data/syncthing/data",
+        additional_libraries: &[("/var/lib/data/media/library", "examples")],
         owner: "owner",
         group: "owner",
         container_uid: 1000,
@@ -52,6 +53,7 @@ fn private_scope_and_namespace_match_syncthing_without_publishing_a_port() {
         "Environment=FILEBROWSER_CONFIG=/etc/filebrowser/config.yaml",
         "User=1000:1000",
         "Volume=/var/lib/data/syncthing/data:/files:z",
+        "Volume=/var/lib/data/media/library:/files/examples:ro,z",
         "WantedBy=multi-user.target default.target",
     ] {
         assert!(quadlet.contains(directive), "missing {directive}");

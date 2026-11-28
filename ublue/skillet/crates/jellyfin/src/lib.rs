@@ -19,21 +19,32 @@ pub struct Config {
     pub cache_path: &'static str,
     pub files_path: &'static str,
     pub music_path: &'static str,
+    pub additional_libraries: &'static [(&'static str, &'static str)],
     pub data_owner: &'static str,
     pub data_group: &'static str,
 }
 
 impl Config {
     /// Consumer paths are stable while the caller selects host storage.
-    pub fn libraries(self) -> [(std::path::PathBuf, &'static str); 3] {
+    pub fn libraries(self) -> Vec<(std::path::PathBuf, String)> {
         [
-            (Path::new(self.files_path).join("library/tv"), "/media/tv"),
+            (
+                Path::new(self.files_path).join("library/tv"),
+                "/media/tv".into(),
+            ),
             (
                 Path::new(self.files_path).join("library/movies"),
-                "/media/movies",
+                "/media/movies".into(),
             ),
-            (self.music_path.into(), "/media/music"),
+            (self.music_path.into(), "/media/music".into()),
         ]
+        .into_iter()
+        .chain(
+            self.additional_libraries
+                .iter()
+                .map(|(source, name)| ((*source).into(), format!("/media/{name}"))),
+        )
+        .collect()
     }
 
     fn validate(self) -> Result<(), Error> {
@@ -215,7 +226,7 @@ where
     initialize_network(files, config, network, proxies, &ownership)?;
     for (source, target) in config.libraries() {
         files.ensure_directory(&source, Some(0o2775), &ownership)?;
-        volumes.push(volume(&source.to_string_lossy(), target, "ro,z"));
+        volumes.push(volume(&source.to_string_lossy(), &target, "ro,z"));
     }
     skillet_podman::container(
         system,

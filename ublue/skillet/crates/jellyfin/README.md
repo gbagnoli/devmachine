@@ -18,7 +18,10 @@ The caller reuses Arr's `files_path`, `music_path`, owner and group:
 | `/var/lib/data/media/files/library/movies` | `/media/movies` |
 | `/var/lib/data/syncthing/data/music` | `/media/music` |
 
-All three mounts are read-only with shared SELinux labels. Downloads and Arr
+On Donbot, Skillet mounts `/var/lib/data/media/files/library/yoga-pilates`
+read-only at `/media/yoga-pilates`. Use that path when creating the library in the UI.
+
+All library mounts are read-only with shared SELinux labels. Downloads and Arr
 configuration are not mounted. New media should retain Arr's shared data identity
 and readable files/traversable directories. Apply never recursively changes media
 ownership. Jellyfin configuration stays in `/var/lib/data/jellyfin/config`;

@@ -21,6 +21,9 @@ state; repeat apply preserves users, sessions and preferences. Source YAML is
 managed at `/etc/skillet/filebrowser/config.yaml`. Existing file backups still
 cover synchronized documents; database recovery/export is a separate follow-up.
 
+On Donbot, Skillet mounts `/var/lib/data/media/files/library/yoga-pilates`
+read-only at `/files/yoga-pilates`. Open it under the **Files** source.
+
 Quantum can show PDFs using a browser's native viewer. Mobile Chromium currently
 uses a download/open fallback rather than an embedded multipage viewer. Verify
 this on the actual phone before accepting the replacement.

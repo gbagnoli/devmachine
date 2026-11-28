@@ -76,6 +76,7 @@ pub enum ServiceConfig {
     },
     FileBrowser {
         files_path: &'static str,
+        additional_libraries: &'static [(&'static str, &'static str)],
         data_owner: &'static str,
         data_group: &'static str,
         container_uid: u32,
@@ -698,6 +699,7 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
         },
         ServiceConfig::FileBrowser {
             files_path,
+            additional_libraries,
             data_owner,
             data_group,
             ..
@@ -705,7 +707,9 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
             unit: "filebrowser.service".into(),
             container: Some("filebrowser".into()),
             network_mode: Some(format!("{profile}-files")),
-            bind_paths: vec![files_path.into()],
+            bind_paths: std::iter::once(files_path.into())
+                .chain(additional_libraries.iter().map(|(path, _)| (*path).into()))
+                .collect(),
             owner: Some(AcceptanceOwner::Named {
                 user: data_owner.into(),
                 group: data_group.into(),
@@ -1205,6 +1209,11 @@ const DONBOT_MEDIA_CONFIG: skillet_media::Config = skillet_media::Config {
     data_group: "giacomo",
 };
 
+const DONBOT_EXTRA_LIBRARIES: &[(&str, &str)] = &[(
+    "/var/lib/data/media/files/library/yoga-pilates",
+    "yoga-pilates",
+)];
+
 fn donbot_media_services() -> Vec<HostService> {
     let config = DONBOT_MEDIA_CONFIG;
     let mut services = vec![HostService {
@@ -1213,6 +1222,7 @@ fn donbot_media_services() -> Vec<HostService> {
             cache_path: "/var/lib/data/jellyfin/cache",
             files_path: config.files_path,
             music_path: config.music_path,
+            additional_libraries: DONBOT_EXTRA_LIBRARIES,
             data_owner: config.data_owner,
             data_group: config.data_group,
         }),
@@ -1237,6 +1247,7 @@ fn donbot_media_services() -> Vec<HostService> {
             transcode_path: "/var/lib/data/plex/transcode",
             files_path: config.files_path,
             music_path: config.music_path,
+            additional_libraries: DONBOT_EXTRA_LIBRARIES,
             data_owner: config.data_owner,
             data_group: config.data_group,
         }),
@@ -1320,9 +1331,9 @@ fn agent_baseline() -> HostProfile {
 /// Resolve a validated host identity to its declared configuration.
 pub fn profile_for_host(host: &HostId) -> Option<HostProfile> {
     match host.as_str() {
-        "clamps" => Some(with_fleet_baseline(clamps())),
-        "joey" => Some(with_fleet_baseline(joey())),
-        "donbot" => Some(with_fleet_baseline(donbot())),
+        "clamps" => Some(with_fleet_baseline(clamps(), &[])),
+        "joey" => Some(with_fleet_baseline(joey(), &[])),
+        "donbot" => Some(with_fleet_baseline(donbot(), DONBOT_EXTRA_LIBRARIES)),
         "agent" => Some(agent_baseline()),
         _ => None,
     }
@@ -1334,14 +1345,17 @@ pub fn profile_for_name(host: &str) -> Option<HostProfile> {
 
 pub fn declared_profiles() -> Vec<HostProfile> {
     vec![
-        with_fleet_baseline(clamps()),
-        with_fleet_baseline(joey()),
-        with_fleet_baseline(donbot()),
+        with_fleet_baseline(clamps(), &[]),
+        with_fleet_baseline(joey(), &[]),
+        with_fleet_baseline(donbot(), DONBOT_EXTRA_LIBRARIES),
         agent_baseline(),
     ]
 }
 
-fn with_fleet_baseline(mut profile: HostProfile) -> HostProfile {
+fn with_fleet_baseline(
+    mut profile: HostProfile,
+    additional_libraries: &'static [(&'static str, &'static str)],
+) -> HostProfile {
     // File browsing is part of the shared Syncthing composition, not a second
     // independently maintained per-host inventory.
     let file_browsers: Vec<_> = profile
@@ -1363,6 +1377,7 @@ fn with_fleet_baseline(mut profile: HostProfile) -> HostProfile {
             Some(HostService {
                 config: ServiceConfig::FileBrowser {
                     files_path,
+                    additional_libraries,
                     data_owner,
                     data_group,
                     container_uid,
@@ -1480,13 +1495,15 @@ fn jellyfin_acceptance(config: skillet_jellyfin::Config, network: String) -> Acc
         unit: "jellyfin.service".into(),
         container: Some("jellyfin".into()),
         network_mode: Some(network),
-        bind_paths: vec![
-            config.state_path.into(),
-            config.cache_path.into(),
-            config.libraries()[0].0.to_string_lossy().into_owned(),
-            config.libraries()[1].0.to_string_lossy().into_owned(),
-            config.music_path.into(),
-        ],
+        bind_paths: [config.state_path.into(), config.cache_path.into()]
+            .into_iter()
+            .chain(
+                config
+                    .libraries()
+                    .into_iter()
+                    .map(|(path, _)| path.to_string_lossy().into_owned()),
+            )
+            .collect(),
         owner: Some(AcceptanceOwner::Named {
             user: config.data_owner.into(),
             group: config.data_group.into(),

@@ -103,6 +103,22 @@ fn jellyfin_uses_arr_library_sources_and_both_zone_root_public_names() {
 }
 
 #[test]
+fn donbot_shares_the_yoga_library_across_media_and_file_services() {
+    let library = "/var/lib/data/media/files/library/yoga-pilates";
+    let plan = super::profile_for_name("donbot").unwrap().acceptance_plan();
+    let consumers = plan
+        .services
+        .iter()
+        .filter(|service| service.bind_paths.iter().any(|path| path == library))
+        .map(|service| service.unit.as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        consumers,
+        ["filebrowser.service", "jellyfin.service", "plex.service"].into()
+    );
+}
+
+#[test]
 fn joplin_public_caller_drives_its_canonical_base_url_without_exposing_other_uis() {
     use skillet_core::{system::AccountResource, test_utils::MockFiles};
     use std::path::Path;

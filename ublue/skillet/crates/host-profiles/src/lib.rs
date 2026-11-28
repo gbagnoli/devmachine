@@ -1033,6 +1033,7 @@ fn apply_filebrowser(
 ) -> Result<(), ApplyError> {
     let ServiceConfig::FileBrowser {
         files_path,
+        additional_libraries,
         data_owner,
         data_group,
         container_uid,
@@ -1050,6 +1051,7 @@ fn apply_filebrowser(
         files,
         &skillet_filebrowser::Config {
             files_path,
+            additional_libraries,
             owner: data_owner,
             group: data_group,
             container_uid,

@@ -7,6 +7,9 @@ configuration ownership changes are disabled. State is persistent under
 `/var/lib/data/plex/transcode`. Repeat apply preserves native server identity,
 accounts, metadata and libraries. No GPU or tuner device is granted.
 
+On Donbot, Skillet mounts `/var/lib/data/media/files/library/yoga-pilates`
+read-only at `/media/yoga-pilates`. Use that path when creating the library in the UI.
+
 Plex mounts Arr's final TV/movie paths and Lidarr's music path read-only at
 `/media/tv`, `/media/movies`, `/media/music`, using the same owner and shared
 SELinux labels as the writers. Downloads and Arr configuration are not mounted.

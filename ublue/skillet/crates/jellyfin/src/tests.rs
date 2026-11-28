@@ -11,6 +11,7 @@ fn config() -> Config {
         cache_path: "/var/lib/data/jellyfin/cache",
         files_path: "/var/lib/data/media/files",
         music_path: "/var/lib/data/syncthing/data/music",
+        additional_libraries: &[("/var/lib/data/media/files/library/extras", "extras")],
         data_owner: "media",
         data_group: "media",
     }
