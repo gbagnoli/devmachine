@@ -40,7 +40,9 @@ The public proxy permits only explicitly allowed download/static routes and the
 four guest-upload chunk endpoints. Native password cookies, request keys,
 expiry and limits remain application-owned. Admin identity and Authorization
 headers are removed publicly. Encoded paths and undeclared methods/routes are
-rejected. Filename-in-URL mode is disabled initially; encoded filename paths
+rejected. Gokapi's presigned admin download links redirect from the public
+sharing hostname to the private hostname, where the normal Tailscale identity
+check runs. Filename-in-URL mode is disabled initially; encoded filename paths
 are deliberately outside this public contract. No sharing responses are cached.
 
 ## Backup and restore

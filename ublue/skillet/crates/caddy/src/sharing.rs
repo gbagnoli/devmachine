@@ -80,12 +80,29 @@ pub(super) fn extend(
 
 /// The pinned upstream router has four guest-upload API endpoints. They retain
 /// native request-key validation; administrative API keys are never accepted there.
-pub fn render(policy: Policy, upstream: &str) -> String {
+pub fn render(policy: Policy, upstream: &str, private_hostname: Option<&str>) -> String {
+    // Gokapi constructs admin presigned URLs from its public base URL. Return
+    // the browser to the private origin, where WhoIs and Gokapi authorize it.
+    let admin_download = private_hostname.map_or_else(String::new, |host| {
+        format!(
+            r"        @presigned_download {{
+            method GET
+            path /downloadPresigned
+            expression `{query}.matches('^key=[A-Za-z0-9]{{60}}$')`
+        }}
+        header @presigned_download Cache-Control no-store
+        header @presigned_download Referrer-Policy no-referrer
+        redir @presigned_download https://{host}/downloadPresigned?{query} 302
+",
+            query = "{http.request.uri.query}"
+        )
+    });
+
     match policy {
         Policy::Gokapi224 => format!(
             r#"        @encoded_path expression `{{http.request.orig_uri}}.matches('^[^?]*%')`
         respond @encoded_path 403
-        @sharing_home {{
+{admin_download}        @sharing_home {{
             method GET HEAD
             path /
         }}

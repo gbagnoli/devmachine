@@ -36,6 +36,14 @@ fn declaration_adds_separate_public_site_and_preserves_private_authentication() 
     assert_eq!(sites.services[1].access, SiteAccess::Public);
     assert!(!sites.services[1].tailnet_identity);
     assert_eq!(sites.services[1].upstream, sites.services[0].upstream);
+    let rendered = sites.render();
+    assert!(rendered.contains("redir @presigned_download https://gokapi.fixture.ui.example.invalid/downloadPresigned?{http.request.uri.query} 302"));
+    assert!(rendered.contains("matches('^key=[A-Za-z0-9]{60}$')"));
+    let public = rendered.split("send.example.invalid {").nth(1).unwrap();
+    assert!(public.contains("header @presigned_download Cache-Control no-store"));
+    assert!(!public
+        .lines()
+        .any(|line| line.contains("/downloadPresigned") && line.contains("/downloadFile")));
     let payload = serde_json::to_string(&sites).unwrap();
     crate::CaddySites::parse(&payload, "fixture", &[service.clone()]).unwrap();
     let mut forged = sites.clone();

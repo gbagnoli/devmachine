@@ -443,6 +443,7 @@ fn verify_sharing(client: &reqwest::blocking::Client, base: &str) {
             assert_eq!(body["authorization"], false);
         }
     }
+    verify_presigned_download(base);
     for path in [
         "/%61dmin",
         "/%2f",
@@ -469,6 +470,40 @@ fn verify_sharing(client: &reqwest::blocking::Client, base: &str) {
         assert!(output.status.success());
         assert_eq!(String::from_utf8_lossy(&output.stdout), "403", "{path}");
     }
+}
+
+fn verify_presigned_download(base: &str) {
+    let key = "a".repeat(60);
+    let presigned = format!("/downloadPresigned?key={key}");
+    let no_redirect = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let response = no_redirect
+        .get(format!("{base}{presigned}"))
+        .header("Host", "send.example.invalid")
+        .send()
+        .unwrap();
+    assert_eq!(response.status(), 302);
+    assert_eq!(
+        response.headers()["location"].to_str().unwrap(),
+        format!("https://files.server.custom.ui.example.invalid{presigned}"),
+    );
+    assert_eq!(response.headers()["cache-control"], "no-store");
+    let private = no_redirect
+        .get(format!("{base}{presigned}"))
+        .header("Host", "files.server.custom.ui.example.invalid")
+        .send()
+        .unwrap();
+    assert_eq!(private.status(), 403);
+    let invalid = no_redirect
+        .get(format!("{base}{presigned}&extra=1"))
+        .header("Host", "send.example.invalid")
+        .send()
+        .unwrap();
+    assert_eq!(invalid.status(), 403);
 }
 
 #[test]

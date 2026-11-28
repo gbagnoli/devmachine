@@ -622,7 +622,20 @@ fn render_site(
         return config;
     }
     if let Some(policy) = service.public_routes {
-        config.push_str(&sharing::render(policy, &upstream_target(service)));
+        let private_hostname = sites
+            .services
+            .iter()
+            .find(|site| {
+                site.access == SiteAccess::Tailnet
+                    && site.tailnet_identity
+                    && sharing::site_name(&site.name) == service.name
+            })
+            .map(|site| site.hostname.as_str());
+        config.push_str(&sharing::render(
+            policy,
+            &upstream_target(service),
+            private_hostname,
+        ));
         config.push_str("    }\n}\n");
         return config;
     }
