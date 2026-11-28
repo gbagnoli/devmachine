@@ -318,6 +318,8 @@ fn selected_capability(service: &str, profile: &HostProfile) -> bool {
             .is_some_and(|selection| selection.wifi)
     } else if service == "storage" {
         true
+    } else if service == "dual-access-ui" {
+        !profile.dual_access_services.is_empty()
     } else if service == "tailnet-ui" {
         profile.ui_services().iter().any(|ui| ui.tailnet_identity)
     } else if service == "ui" {

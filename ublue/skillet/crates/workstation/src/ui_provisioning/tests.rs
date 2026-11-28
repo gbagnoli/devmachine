@@ -322,6 +322,7 @@ fn persistent_request() -> PersistentUiDelivery<'static> {
         creator_token: "dummy creator token",
         homeassistant_api_token: None,
         zigbee_ui: false,
+        google_oauth: None,
     }
 }
 

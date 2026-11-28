@@ -77,6 +77,14 @@ Native accounts behind Tailscale identity authentication; no second application 
 | `skillet/environments/prod/hosts/<host>/gokapi/admin-user` | Required | Password = one lower-case Tailscale LoginName already listed in skillet/tailscale/ui-users. Choose the initial Gokapi super-admin explicitly; other allowed identities are pre-created with User rank and guest-upload permission. No Gokapi password or API key is required. |
 | `skillet/environments/test/hosts/<host>/gokapi/admin-user` | Required | Password = the selected test Gokapi super-admin LoginName from the Tailscale UI allowlist. This is account configuration, shared by disposable instances; app data and ephemeral native API tokens never belong in the vault. |
 
+## Google OAuth
+
+Optional dual-access pilot for Homer and File Browser. [Google setup](ublue/skillet/crates/caddy/README.md#google-login-pilot).
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/environments/<environment>/hosts/<host>/google/oauth` | Optional | Create a Google OAuth Web application client. Password = client secret. Custom field client-id = Google client ID. Custom field cookie-secret = 32 random bytes encoded as unpadded Base64URL. |
+
 ## Home Assistant
 
 Native accounts are created during HTTPS onboarding. Backup automation starts after its optional API token is supplied. [Setup](ublue/skillet/crates/homeassistant/README.md).

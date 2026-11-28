@@ -202,3 +202,24 @@ origin handling: aliases redirect with HTTP 307 and preserve the URI. Its
 final name at cutover. Re-login after this one-time transition is accepted.
 Version 10 binds these policies to the caller; old payloads retain their prior
 names/policy until redelivered. Use current matching guest binaries for delivery.
+
+## Google login pilot
+
+Create a Google OAuth **Web application** client with the authorized redirect
+URI `https://auth.<host>.<ui-domain>/oauth2/callback`. Register the intended
+accounts as test users if the Google consent screen is in testing mode. The
+existing `skillet/tailscale/ui-users` allowlist supplies the same lowercase
+email identities to Google sign-in and the tailnet identity path.
+
+Create `skillet/environments/prod/hosts/donbot/google/oauth` in KeePassXC.
+Put the client secret in **Password**, the Google client ID in the
+`client-id` custom field, and the output of this command in the `cookie-secret`
+custom field:
+
+```sh
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'
+```
+
+Normal Donbot apply delivers the entry with the encrypted Caddy configuration.
+Leaving the entry absent retains tailnet-only routes. The pilot still needs its
+public and split DNS changes before browser sign-in can be verified.

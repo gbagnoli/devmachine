@@ -398,6 +398,34 @@ fn deliver_caddy_from_vault(
             vault,
         )?
         .is_some();
+    let google_oauth = if skillet_hosts::profile_for_name(&args.hostname)
+        .is_some_and(|profile| !profile.dual_access_services.is_empty())
+    {
+        let path = format!(
+            "skillet/environments/{}/hosts/{}/google/oauth",
+            policy.vault_name(),
+            args.hostname
+        );
+        if vault.entry_paths().contains(&path) {
+            let field = |name: &str| -> Result<String> {
+                vault
+                    .get_field(&path, name)?
+                    .ok_or_else(|| anyhow!("KeePassXC entry {path} requires {name}"))
+            };
+            let payload = serde_json::json!({
+                "client_id": field("client-id")?,
+                "client_secret": field("Password")?,
+                "cookie_secret": field("cookie-secret")?,
+            });
+            Some(skillet_caddy::dual_access::GoogleCredentials::parse(
+                &payload.to_string(),
+            )?)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let cloudflare = skillet_workstation::cloudflare::Cloudflare::new();
     let mut token_store =
         skillet_workstation::vault::VaultSecretStore::new(vault, args.key_file.as_deref());
@@ -414,6 +442,7 @@ fn deliver_caddy_from_vault(
             creator_token: &creator,
             homeassistant_api_token: homeassistant_api_token.as_deref(),
             zigbee_ui,
+            google_oauth,
         },
         &mut token_store,
         &cloudflare,

@@ -197,7 +197,7 @@ code_challenge_method = "S256"
     Ok((config, format!("{}\n", users.join("\n"))))
 }
 
-#[derive(serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GoogleCredentials {
     client_id: String,
@@ -209,21 +209,24 @@ impl GoogleCredentials {
     pub fn parse(payload: &str) -> Result<Self, CaddyError> {
         let credentials: Self =
             serde_json::from_str(payload).map_err(|_| google_credentials_error())?;
-        if !credentials
-            .client_id
-            .ends_with(".apps.googleusercontent.com")
-            || ![&credentials.client_id, &credentials.client_secret]
+        credentials.validate()?;
+        Ok(credentials)
+    }
+
+    pub fn validate(&self) -> Result<(), CaddyError> {
+        if !self.client_id.ends_with(".apps.googleusercontent.com")
+            || ![&self.client_id, &self.client_secret]
                 .into_iter()
                 .all(|value| !value.is_empty() && value.bytes().all(|byte| byte.is_ascii_graphic()))
-            || credentials.cookie_secret.len() != 43
-            || !credentials
+            || self.cookie_secret.len() != 43
+            || !self
                 .cookie_secret
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
         {
             return Err(google_credentials_error());
         }
-        Ok(credentials)
+        Ok(())
     }
 }
 

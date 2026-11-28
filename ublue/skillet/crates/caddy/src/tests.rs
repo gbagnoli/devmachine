@@ -897,7 +897,25 @@ fn dual_access_apply_isolates_oauth_and_keeps_secrets_out_of_quadlets() {
         .to_string(),
     )
     .unwrap();
-    super::apply_dual_access(&system, &files, &sites, "fixture", &["syncthing"], &google).unwrap();
+    sites.google_oauth = Some(google);
+    let payload = serde_json::to_string(&sites).unwrap();
+    let declaration = identity_service(
+        "syncthing",
+        "syncthing",
+        crate::UpstreamTransport::Bridge,
+        8384,
+    );
+    let sites = CaddySites::parse(&payload, "fixture", &[declaration]).unwrap();
+    assert!(!format!("{sites:?}").contains("fixture-private-secret"));
+    super::apply_dual_access(
+        &system,
+        &files,
+        &sites,
+        "fixture",
+        &["syncthing"],
+        sites.google_oauth.as_ref().unwrap(),
+    )
+    .unwrap();
     let state = files.files.lock().unwrap();
     let proxy =
         String::from_utf8_lossy(&state["/etc/containers/systemd/skillet-oauth2-proxy.container"]);

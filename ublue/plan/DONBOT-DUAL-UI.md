@@ -40,8 +40,8 @@ same account and supports previews, downloads and writes on both paths. Repeat
 on Donbot after explicit production activation. Check home Wi-Fi with
 Tailscale disabled and resolver failover before adding more services.
 
-Implemented the pilot inventory, opt-in Caddy renderer and apply API, private
-OAuth2 Proxy Quadlet, nonsecret Google configuration, and Pi-hole record
-generation. The renderer adapts with the Caddy container. Workstation vault
-delivery, host activation, resolver writes, live authentication tests and public
-DNS publication are pending.
+Implemented the pilot inventory, Caddy routes, private OAuth2 Proxy Quadlet,
+KeePassXC credential delivery through normal Donbot apply, and Pi-hole record
+generation. Production and split DNS writes, resolver failover, and live
+Google authentication acceptance remain pending. Boot the matching image
+before opt-in so an older image runner cannot reject the new credential field.

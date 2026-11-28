@@ -432,6 +432,7 @@ pub struct PersistentUiDelivery<'a> {
     pub tailnet_users: &'a [String],
     pub homeassistant_api_token: Option<&'a str>,
     pub zigbee_ui: bool,
+    pub google_oauth: Option<skillet_caddy::dual_access::GoogleCredentials>,
 }
 
 /// Resolve production or named-host UI configuration, reconcile its DNS, and
@@ -480,6 +481,15 @@ pub fn deliver_persistent_ui(
         request.policy.environment(),
     )?;
     plan.sites.tailnet_users = request.tailnet_users.to_vec();
+    if let Some(google) = &request.google_oauth {
+        google.validate()?;
+        let inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
+            &plan.sites,
+            profile.dual_access_services,
+        )?;
+        skillet_caddy::dual_access::google_proxy_config(&inventory, &plan.sites.tailnet_users)?;
+        plan.sites.google_oauth = Some(google.clone());
+    }
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")
             || !skillet_homeassistant::backup::valid_token(token)

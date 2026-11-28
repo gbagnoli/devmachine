@@ -964,7 +964,18 @@ fn apply_caddy_host(
         let links = dashboard_links(&profile, &sites);
         skillet_homer::apply(system, files, hostname, &network.unit_name, &links)?;
     }
-    skillet_caddy::apply(system, files, &sites, &ui_config.network_name)?;
+    if let Some(google) = &sites.google_oauth {
+        skillet_caddy::apply_dual_access(
+            system,
+            files,
+            &sites,
+            &ui_config.network_name,
+            profile.dual_access_services,
+            google,
+        )?;
+    } else {
+        skillet_caddy::apply(system, files, &sites, &ui_config.network_name)?;
+    }
     Ok(())
 }
 

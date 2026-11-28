@@ -145,6 +145,8 @@ pub struct CaddySites {
     pub tailnet_users: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub homeassistant_api_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub google_oauth: Option<dual_access::GoogleCredentials>,
 }
 
 impl std::fmt::Debug for CaddySites {
@@ -163,6 +165,10 @@ impl std::fmt::Debug for CaddySites {
             .field(
                 "homeassistant_api_token",
                 &self.homeassistant_api_token.as_ref().map(|_| "[REDACTED]"),
+            )
+            .field(
+                "google_oauth",
+                &self.google_oauth.as_ref().map(|_| "[REDACTED]"),
             )
             .finish()
     }
@@ -303,6 +309,7 @@ impl CaddySites {
             services: sites,
             tailnet_users: Vec::new(),
             homeassistant_api_token: None,
+            google_oauth: None,
         })
     }
 
@@ -505,6 +512,10 @@ impl CaddySites {
         expected
             .homeassistant_api_token
             .clone_from(&sites.homeassistant_api_token);
+        if let Some(google) = &sites.google_oauth {
+            google.validate()?;
+        }
+        expected.google_oauth.clone_from(&sites.google_oauth);
         if sites != expected {
             return Err(CaddyError::InvalidConfiguration(
                 "payload does not match this host's declared UI services".to_string(),
