@@ -655,6 +655,10 @@ fn render_identity_policy(
             " && !({{http.request.method}} == \"GET\" && {{http.request.uri.path}} == \"{}\" && {{http.request.header.Origin}} == \"\" && {{http.request.header.Sec-Fetch-Mode}} == \"navigate\" && {{http.request.header.Sec-Fetch-Dest}} == \"document\")",
             skillet_homeassistant::CONFIG_FLOW_REDIRECT_PATH
         )
+    } else if dual_access.is_some() {
+        // Google returns through a same-site callback, but browsers can retain
+        // the cross-site fetch marker across the entire redirect chain.
+        " && !(!remote_ip(\"100.64.0.0/10\", \"fd7a:115c:a1e0::/48\") && {http.request.method} == \"GET\" && {http.request.uri.path} == \"/\" && {http.request.header.Origin} == \"\" && {http.request.header.Sec-Fetch-Mode} == \"navigate\" && {http.request.header.Sec-Fetch-Dest} == \"document\")".into()
     } else {
         String::new()
     };
