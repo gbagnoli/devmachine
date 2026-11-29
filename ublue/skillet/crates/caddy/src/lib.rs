@@ -15,6 +15,7 @@ use thiserror::Error;
 pub mod auth;
 pub mod cache;
 pub mod dual_access;
+mod homeassistant_relay;
 pub mod host_proxy;
 pub mod sharing;
 
@@ -560,20 +561,23 @@ impl CaddySites {
     }
 
     pub fn render(&self) -> String {
-        self.render_with_dual_access(None, None)
+        self.render_with_dual_access(None, None, None, None)
     }
 
     /// Render the pilot only after its isolated OAuth upstream is available.
     pub fn render_dual_access(&self, services: &[&str]) -> Result<String, CaddyError> {
         let inventory = dual_access::DnsInventory::from_sites(self, services)?;
         let redirect = inventory.files_redirect(self)?;
-        Ok(self.render_with_dual_access(Some(&inventory), redirect.as_ref()))
+        let relay = inventory.homeassistant_names(self)?;
+        Ok(self.render_with_dual_access(Some(&inventory), redirect.as_ref(), relay.as_ref(), None))
     }
 
     fn render_with_dual_access(
         &self,
         inventory: Option<&dual_access::DnsInventory>,
         redirect: Option<&(String, String)>,
+        relay_names: Option<&(String, String)>,
+        relay_peer: Option<&str>,
     ) -> String {
         let acme = if self.acme_staging {
             "    acme_ca https://acme-staging-v02.api.letsencrypt.org/directory\n"
@@ -603,11 +607,22 @@ impl CaddySites {
                     hostname,
                     &homer_origins,
                     inventory.filter(|plan| plan.ui_hostnames.contains(hostname)),
+                    relay_peer,
                 ));
             }
         }
         if let Some(plan) = inventory {
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
+            if let (Some((alias, canonical)), Some(upstream)) =
+                (relay_names, &plan.homeassistant_upstream)
+            {
+                config.push_str(&dual_access::render_redirect(alias, canonical));
+                config.push_str(&homeassistant_relay::render_public(
+                    canonical,
+                    upstream,
+                    &plan.login_hostname,
+                ));
+            }
             if let Some(zone) = self
                 .zone_domain
                 .as_deref()
@@ -633,12 +648,18 @@ fn render_site(
     hostname: &str,
     homer_origins: &[String],
     dual_access: Option<&dual_access::DnsInventory>,
+    relay_peer: Option<&str>,
 ) -> String {
     use std::fmt::Write as _;
 
     let mut config = format!("\n{hostname} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    route {{\n        header Strict-Transport-Security \"max-age=31536000\"\n");
     if service.access == SiteAccess::Tailnet && dual_access.is_none() {
         config.push_str("        @outside_tailnet not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48\n        respond @outside_tailnet \"Access denied by Skillet tailnet policy\" 403\n");
+    }
+    if let Some(peer) =
+        relay_peer.filter(|_| service.name == "homeassistant" && hostname == service.hostname)
+    {
+        config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
     if service.tailnet_identity {
@@ -1171,7 +1192,24 @@ where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
     F: FileMutationResource + FileReadResource + ?Sized,
 {
-    apply_config(system, files, sites, network_name, None)
+    apply_config(system, files, sites, network_name, None, None)
+}
+
+/// Accept inter-host relay requests only on the private Home Assistant site.
+pub fn apply_homeassistant_receiver<S, F>(
+    system: &S,
+    files: &F,
+    sites: &CaddySites,
+    network_name: &str,
+    peer: &str,
+) -> Result<(), CaddyError>
+where
+    S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    validate_label(peer, "Home Assistant relay peer")?;
+    validate_domain(&format!("homeassistant.{peer}.{}", sites.ui_domain))?;
+    apply_config(system, files, sites, network_name, None, Some(peer))
 }
 
 /// Apply an explicitly configured dual-access pilot after provisioning its auth service.
@@ -1189,7 +1227,7 @@ where
 {
     let inventory = dual_access::DnsInventory::from_sites(sites, services)?;
     dual_access::apply_google_proxy(system, files, sites, &inventory, google)?;
-    apply_config(system, files, sites, network_name, Some(&inventory))
+    apply_config(system, files, sites, network_name, Some(&inventory), None)
 }
 
 fn apply_config<S, F>(
@@ -1198,6 +1236,7 @@ fn apply_config<S, F>(
     sites: &CaddySites,
     network_name: &str,
     dual_access: Option<&dual_access::DnsInventory>,
+    relay_peer: Option<&str>,
 ) -> Result<(), CaddyError>
 where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
@@ -1208,7 +1247,16 @@ where
         .map(|inventory| inventory.files_redirect(sites))
         .transpose()?
         .flatten();
-    let caddyfile = sites.render_with_dual_access(dual_access, redirect.as_ref());
+    let relay_names = dual_access
+        .map(|inventory| inventory.homeassistant_names(sites))
+        .transpose()?
+        .flatten();
+    let caddyfile = sites.render_with_dual_access(
+        dual_access,
+        redirect.as_ref(),
+        relay_names.as_ref(),
+        relay_peer,
+    );
     if dual_access.is_some() {
         networks.push(NetworkAttachment::Bridge(
             private_network(&sites.host, "oauth").unit_name,

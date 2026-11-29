@@ -8,6 +8,7 @@ pub struct DnsInventory {
     pub suffix: String,
     pub login_hostname: String,
     pub ui_hostnames: BTreeSet<String>,
+    pub homeassistant_upstream: Option<String>,
 }
 
 impl DnsInventory {
@@ -27,7 +28,29 @@ impl DnsInventory {
             ));
         }
         let mut ui_hostnames = BTreeSet::new();
+        let mut homeassistant_upstream = None;
         for name in services {
+            if let Some(upstream_host) = name.strip_prefix("homeassistant@") {
+                crate::validate_label(upstream_host, "Home Assistant relay host")?;
+                let external = format!("homeassistant.{suffix}");
+                let upstream = format!("homeassistant.{upstream_host}.{}", sites.ui_domain);
+                crate::validate_domain(&external)?;
+                crate::validate_domain(&upstream)?;
+                if upstream_host == sites.host
+                    || homeassistant_upstream.is_some()
+                    || sites
+                        .services
+                        .iter()
+                        .any(|site| names(site).any(|name| name == external))
+                {
+                    return Err(CaddyError::InvalidConfiguration(
+                        "conflicting Home Assistant relay".into(),
+                    ));
+                }
+                ui_hostnames.insert(external);
+                homeassistant_upstream = Some(upstream);
+                continue;
+            }
             let site = sites
                 .services
                 .iter()
@@ -56,6 +79,7 @@ impl DnsInventory {
             suffix,
             login_hostname,
             ui_hostnames,
+            homeassistant_upstream,
         })
     }
 }
@@ -92,6 +116,33 @@ impl DnsInventory {
         Ok(Some((alias, canonical)))
     }
 
+    /// Public records for the OAuth-only relay and its short entry point.
+    pub fn homeassistant_names(
+        &self,
+        sites: &CaddySites,
+    ) -> Result<Option<(String, String)>, CaddyError> {
+        if self.homeassistant_upstream.is_none() {
+            return Ok(None);
+        }
+        let zone = sites.zone_domain.as_deref().ok_or_else(|| {
+            CaddyError::InvalidConfiguration("Home Assistant relay requires a zone".into())
+        })?;
+        let alias = format!("home.{zone}");
+        crate::validate_domain(&alias)?;
+        if self.suffix == alias
+            || self.login_hostname == alias
+            || sites
+                .services
+                .iter()
+                .any(|site| names(site).any(|name| name == alias))
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "Home Assistant entry point is already assigned".into(),
+            ));
+        }
+        Ok(Some((alias, format!("homeassistant.{}", self.suffix))))
+    }
+
     /// Pi-hole v6 local hosts entries for precisely the selected names.
     pub fn pihole_hosts(&self, addresses: &[std::net::IpAddr]) -> Result<Vec<String>, CaddyError> {
         if addresses.is_empty() || addresses.iter().any(|ip| !crate::auth::is_tailnet_ip(*ip)) {
@@ -125,21 +176,33 @@ pub(crate) fn landing_path(service: &str) -> &'static str {
 }
 
 pub(crate) fn render_auth(hostname: &str, login_hostname: &str, landing: &str) -> String {
-    format!(
-        r"
+    let tailnet = r"
         header Cache-Control no-store
         request_header -X-Auth-Request-Email
         request_header -X-Forwarded-Email
         request_header -X-Forwarded-User
         @dual_tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
         @dual_public not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
-        forward_auth @dual_tailnet unix//run/skillet-tailnet-ui/auth.sock {{
+        forward_auth @dual_tailnet unix//run/skillet-tailnet-ui/auth.sock {
             uri /auth?
-            header_up X-Skillet-Peer {{http.request.remote}}
+            header_up X-Skillet-Peer {http.request.remote}
             copy_headers X-Skillet-User
-        }}
-        reverse_proxy @dual_public skillet-oauth2-proxy:4180 {{
+        }
+";
+    tailnet.to_string() + &render_google_auth(hostname, login_hostname, landing, "@dual_public ")
+}
+
+pub(crate) fn render_google_auth(
+    hostname: &str,
+    login_hostname: &str,
+    landing: &str,
+    matcher: &str,
+) -> String {
+    format!(
+        r"
+        reverse_proxy {matcher}skillet-oauth2-proxy:4180 {{
             method GET
+            header_up -Authorization
             rewrite /oauth2/auth?
             @signed_in {{
                 status 202

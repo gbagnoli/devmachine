@@ -356,7 +356,11 @@ impl HostProfile {
 
     pub fn dashboard_group(&self, ui_name: &str) -> &'static str {
         if ui_name == "zigbee2mqtt"
-            || (self.id.as_str() == "donbot" && matches!(ui_name, "Clamps" | "Home Assistant"))
+            || (self.id.as_str() == "donbot"
+                && matches!(
+                    ui_name,
+                    "Clamps" | "Home Assistant" | "Home Assistant (Public)"
+                ))
         {
             return skillet_homer::HOME_INFRA;
         }
@@ -564,6 +568,10 @@ impl HostProfile {
             cache: None,
             sharing: None,
         })
+    }
+
+    pub fn homeassistant_relay_peer(&self) -> Option<&'static str> {
+        (self.id.as_str() == "clamps" && self.supports_service("homeassistant")).then_some("donbot")
     }
 
     pub fn ui_services(&self) -> Vec<skillet_caddy::UiService> {
@@ -1087,6 +1095,7 @@ fn donbot() -> HostProfile {
         dual_access_services: &[
             "homer",
             "files",
+            "homeassistant@clamps",
             "pihole",
             "gokapi",
             "syncthing",

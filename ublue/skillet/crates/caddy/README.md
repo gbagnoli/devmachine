@@ -230,3 +230,17 @@ public IPv4 address and, if verified, a comma-separated public IPv6 address.
 Before setting it for the first time, move private CNAMEs to the dedicated
 tailnet target and allow their old TTL to expire. The zone-level Files name
 redirects to the canonical Files UI.
+
+### Home Assistant public relay
+
+Define `tag:ha-relay` in the tailnet policy and assign it only to Donbot. Keep
+Donbot’s existing server tag. The relay requires the Tailscale node name
+`donbot` and the relay tag. If traffic is restricted by tailnet policy, permit
+Donbot to reach Clamps over TCP 443.
+
+Apply Clamps first, then apply Donbot with its normal public destination.
+Donbot’s existing production Google OAuth entry must include its public
+addresses for DNS publication. The existing callback URI is reused. Donbot
+publishes `home.<zone>` as the entry point and serves the authenticated page
+at `homeassistant.<host>.<ui-domain>`. Its Homer dashboard lists the public
+entry point alongside the existing private Clamps link.

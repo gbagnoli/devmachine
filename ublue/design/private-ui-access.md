@@ -86,3 +86,14 @@ verified identities to the same allowlisted backend account. The split resolver
 is scoped to Donbot's UI suffix. Clamps' LAN clients continue to get public
 answers because the backup split resolver has its own tailnet-only view. See
 [the pilot plan](../plan/DONBOT-DUAL-UI.md) for implementation status.
+
+## Home Assistant relay
+
+Donbot offers a public Google-authenticated browser route while Clamps keeps
+the native Home Assistant listener on loopback. A short zone-root DNS name
+redirects into Donbot’s existing OAuth cookie scope. Every public request uses
+the existing Google email allowlist. The Clamps relay checks the actual tailnet
+peer through WhoIs and requires both the configured node name and the dedicated
+relay tag. It reconstructs the proxy headers from that peer, enabling the existing
+shared Home Assistant owner login. The private browser and MCP routes retain
+their own policies. Public requests to the MCP endpoint are denied.

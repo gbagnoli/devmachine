@@ -4,6 +4,7 @@ use std::os::unix::net::UnixListener;
 fn identity(user: &str, tags: &[&str]) -> Identity {
     Identity {
         node: Node {
+            name: String::new(),
             user: 1,
             tags: tags.iter().map(|tag| (*tag).into()).collect(),
         },
@@ -337,4 +338,37 @@ fn tagged_assistant_is_scoped_to_mcp_and_revocation_is_immediate() {
     }
     auth_thread.join().unwrap();
     api_thread.join().unwrap();
+}
+
+#[test]
+fn homeassistant_relay_checks_both_the_tailnet_name_and_dedicated_tag() {
+    let temp = tempfile::tempdir().unwrap();
+    let socket = temp.path().join("daemon.sock");
+    let server = tiny_http::Server::http_unix(&socket).unwrap();
+    let worker = std::thread::spawn(move || {
+        for node in [
+            serde_json::json!({"Name":"donbot.example.ts.net.","Tags":[HA_RELAY_TAG]}),
+            serde_json::json!({"Name":"other.example.ts.net.","Tags":[HA_RELAY_TAG]}),
+            serde_json::json!({"Name":"donbot.example.ts.net.","Tags":["tag:skillet-server"]}),
+        ] {
+            let request = server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            request
+                .respond(tiny_http::Response::from_string(
+                    serde_json::json!({"Node":node}).to_string(),
+                ))
+                .unwrap();
+        }
+    });
+    let api = LocalApi::new(&socket).unwrap();
+    assert!(super::authorize_relay("192.0.2.1:1234", "donbot", &api).is_none());
+    assert_eq!(
+        super::authorize_relay("100.64.0.1:1234", "donbot", &api).as_deref(),
+        Some(HA_RELAY_TAG)
+    );
+    assert!(super::authorize_relay("100.64.0.1:1234", "donbot", &api).is_none());
+    assert!(super::authorize_relay("100.64.0.1:1234", "donbot", &api).is_none());
+    worker.join().unwrap();
 }

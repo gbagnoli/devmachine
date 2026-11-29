@@ -5636,3 +5636,11 @@ and journal mount. Disposable `clamps-test-dotfiles-update` reached SSH and
 received the captured binaries. Creation timed out while importing the uCore
 image and the VM was disposed. Signed-boot smoke and live Datadog ingestion
 remain unverified.
+
+### 2026-11-29 · Home Assistant Google relay
+
+Workspace tests and strict Clippy passed. The Clamps and Donbot Caddyfiles
+generated for a fixture zone both adapted successfully in their cached deploy
+images. Tests cover the tagged peer name check, OAuth-before-upstream routing,
+both Homer links, and publication of both relay DNS names. Production apply
+and browser login over the real tailnet remain unverified.

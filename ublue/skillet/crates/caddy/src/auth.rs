@@ -16,6 +16,7 @@ use std::{
 use thiserror::Error;
 
 pub const HA_ASSISTANT_TAG: &str = "tag:ha-assistant";
+pub const HA_RELAY_TAG: &str = "tag:ha-relay";
 pub const HA_MCP_PATH: &str = "/api/mcp";
 
 pub const USERS_ENTRY: &str = "skillet/tailscale/ui-users";
@@ -95,6 +96,8 @@ pub struct Identity {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct Node {
+    #[serde(default)]
+    name: String,
     #[serde(default)]
     user: u64,
     #[serde(default)]
@@ -204,17 +207,35 @@ pub fn serve(socket: &Path, daemon: &Path, policy_file: &Path) -> Result<(), Aut
     Ok(())
 }
 
+fn authorize_relay(peer: &str, expected_node: &str, api: &LocalApi) -> Option<String> {
+    let peer: SocketAddr = peer.parse().ok()?;
+    if !tailnet_peer(peer)
+        || super::validate_label(expected_node, "Home Assistant relay peer").is_err()
+    {
+        return None;
+    }
+    let identity = api.whois(peer).ok()?;
+    (identity.node.name.split('.').next() == Some(expected_node)
+        && identity.node.tags.iter().any(|tag| tag == HA_RELAY_TAG))
+    .then(|| HA_RELAY_TAG.into())
+}
+
 fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
     let mut peers = request
         .headers()
         .iter()
         .filter(|header| header.field.equiv("X-Skillet-Peer"));
     let peer = peers.next().map(|header| header.value.as_str());
+    let relay_node = request
+        .url()
+        .strip_suffix('?')
+        .unwrap_or(request.url())
+        .strip_prefix("/auth/ha-relay/");
     let user = if request.method() == &tiny_http::Method::Get
         // Caddy clears the application's query, but Go's URL.ForceQuery can
         // preserve a bare '?' (Mikochi sends /api/browse/?). Both forms have
         // the same empty query; keep rejecting all nonempty queries.
-        && matches!(request.url(), "/auth" | "/auth?" | "/auth/ha-mcp" | "/auth/ha-mcp?")
+        && (relay_node.is_some() || matches!(request.url(), "/auth" | "/auth?" | "/auth/ha-mcp" | "/auth/ha-mcp?"))
         && peers.next().is_none()
     {
         std::fs::read(policy_file)
@@ -224,6 +245,9 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
             .and_then(|policy| {
                 // Deserialization must not bypass validation.
                 let policy = Policy::new(policy.users.into_iter().collect()).ok()?;
+                if let Some(node) = relay_node {
+                    return authorize_relay(peer?, node, api);
+                }
                 authorize_scoped_peer(
                     &policy,
                     peer?,

@@ -779,9 +779,16 @@ pub fn dual_access_records(
     let redirect = inventory
         .files_redirect(sites)
         .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
+    let homeassistant = inventory
+        .homeassistant_names(sites)
+        .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
+    let relay_names = homeassistant
+        .iter()
+        .flat_map(|(alias, canonical)| [alias, canonical]);
     for name in std::iter::once(&private_target)
         .chain(std::iter::once(&inventory.login_hostname))
         .chain(redirect.iter().map(|(alias, _)| alias))
+        .chain(relay_names.clone())
     {
         validate_fqdn(name)?;
         if records.iter().any(|record| record.name == *name) {
@@ -817,8 +824,9 @@ pub fn dual_access_records(
             content,
         });
     }
-    for name in
-        std::iter::once(&inventory.login_hostname).chain(redirect.iter().map(|(alias, _)| alias))
+    for name in std::iter::once(&inventory.login_hostname)
+        .chain(redirect.iter().map(|(alias, _)| alias))
+        .chain(relay_names)
     {
         published.push(DesiredRecord {
             name: name.clone(),

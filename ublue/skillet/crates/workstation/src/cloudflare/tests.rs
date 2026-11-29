@@ -775,8 +775,11 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
         Some("example.invalid"),
     )
     .unwrap();
-    let pilot =
-        skillet_caddy::dual_access::DnsInventory::from_sites(&sites, &["homer", "files"]).unwrap();
+    let pilot = skillet_caddy::dual_access::DnsInventory::from_sites(
+        &sites,
+        &["homer", "files", "homeassistant@clamps"],
+    )
+    .unwrap();
     let addresses = ["100.64.0.1".into(), "fd7a:115c:a1e0::1".into()].into();
     let records = super::desired_records_with_public(
         &sites.machine_hostname,
@@ -795,6 +798,9 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
     let apex = "donbot.ui.example.invalid";
     let tailnet = "tailnet.donbot.ui.example.invalid";
     assert!(has(&stage, apex, "A", "100.64.0.1"));
+    assert!(!stage
+        .iter()
+        .any(|record| record.name == "home.example.invalid"));
     assert!(has(&stage, tailnet, "AAAA", "fd7a:115c:a1e0::1"));
     assert!(has(&published, apex, "A", "1.2.3.4"));
     assert!(!published
@@ -827,6 +833,8 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
         "files.donbot.ui.example.invalid",
         "homer.donbot.ui.example.invalid",
         "auth.donbot.ui.example.invalid",
+        "home.example.invalid",
+        "homeassistant.donbot.ui.example.invalid",
     ] {
         assert!(has(&published, name, "CNAME", apex));
     }

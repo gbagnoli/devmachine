@@ -1422,7 +1422,7 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
 #[test]
 fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     let profile = super::profile_for_name("donbot").unwrap();
-    let sites = skillet_caddy::CaddySites::from_host_with_zone(
+    let mut sites = skillet_caddy::CaddySites::from_host_with_zone(
         "donbot",
         &skillet_caddy::UiEnvironment {
             ui_domain: "ui.example.invalid".into(),
@@ -1432,7 +1432,10 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         Some("example.invalid"),
     )
     .unwrap();
-    let links = super::dashboard_links(&profile, &sites);
+    sites.google_oauth = Some(skillet_caddy::dual_access::GoogleCredentials::parse(
+        r#"{"client_id":"fixture.apps.googleusercontent.com","client_secret":"fixture","cookie_secret":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}"#,
+    ).unwrap());
+    let links = super::dashboard_links(&profile, &sites).unwrap();
     let yaml = skillet_homer::render("donbot", &links).unwrap();
     let document: yaml_serde::Value = yaml_serde::from_str(&yaml).unwrap();
     let groups = document["services"].as_sequence().unwrap();
@@ -1477,6 +1480,7 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         .any(|item| item["name"] == "Joplin (Notes)"));
     for (name, url) in [
         ("Clamps", "https://clamps.ui.example.invalid"),
+        ("Home Assistant (Public)", "https://home.example.invalid"),
         (
             "Home Assistant",
             "https://homeassistant.clamps.ui.example.invalid",
@@ -1492,6 +1496,19 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     assert!(pilot.contains("example.invalid {"));
     assert!(pilot.contains("www.example.invalid {"));
     assert!(pilot.contains("redir https://donbot.ui.example.invalid{uri} 308"));
+    assert!(pilot.contains("redir https://homeassistant.donbot.ui.example.invalid{uri} 308"));
+    let relay = pilot
+        .split("\nhomeassistant.donbot.ui.example.invalid {")
+        .nth(1)
+        .unwrap();
+    let auth = relay
+        .find("reverse_proxy skillet-oauth2-proxy:4180")
+        .unwrap();
+    let proxy = relay
+        .find("reverse_proxy https://homeassistant.clamps.ui.example.invalid")
+        .unwrap();
+    assert!(auth < proxy);
+    assert!(!relay[..proxy].contains("@dual_tailnet"));
     assert!(!yaml.contains("gokapi-sharing"));
     assert!(sites
         .services
@@ -1711,7 +1728,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     let donbot = super::profile_for_name("donbot").unwrap();
     let pilot = &["homer", "files"];
     assert_eq!(
-        donbot.dual_access_services.len(),
+        donbot.dual_access_services.len() - 1,
         donbot
             .ui_services()
             .iter()

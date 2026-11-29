@@ -130,6 +130,7 @@ fn pilot_dns_preserves_existing_entries_and_rejects_conflicts() {
         suffix: "fixture.ui.example.invalid".into(),
         login_hostname: "auth.fixture.ui.example.invalid".into(),
         ui_hostnames: ["files.fixture.ui.example.invalid".into()].into(),
+        homeassistant_upstream: None,
     };
     let addresses = vec![
         "100.64.0.1".parse().unwrap(),
