@@ -41,7 +41,13 @@ unless mconf.nil?
   }
 end
 
+systemd_unit "joplin-server.service" do
+  action :mask
+end
+
 podman_container "joplin-server" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=docker.io/joplin/server:latest
