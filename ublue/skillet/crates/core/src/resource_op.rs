@@ -10,6 +10,10 @@ pub enum ResourceOp {
     ServiceReenable {
         name: String,
     },
+    EnsureZonePort {
+        zone: String,
+        port: crate::firewall::FirewallPort,
+    },
     EnsurePrivateIpv4LanPorts {
         ports: Vec<crate::firewall::FirewallPort>,
         #[serde(default)]

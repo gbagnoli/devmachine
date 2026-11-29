@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 
 pub struct MockSystem {
     pub firewall_ports: Arc<Mutex<HashSet<crate::firewall::FirewallPort>>>,
+    pub firewall_zone_ports: Arc<Mutex<HashSet<(String, crate::firewall::FirewallPort)>>>,
     pub fail_firewall: Arc<AtomicBool>,
     pub usb_devices: Arc<Mutex<HashSet<(u16, u16)>>>,
     pub usb_refresh_count: Arc<AtomicUsize>,
@@ -32,6 +33,7 @@ impl MockSystem {
     pub fn new() -> Self {
         Self {
             firewall_ports: Arc::new(Mutex::new(HashSet::new())),
+            firewall_zone_ports: Arc::new(Mutex::new(HashSet::new())),
             fail_firewall: Arc::new(AtomicBool::new(false)),
             usb_devices: Arc::new(Mutex::new(HashSet::new())),
             usb_refresh_count: Arc::new(AtomicUsize::new(0)),
@@ -52,6 +54,21 @@ impl MockSystem {
 }
 
 impl crate::firewall::FirewallResource for MockSystem {
+    fn ensure_zone_port(
+        &self,
+        zone: &str,
+        port: crate::firewall::FirewallPort,
+    ) -> Result<bool, SystemError> {
+        if self.fail_firewall.load(Ordering::SeqCst) {
+            return Err(SystemError::Firewall("injected firewall failure".into()));
+        }
+        Ok(self
+            .firewall_zone_ports
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert((zone.into(), port)))
+    }
+
     fn ensure_private_ipv4_lan_ports(
         &self,
         ports: &[crate::firewall::FirewallPort],

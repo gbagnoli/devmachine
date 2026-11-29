@@ -44,6 +44,22 @@ impl<T> Recorder<T> {
 }
 
 impl<T: crate::firewall::FirewallResource> crate::firewall::FirewallResource for Recorder<T> {
+    fn ensure_zone_port(
+        &self,
+        zone: &str,
+        port: crate::firewall::FirewallPort,
+    ) -> Result<bool, SystemError> {
+        let result = self.inner.ensure_zone_port(zone, port);
+        self.record(
+            ResourceOp::EnsureZonePort {
+                zone: zone.into(),
+                port,
+            },
+            changed(&result),
+        );
+        result
+    }
+
     fn ensure_private_ipv4_lan_ports(
         &self,
         ports: &[crate::firewall::FirewallPort],

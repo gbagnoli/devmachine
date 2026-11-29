@@ -85,3 +85,11 @@ ChaCha20-Poly1305 or AES-256-GCM.
 Remove the temporary Streamlined NTRU Prime exchange from Chef, Skillet and
 ucore-images after both Rupik and Boxy are retired or upgraded and all remaining
 administrative clients can negotiate ML-KEM.
+
+## Public Eternal Terminal
+
+The shared image provides Eternal Terminal and tailnet ingress. Skillet
+derives private LAN grants for every host. Public ET access is an explicit
+host-profile opt-in because it exposes an additional administrative listener
+to the internet. Donbot selects its external FedoraServer zone. Apply
+converges permanent and runtime rules without reloading the firewall.

@@ -1,4 +1,4 @@
-//! Additive, source-scoped firewalld convergence for directly attached IPv4 LANs.
+//! Additive firewalld convergence for private LANs and explicitly selected zones.
 use crate::system::{LinuxSystemResource, SystemError};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, fs, io, net::Ipv4Addr, path::Path};
@@ -39,6 +39,9 @@ pub enum MissingLanPolicy {
 }
 
 pub trait FirewallResource {
+    /// Open a port to all sources in the explicitly selected zone.
+    fn ensure_zone_port(&self, zone: &str, port: FirewallPort) -> Result<bool, SystemError>;
+
     /// Ensure runtime and permanent grants for up, hardware-backed NICs' RFC1918
     /// subnets. Does not reload firewalld or remove existing/shared grants.
     fn ensure_private_ipv4_lan_ports(
@@ -49,6 +52,25 @@ pub trait FirewallResource {
 }
 
 impl FirewallResource for LinuxSystemResource {
+    fn ensure_zone_port(&self, zone: &str, port: FirewallPort) -> Result<bool, SystemError> {
+        validate_ports(&[port])?;
+        let backend = DbusFirewall(Connection::system()?);
+        let protocol = port.protocol.as_str();
+        let port = port.port.to_string();
+        let mut changed = false;
+        let persistent = backend.permanent(zone)?;
+        if !persistent.call::<_, _, bool>("queryPort", &(&port, protocol))? {
+            persistent.call_method("addPort", &(&port, protocol))?;
+            changed = true;
+        }
+        let runtime = backend.runtime()?;
+        if !runtime.call::<_, _, bool>("queryPort", &(zone, &port, protocol))? {
+            runtime.call_method("addPort", &(zone, &port, protocol, 0i32))?;
+            changed = true;
+        }
+        Ok(changed)
+    }
+
     fn ensure_private_ipv4_lan_ports(
         &self,
         ports: &[FirewallPort],

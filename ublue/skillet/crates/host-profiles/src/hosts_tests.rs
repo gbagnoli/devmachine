@@ -793,6 +793,7 @@ fn host_ids_validate_ascii_dns_label_syntax() {
 #[test]
 fn synthetic_profile_derives_network_and_ui_from_its_identity() {
     let profile = HostProfile {
+        public_et_zone: None,
         id: HostId::parse("remote-node").unwrap(),
         signed_image: None,
         dual_access_services: &[],
@@ -841,6 +842,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
 #[test]
 fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
     let profile = HostProfile {
+        public_et_zone: None,
         id: HostId::parse("pihole-node").unwrap(),
         signed_image: None,
         dual_access_services: &[],
@@ -1567,7 +1569,7 @@ fn shared_baseline_grants_et_on_available_lans_without_restricting_ssh() {
     use std::sync::atomic::Ordering;
     let system = MockSystem::new();
     let files = MockFiles::new();
-    super::apply_base(&system, &files).unwrap();
+    super::apply_base(&system, &files, &super::profile_for_name("clamps").unwrap()).unwrap();
     assert_eq!(
         *system.firewall_ports.lock().unwrap(),
         std::collections::HashSet::from([FirewallPort {
@@ -1576,7 +1578,7 @@ fn shared_baseline_grants_et_on_available_lans_without_restricting_ssh() {
         }])
     );
     let restarts = system.restart_count.load(Ordering::SeqCst);
-    super::apply_base(&system, &files).unwrap();
+    super::apply_base(&system, &files, &super::profile_for_name("clamps").unwrap()).unwrap();
     assert_eq!(system.restart_count.load(Ordering::SeqCst), restarts);
 }
 
@@ -1768,4 +1770,27 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     assert!(!sites.render().contains("skillet-oauth2-proxy"));
     sites.services[0].aliases.push(inventory.login_hostname);
     assert!(DnsInventory::from_sites(&sites, pilot).is_err());
+}
+
+#[test]
+fn public_et_ingress_is_declared_only_by_donbot() {
+    use skillet_core::test_utils::MockFiles;
+
+    for host in ["clamps", "joey", "donbot", "agent"] {
+        let system = MockSystem::new();
+        let files = MockFiles::new();
+        let profile = super::profile_for_name(host).unwrap();
+        super::apply_base(&system, &files, &profile).unwrap();
+        super::apply_base(&system, &files, &profile).unwrap();
+        let expected = if host == "donbot" {
+            std::collections::HashSet::from([("FedoraServer".to_string(), super::ET_PORT)])
+        } else {
+            std::collections::HashSet::new()
+        };
+        assert_eq!(
+            *system.firewall_zone_ports.lock().unwrap(),
+            expected,
+            "{host}"
+        );
+    }
 }
