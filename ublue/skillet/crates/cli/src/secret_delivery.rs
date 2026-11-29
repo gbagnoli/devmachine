@@ -398,6 +398,7 @@ fn deliver_caddy_from_vault(
             vault,
         )?
         .is_some();
+    let mut dual_access_public_addresses = Vec::new();
     let google_oauth = if skillet_hosts::profile_for_name(&args.hostname)
         .is_some_and(|profile| !profile.dual_access_services.is_empty())
     {
@@ -412,6 +413,12 @@ fn deliver_caddy_from_vault(
                     .get_field(&path, name)?
                     .ok_or_else(|| anyhow!("KeePassXC entry {path} requires {name}"))
             };
+            if let Some(addresses) = vault.get_field(&path, "public-addresses")? {
+                dual_access_public_addresses = addresses
+                    .split(',')
+                    .map(|address| address.trim().into())
+                    .collect();
+            }
             let payload = serde_json::json!({
                 "client_id": field("client-id")?,
                 "client_secret": field("Password")?,
@@ -443,6 +450,7 @@ fn deliver_caddy_from_vault(
             homeassistant_api_token: homeassistant_api_token.as_deref(),
             zigbee_ui,
             google_oauth,
+            dual_access_public_addresses,
         },
         &mut token_store,
         &cloudflare,

@@ -760,3 +760,81 @@ fn preparation_refuses_to_delete_already_active_final_dns_before_mutation() {
     assert!(error.to_string().contains("--publish-public-aliases"));
     server.join().unwrap();
 }
+
+#[test]
+fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
+    use skillet_caddy::{CaddySites, UiEnvironment};
+    let host = skillet_hosts::profile_for_name("donbot").unwrap();
+    let sites = CaddySites::from_host_with_zone(
+        "donbot",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &host.ui_services(),
+        Some("example.invalid"),
+    )
+    .unwrap();
+    let pilot =
+        skillet_caddy::dual_access::DnsInventory::from_sites(&sites, host.dual_access_services)
+            .unwrap();
+    let addresses = ["100.64.0.1".into(), "fd7a:115c:a1e0::1".into()].into();
+    let records = super::desired_records_with_public(
+        &sites.machine_hostname,
+        &addresses,
+        &sites,
+        &["edge.example.invalid".into()],
+    )
+    .unwrap();
+    let (stage, published) =
+        super::dual_access_records(&records, &sites, &pilot, &["1.2.3.4".into()]).unwrap();
+    let has = |records: &[super::DesiredRecord], name: &str, ty: &str, content: &str| {
+        records.iter().any(|record| {
+            record.name == name && record.record_type == ty && record.content == content
+        })
+    };
+    let apex = "donbot.ui.example.invalid";
+    let tailnet = "tailnet.donbot.ui.example.invalid";
+    assert!(has(&stage, apex, "A", "100.64.0.1"));
+    assert!(has(&stage, tailnet, "AAAA", "fd7a:115c:a1e0::1"));
+    assert!(has(&published, apex, "A", "1.2.3.4"));
+    assert!(!published
+        .iter()
+        .any(|record| record.name == apex && record.record_type == "AAAA"));
+    for label in [
+        "pihole",
+        "gokapi",
+        "syncthing",
+        "syncthing-personal",
+        "airtrail",
+        "sonarr",
+        "radarr",
+        "lidarr",
+        "prowlarr",
+        "sabnzbd",
+    ] {
+        let name = format!("{label}.{apex}");
+        assert!(has(&stage, &name, "CNAME", tailnet));
+        assert!(has(&published, &name, "CNAME", tailnet));
+    }
+    assert!(has(
+        &published,
+        "ui.donbot.example.invalid",
+        "CNAME",
+        tailnet
+    ));
+    for name in [
+        "files.example.invalid",
+        "files.donbot.ui.example.invalid",
+        "homer.donbot.ui.example.invalid",
+        "auth.donbot.ui.example.invalid",
+    ] {
+        assert!(has(&published, name, "CNAME", apex));
+    }
+    assert!(has(
+        &published,
+        "notes.example.invalid",
+        "CNAME",
+        "edge.example.invalid"
+    ));
+}

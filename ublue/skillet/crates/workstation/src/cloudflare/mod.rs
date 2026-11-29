@@ -759,6 +759,76 @@ pub fn desired_records_for_environment(
     Ok(result)
 }
 
+/// Rehome private aliases before using the dashboard apex for public ingress.
+pub fn dual_access_records(
+    records: &[DesiredRecord],
+    sites: &skillet_caddy::CaddySites,
+    inventory: &skillet_caddy::dual_access::DnsInventory,
+    public_addresses: &[String],
+) -> Result<(Vec<DesiredRecord>, Vec<DesiredRecord>)> {
+    let targets = public_dns_targets(
+        public_addresses,
+        crate::provisioning_policy::Environment::Production,
+    )?;
+    if targets.iter().any(|(kind, _)| kind == "CNAME") {
+        return Err(CloudflareError::Invalid(
+            "dual-access apex requires public IP addresses".into(),
+        ));
+    }
+    let private_target = format!("tailnet.{}", inventory.suffix);
+    let redirect = inventory
+        .files_redirect(sites)
+        .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
+    for name in std::iter::once(&private_target)
+        .chain(std::iter::once(&inventory.login_hostname))
+        .chain(redirect.iter().map(|(alias, _)| alias))
+    {
+        validate_fqdn(name)?;
+        if records.iter().any(|record| record.name == *name) {
+            return Err(CloudflareError::Invalid(
+                "dual-access DNS name already assigned".into(),
+            ));
+        }
+    }
+    let machine = &sites.machine_hostname;
+    let mut stage = records.to_vec();
+    for record in records {
+        if record.name == *machine && matches!(record.record_type.as_str(), "A" | "AAAA") {
+            stage.push(DesiredRecord {
+                name: private_target.clone(),
+                ..record.clone()
+            });
+        }
+    }
+    for record in &mut stage {
+        if record.record_type == "CNAME"
+            && (record.content == *machine || inventory.ui_hostnames.contains(&record.content))
+            && !inventory.ui_hostnames.contains(&record.name)
+        {
+            record.content.clone_from(&private_target);
+        }
+    }
+    let mut published = stage.clone();
+    published.retain(|record| record.name != *machine);
+    for (record_type, content) in targets {
+        published.push(DesiredRecord {
+            name: machine.clone(),
+            record_type,
+            content,
+        });
+    }
+    for name in
+        std::iter::once(&inventory.login_hostname).chain(redirect.iter().map(|(alias, _)| alias))
+    {
+        published.push(DesiredRecord {
+            name: name.clone(),
+            record_type: "CNAME".into(),
+            content: machine.clone(),
+        });
+    }
+    Ok((stage, published))
+}
+
 fn public_dns_destination(
     sites: &skillet_caddy::CaddySites,
     values: &[String],

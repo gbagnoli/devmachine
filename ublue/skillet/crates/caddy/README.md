@@ -223,3 +223,10 @@ openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'
 Normal Donbot apply delivers the entry with the encrypted Caddy configuration.
 Leaving the entry absent retains tailnet-only routes. The pilot still needs its
 public and split DNS changes before browser sign-in can be verified.
+
+After a verified public DNS cutover, Skillet retains it using the
+`public-addresses` custom field of the same vault entry. Set it to the explicit
+public IPv4 address and, if verified, a comma-separated public IPv6 address.
+Before setting it for the first time, move private CNAMEs to the dedicated
+tailnet target and allow their old TTL to expire. The zone-level Files name
+redirects to the canonical Files UI.

@@ -65,6 +65,33 @@ fn names(site: &crate::CaddySite) -> impl Iterator<Item = &str> {
 }
 
 impl DnsInventory {
+    /// Zone-level entry point for the canonical Files origin.
+    pub fn files_redirect(
+        &self,
+        sites: &CaddySites,
+    ) -> Result<Option<(String, String)>, CaddyError> {
+        let canonical = format!("files.{}", self.suffix);
+        let Some(zone) = sites
+            .zone_domain
+            .as_deref()
+            .filter(|_| self.ui_hostnames.contains(&canonical))
+        else {
+            return Ok(None);
+        };
+        let alias = format!("files.{zone}");
+        crate::validate_domain(&alias)?;
+        if sites
+            .services
+            .iter()
+            .any(|site| names(site).any(|name| name == alias))
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "Files redirect hostname is already assigned".into(),
+            ));
+        }
+        Ok(Some((alias, canonical)))
+    }
+
     /// Pi-hole v6 local hosts entries for precisely the selected names.
     pub fn pihole_hosts(&self, addresses: &[std::net::IpAddr]) -> Result<Vec<String>, CaddyError> {
         if addresses.is_empty() || addresses.iter().any(|ip| !crate::auth::is_tailnet_ip(*ip)) {
@@ -333,4 +360,8 @@ where
         },
     )?;
     Ok(())
+}
+
+pub(crate) fn render_files_redirect(alias: &str, canonical: &str) -> String {
+    format!("\n{alias} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    header Strict-Transport-Security max-age=31536000\n    redir https://{canonical}{{uri}} 308\n}}\n")
 }

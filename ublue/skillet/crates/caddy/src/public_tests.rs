@@ -626,6 +626,8 @@ fn real_caddy_dual_access_configuration_adapts() {
     files.public_names.clear();
     files.tailnet_identity = true;
     let config = sites(&[files]).render_dual_access(&["files"]).unwrap();
+    assert!(config.contains("files.example.invalid {"));
+    assert!(config.contains("redir https://files.server.custom.ui.example.invalid{uri} 308"));
     assert!(config.contains("!remote_ip(\"100.64.0.0/10\", \"fd7a:115c:a1e0::/48\")"));
     assert!(config.contains("{http.request.uri.path} == \"/\""));
     assert!(config.contains("{http.request.header.Sec-Fetch-Dest} == \"document\""));

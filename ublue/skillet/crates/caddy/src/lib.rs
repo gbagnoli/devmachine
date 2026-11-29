@@ -539,16 +539,21 @@ impl CaddySites {
     }
 
     pub fn render(&self) -> String {
-        self.render_with_dual_access(None)
+        self.render_with_dual_access(None, None)
     }
 
     /// Render the pilot only after its isolated OAuth upstream is available.
     pub fn render_dual_access(&self, services: &[&str]) -> Result<String, CaddyError> {
         let inventory = dual_access::DnsInventory::from_sites(self, services)?;
-        Ok(self.render_with_dual_access(Some(&inventory)))
+        let redirect = inventory.files_redirect(self)?;
+        Ok(self.render_with_dual_access(Some(&inventory), redirect.as_ref()))
     }
 
-    fn render_with_dual_access(&self, inventory: Option<&dual_access::DnsInventory>) -> String {
+    fn render_with_dual_access(
+        &self,
+        inventory: Option<&dual_access::DnsInventory>,
+        redirect: Option<&(String, String)>,
+    ) -> String {
         let acme = if self.acme_staging {
             "    acme_ca https://acme-staging-v02.api.letsencrypt.org/directory\n"
         } else {
@@ -582,6 +587,9 @@ impl CaddySites {
         }
         if let Some(plan) = inventory {
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
+        }
+        if let Some((alias, canonical)) = redirect {
+            config.push_str(&dual_access::render_files_redirect(alias, canonical));
         }
         config
     }
@@ -1157,7 +1165,11 @@ where
     F: FileMutationResource + FileReadResource + ?Sized,
 {
     let (mut networks, auth_volumes) = backend_resources(system, files, sites, network_name)?;
-    let caddyfile = sites.render_with_dual_access(dual_access);
+    let redirect = dual_access
+        .map(|inventory| inventory.files_redirect(sites))
+        .transpose()?
+        .flatten();
+    let caddyfile = sites.render_with_dual_access(dual_access, redirect.as_ref());
     if dual_access.is_some() {
         networks.push(NetworkAttachment::Bridge(
             private_network(&sites.host, "oauth").unit_name,

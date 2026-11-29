@@ -433,6 +433,7 @@ pub struct PersistentUiDelivery<'a> {
     pub homeassistant_api_token: Option<&'a str>,
     pub zigbee_ui: bool,
     pub google_oauth: Option<skillet_caddy::dual_access::GoogleCredentials>,
+    pub dual_access_public_addresses: Vec<String>,
 }
 
 /// Resolve production or named-host UI configuration, reconcile its DNS, and
@@ -481,15 +482,7 @@ pub fn deliver_persistent_ui(
         request.policy.environment(),
     )?;
     plan.sites.tailnet_users = request.tailnet_users.to_vec();
-    if let Some(google) = &request.google_oauth {
-        google.validate()?;
-        let inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
-            &plan.sites,
-            profile.dual_access_services,
-        )?;
-        skillet_caddy::dual_access::google_proxy_config(&inventory, &plan.sites.tailnet_users)?;
-        plan.sites.google_oauth = Some(google.clone());
-    }
+    configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")
             || !skillet_homeassistant::backup::valid_token(token)
@@ -535,6 +528,35 @@ pub fn deliver_persistent_ui(
     )?;
     activate_persistent_ui(guest, activation)?;
     Ok(plan.sites)
+}
+
+fn configure_google_pilot(
+    plan: &mut UiProvisioningPlan,
+    request: &PersistentUiDelivery<'_>,
+    services: &[&str],
+) -> Result<(), UiProvisioningError> {
+    if let Some(google) = &request.google_oauth {
+        google.validate()?;
+        let inventory =
+            skillet_caddy::dual_access::DnsInventory::from_sites(&plan.sites, services)?;
+        skillet_caddy::dual_access::google_proxy_config(&inventory, &plan.sites.tailnet_users)?;
+        if !request.dual_access_public_addresses.is_empty() {
+            let (_, published) = cloudflare::dual_access_records(
+                &plan.dns_records,
+                &plan.sites,
+                &inventory,
+                &request.dual_access_public_addresses,
+            )?;
+            plan.dns_records = published;
+        }
+        plan.sites.google_oauth = Some(google.clone());
+    }
+    if request.google_oauth.is_none() && !request.dual_access_public_addresses.is_empty() {
+        return Err(UiProvisioningError::Invalid(
+            "publishing dual access requires Google OAuth".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn activate_persistent_ui(

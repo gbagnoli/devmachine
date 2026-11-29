@@ -323,6 +323,7 @@ fn persistent_request() -> PersistentUiDelivery<'static> {
         homeassistant_api_token: None,
         zigbee_ui: false,
         google_oauth: None,
+        dual_access_public_addresses: Vec::new(),
     }
 }
 
