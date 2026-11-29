@@ -24,7 +24,13 @@ calculon_postgresql pgdb do
   app "airtrail"
 end
 
+systemd_unit "airtrail.service" do
+  action :mask
+end
+
 podman_container "airtrail" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=docker.io/johly/airtrail:latest
