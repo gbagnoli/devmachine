@@ -328,3 +328,102 @@ fn current_runner_wraps_native_initializer_dependencies_and_cleans_both_units() 
         assert!(initializer < start);
     }
 }
+
+struct LockGuest {
+    owner: Option<LockOwner>,
+    locked: Cell<bool>,
+    busy: bool,
+}
+
+impl GuestTransport for LockGuest {
+    fn execute(&self, command: &GuestCommand<'_>, _: Option<&[u8]>) -> skillet_vm::Result<Output> {
+        let mut stdout = Vec::new();
+        let code = match command.arguments {
+            ["-n", "mkdir", "-m", "0700", APPLY_LOCK] => i32::from(self.locked.replace(true)),
+            ["-n", "test", "-d", APPLY_LOCK] => i32::from(!self.locked.get()),
+            ["-n", "cat", OWNER] => {
+                stdout = self
+                    .owner
+                    .as_ref()
+                    .map_or_default(|owner| serde_json::to_vec(owner).unwrap());
+                i32::from(self.owner.is_none())
+            }
+            ["-n", "ps", "-ewwo", "args="] => {
+                if self.busy {
+                    stdout = b"/usr/bin/skillet apply --phase base\n".to_vec();
+                }
+                0
+            }
+            ["-n", "systemctl", "list-jobs", "--no-legend", "--no-pager"]
+            | ["-n", "find", ..]
+            | ["-n", "tee", OWNER]
+            | ["-n", "rm", "-f", "--", OWNER] => 0,
+            ["-n", "rmdir", APPLY_LOCK] => i32::from(!self.locked.replace(false)),
+            _ => panic!("unexpected guest command: {:?}", command.arguments),
+        };
+        Ok(Output {
+            status: std::process::ExitStatus::from_raw(code << 8),
+            stdout,
+            stderr: Vec::new(),
+        })
+    }
+
+    fn upload(&self, _: &Path, _: &str) -> skillet_vm::Result<()> {
+        panic!("lock acquisition cannot upload a runner")
+    }
+}
+
+#[test]
+fn force_requires_an_exited_owner_and_an_idle_guest() {
+    let guest = LockGuest {
+        owner: Some(LockOwner::current().unwrap()),
+        locked: Cell::new(true),
+        busy: false,
+    };
+    assert!(acquire_apply_lock(&guest, true)
+        .unwrap_err()
+        .to_string()
+        .contains("is running"));
+    let legacy = LockGuest {
+        owner: None,
+        ..guest
+    };
+    assert!(acquire_apply_lock(&legacy, true)
+        .unwrap_err()
+        .to_string()
+        .contains("cannot be verified"));
+    let mut exited = LockOwner::current().unwrap();
+    exited.start_time += 1;
+    let busy = LockGuest {
+        owner: Some(exited),
+        locked: Cell::new(true),
+        busy: true,
+    };
+    assert!(acquire_apply_lock(&busy, true)
+        .unwrap_err()
+        .to_string()
+        .contains("still running"));
+    let idle = LockGuest {
+        busy: false,
+        ..busy
+    };
+    assert!(acquire_apply_lock(&idle, false)
+        .unwrap_err()
+        .to_string()
+        .contains("rerun the same command with --force"));
+    acquire_apply_lock(&idle, true).unwrap();
+    assert!(idle.locked.get());
+    finish_image_apply(&idle).unwrap();
+    assert!(!idle.locked.get());
+}
+
+#[test]
+fn orphan_recognition_accepts_only_skillet_runtime_override_paths() {
+    let token = "0123456789abcdef0123456789abcdef";
+    let path = format!(
+        "/run/systemd/system/skillet-apply.service.d/zzzz-skillet-remote-apply-{token}.conf"
+    );
+    assert_eq!(override_unit(&path), Some("skillet-apply.service"));
+    assert!(override_unit(&path.replace("skillet-apply.service", "sshd.service")).is_none());
+    assert!(override_unit(&path.replace("/run/", "/etc/")).is_none());
+}

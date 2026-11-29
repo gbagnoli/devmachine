@@ -11,6 +11,7 @@ use std::path::PathBuf;
     override_usage = "skillet apply [OPTIONS] <HOST>\n       skillet apply --host-file <PATH> [OPTIONS]"
 )]
 #[command(group(clap::ArgGroup::new("local_mode").args(["host_file", "local"]).multiple(false)))]
+#[allow(clippy::struct_excessive_bools)] // Independent CLI switches.
 pub(super) struct Args {
     /// Public ingress IP or existing DNS hostname; repeat for IPv4 and IPv6
     #[arg(long, conflicts_with = "local_mode")]
@@ -44,6 +45,9 @@ pub(super) struct Args {
     /// Use only the active image binaries; skip temporary workstation runners
     #[arg(long, conflicts_with_all = ["host_file", "local"])]
     no_deploy: bool,
+    /// Recover a stale remote apply lock after verifying its owner has exited
+    #[arg(long, conflicts_with = "local_mode")]
+    force: bool,
     /// Override SSH config port
     #[arg(long)]
     port: Option<u16>,
@@ -199,6 +203,7 @@ fn apply_remote_services<T: GuestTransport>(
 ) -> Result<()> {
     let temporary_runner = if args.no_deploy {
         println!("Using the active image binaries (--no-deploy)");
+        skillet_workstation::deployment::prepare_image_apply(transport, args.force)?;
         None
     } else {
         println!("Building and staging a temporary remote apply runner");
@@ -206,6 +211,7 @@ fn apply_remote_services<T: GuestTransport>(
             host,
             &super::workspace_root()?,
             transport,
+            args.force,
         )?)
     };
     if let Some(runner) = &temporary_runner {
@@ -233,13 +239,18 @@ fn apply_remote_services<T: GuestTransport>(
             },
         )
     });
-    let cleanup_result = temporary_runner
-        .as_ref()
-        .map(|runner| skillet_workstation::deployment::cleanup_temporary_runner(runner, transport));
-    apply_result?;
-    if let Some(result) = cleanup_result {
-        result?;
+    let cleanup_result = if let Some(runner) = temporary_runner.as_ref() {
+        skillet_workstation::deployment::cleanup_temporary_runner(runner, transport)
+    } else {
+        skillet_workstation::deployment::finish_image_apply(transport)
+    };
+    if let Err(error) = apply_result {
+        if let Err(cleanup) = cleanup_result {
+            return Err(error.context(format!("remote apply cleanup also failed: {cleanup}")));
+        }
+        return Err(error);
     }
+    cleanup_result?;
     println!("Applied all declared services for {host}");
     if profile.host_network_selection().is_some() {
         println!("Network profiles prepared for the next boot; live connections were not switched");

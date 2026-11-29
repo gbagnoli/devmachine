@@ -62,9 +62,12 @@ finalization when run from an interactive terminal; see
 controller identities before activating their replacements. Apply does not
 migrate service data. It verifies host identity before vault access and again
 before credential delivery. The temporary binary's hash and version are checked;
-a host-wide runtime lock prevents overlapping temporary overrides. Each unit
-removes its own override on stop. If an interruption leaves the lock behind,
-verify no apply is active before removing `/run/skillet-remote-apply.lock`.
+a host-wide runtime lock serializes workstation applies. Each unit removes its
+own temporary override on stop. If Skillet verifies an interrupted lock owner
+has exited, retry the same command with `--force`. Skillet also checks for guest apply
+work before suggesting or performing recovery. A lock from another workstation
+session or an older Skillet without owner metadata requires manual verification.
+A new transaction clears idle, orphaned Skillet runtime overrides before staging.
 
 The positional host is mandatory and also the default SSH alias: `apply HOST`
 connects as the equivalent of `ssh HOST`. OpenSSH reads its

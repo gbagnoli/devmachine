@@ -633,6 +633,7 @@ pub(super) fn provision_vm(args: &VmProvisionArgs) -> Result<()> {
         &args.hostname,
         &super::workspace_root()?,
         &transport,
+        false,
     )?;
     println!(
         "Provisioning with temporary workstation runner: {}",

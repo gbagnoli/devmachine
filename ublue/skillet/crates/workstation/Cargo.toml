@@ -12,7 +12,7 @@ skillet_core.workspace = true
 skillet_btrbk.workspace = true
 skillet_kexec.workspace = true
 skillet_nut.workspace = true
-nix.workspace = true
+nix = { workspace = true, features = ["signal"] }
 skillet_gokapi.workspace = true
 skillet_homeassistant.workspace = true
 skillet_joplin.workspace = true

@@ -4,7 +4,14 @@ use skillet_vm::{
     transport::{GuestCommand, GuestTransport},
     Error as VmError,
 };
-use std::{path::Path, process::Output};
+use std::{
+    os::{
+        linux::net::SocketAddrExt as _,
+        unix::net::{SocketAddr, UnixListener},
+    },
+    path::Path,
+    process::Output,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum DeploymentError {
@@ -76,6 +83,196 @@ pub struct Report {
 }
 
 const APPLY_LOCK: &str = "/run/skillet-remote-apply.lock";
+const OWNER: &str = "/run/skillet-remote-apply.lock/owner";
+
+#[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct LockOwner {
+    boot_id: String,
+    pid_namespace: u64,
+    network_namespace: u64,
+    pid: u32,
+    start_time: u64,
+}
+
+impl LockOwner {
+    fn current() -> std::io::Result<Self> {
+        use std::os::unix::fs::MetadataExt as _;
+        let boot_id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")?;
+        let stat = std::fs::read_to_string("/proc/self/stat")?;
+        let start_time = process_start_time(&stat)
+            .ok_or_else(|| std::io::Error::other("could not read workstation process identity"))?;
+        Ok(Self {
+            boot_id: boot_id.trim().into(),
+            pid_namespace: std::fs::metadata("/proc/self/ns/pid")?.ino(),
+            network_namespace: std::fs::metadata("/proc/self/ns/net")?.ino(),
+            pid: std::process::id(),
+            start_time,
+        })
+    }
+
+    fn exited(&self, current: &Self) -> Option<bool> {
+        if self.boot_id != current.boot_id
+            || self.pid_namespace != current.pid_namespace
+            || self.network_namespace != current.network_namespace
+            || self.pid == 0
+            || self.start_time == 0
+        {
+            return None;
+        }
+        match std::fs::read_to_string(format!("/proc/{}/stat", self.pid)) {
+            Ok(stat) => process_start_time(&stat).map(|start| start != self.start_time),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let pid = i32::try_from(self.pid).ok()?;
+                (nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), None)
+                    == Err(nix::errno::Errno::ESRCH))
+                .then_some(true)
+            }
+            Err(_) => None,
+        }
+    }
+}
+
+fn process_start_time(stat: &str) -> Option<u64> {
+    // comm (field 2) can contain spaces and parentheses. Field 3 follows its final ')'.
+    stat.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .nth(19)?
+        .parse()
+        .ok()
+}
+
+fn acquire_apply_lock(guest: &impl GuestTransport, force: bool) -> Result<()> {
+    let owner = LockOwner::current().map_err(VmError::from)?;
+    let claim = || run_sudo(guest, &["mkdir", "-m", "0700", APPLY_LOCK], None);
+    if let Err(error) = claim() {
+        if privileged_output(guest, &["test", "-d", APPLY_LOCK])?
+            .status
+            .code()
+            != Some(0)
+        {
+            return Err(error);
+        }
+        if !force {
+            require_exited_owner(guest, &owner)?;
+            inspect_orphaned_overrides(guest)?;
+            return Err(VmError::Invalid(
+                "remote apply lock is stale; rerun the same command with --force to recover it"
+                    .into(),
+            )
+            .into());
+        }
+        // Only contenders in this boot, PID and network namespace can verify
+        // the same owner. An abstract socket serializes their check-and-remove
+        // operation and is automatically released if a contender exits.
+        let recovery_address = SocketAddr::from_abstract_name(b"skillet-remote-apply-recovery")
+            .map_err(VmError::from)?;
+        let _recovery = UnixListener::bind_addr(&recovery_address).map_err(|error| {
+            VmError::Invalid(format!(
+                "cannot reserve local remote-apply recovery: {error}"
+            ))
+        })?;
+        require_exited_owner(guest, &owner)?;
+        cleanup_orphaned_overrides(guest)?;
+        release_apply_lock(guest)?;
+        claim()?;
+    }
+    let payload = serde_json::to_vec(&owner)
+        .map_err(|error| VmError::Invalid(format!("encoding remote apply owner: {error}")))?;
+    if let Err(error) = run_sudo(guest, &["tee", OWNER], Some(&payload)) {
+        release_apply_lock(guest).map_err(|cleanup| {
+            VmError::Invalid(format!(
+                "writing apply owner failed ({error}); releasing the lock failed ({cleanup})"
+            ))
+        })?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn require_exited_owner(guest: &impl GuestTransport, current: &LockOwner) -> Result<()> {
+    let metadata = privileged_output(guest, &["cat", OWNER])?;
+    let owner = metadata
+        .status
+        .success()
+        .then(|| serde_json::from_slice::<LockOwner>(&metadata.stdout).ok())
+        .flatten();
+    match owner.and_then(|owner| owner.exited(current)) {
+        Some(true) => require_no_guest_apply(guest),
+        Some(false) => Err(VmError::Invalid(
+            "another remote apply is running; wait for it to finish".into(),
+        ).into()),
+        None => Err(VmError::Invalid(
+            "remote apply lock owner cannot be verified from this workstation session; recovery requires manual inspection".into(),
+        ).into()),
+    }
+}
+
+fn require_no_guest_apply(guest: &impl GuestTransport) -> Result<()> {
+    let jobs = run_sudo(
+        guest,
+        &["systemctl", "list-jobs", "--no-legend", "--no-pager"],
+        None,
+    )?;
+    let jobs = std::str::from_utf8(&jobs)
+        .map_err(|_| VmError::Invalid("invalid guest job listing".into()))?;
+    let processes = run_sudo(guest, &["ps", "-ewwo", "args="], None)?;
+    let processes = std::str::from_utf8(&processes)
+        .map_err(|_| VmError::Invalid("invalid guest process listing".into()))?;
+    if jobs.lines().any(|line| {
+        line.split_whitespace()
+            .nth(1)
+            .is_some_and(|unit| crate::host_apply::temporary_arguments(unit).is_some())
+    }) || processes.lines().any(|command| {
+        command.contains("skillet-remote-apply-")
+            || command.split_whitespace().next().is_some_and(|binary| {
+                binary.rsplit('/').next().is_some_and(|name| {
+                    (name == "skillet" || name.starts_with("skillet-"))
+                        && (command.contains(" apply ") || command.contains(" credential "))
+                })
+            })
+    }) {
+        return Err(VmError::Invalid(
+            "a guest apply or credential operation is still running; recovery refused".into(),
+        )
+        .into());
+    }
+    Ok(())
+}
+
+fn release_apply_lock(guest: &impl GuestTransport) -> Result<()> {
+    run_sudo(guest, &["rm", "-f", "--", OWNER], None)?;
+    run_sudo(guest, &["rmdir", APPLY_LOCK], None)?;
+    Ok(())
+}
+
+fn privileged_output(guest: &impl GuestTransport, arguments: &[&str]) -> Result<Output> {
+    let mut command = vec!["-n"];
+    command.extend_from_slice(arguments);
+    Ok(guest.execute(
+        &GuestCommand {
+            program: "/usr/bin/sudo",
+            arguments: &command,
+        },
+        None,
+    )?)
+}
+
+/// Reserve the same transaction lock when using the installed image executable.
+pub fn prepare_image_apply(guest: &impl GuestTransport, force: bool) -> Result<()> {
+    acquire_apply_lock(guest, force)?;
+    if let Err(error) = cleanup_orphaned_overrides(guest) {
+        finish_image_apply(guest)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// Release an acquired image-only apply lock.
+pub fn finish_image_apply(guest: &impl GuestTransport) -> Result<()> {
+    release_apply_lock(guest)
+}
 
 #[derive(Debug)]
 pub struct TemporaryRunner {
@@ -110,6 +307,7 @@ pub fn stage_temporary_runner(
     host: &str,
     workspace: &Path,
     guest: &impl GuestTransport,
+    force: bool,
 ) -> Result<TemporaryRunner> {
     verify_host(host, guest)?;
     let built = artifacts::build(&artifacts::BuildRequest {
@@ -125,13 +323,10 @@ pub fn stage_temporary_runner(
     let token = uuid::Uuid::new_v4().simple().to_string();
     let path = format!("/var/usrlocal/bin/.skillet-remote-apply-{token}");
     let upload = format!("/var/tmp/skillet-remote-apply-{token}.upload");
-    run_sudo(guest, &["mkdir", "-m", "0700", APPLY_LOCK], None).map_err(|error| {
-        VmError::Invalid(format!(
-            "could not create remote-apply lock {APPLY_LOCK}: {error}. If the directory already exists, verify no apply is active before removing it"
-        ))
-    })?;
-    let staged =
-        stage_one(guest, binary, &upload, &path).and_then(|()| verify_staged(guest, binary, &path));
+    acquire_apply_lock(guest, force)?;
+    let staged = cleanup_orphaned_overrides(guest)
+        .and_then(|()| stage_one(guest, binary, &upload, &path))
+        .and_then(|()| verify_staged(guest, binary, &path));
     match staged {
         Ok(()) => Ok(TemporaryRunner {
             host: host.into(),
@@ -148,7 +343,7 @@ pub fn stage_temporary_runner(
                 ))
                 .into());
             }
-            run_sudo(guest, &["rmdir", APPLY_LOCK], None).map_err(|cleanup_error| {
+            release_apply_lock(guest).map_err(|cleanup_error| {
                 VmError::Invalid(format!(
                     "temporary runner staging failed ({error}); could not release the remote apply lock ({cleanup_error})"
                 ))
@@ -156,6 +351,89 @@ pub fn stage_temporary_runner(
             Err(error)
         }
     }
+}
+
+fn override_unit(path: &str) -> Option<&str> {
+    let (directory, filename) = path.strip_prefix("/run/systemd/system/")?.split_once('/')?;
+    let unit = directory.strip_suffix(".d")?;
+    let token = filename
+        .strip_prefix("zzzz-skillet-remote-apply-")?
+        .strip_suffix(".conf")?;
+    (unit.starts_with("skillet-")
+        && unit.ends_with(".service")
+        && unit
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+        && token.len() == 32
+        && token.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    .then_some(unit)
+}
+
+fn inspect_orphaned_overrides(guest: &impl GuestTransport) -> Result<Vec<String>> {
+    let output = run_sudo(
+        guest,
+        &[
+            "find",
+            "/run/systemd/system",
+            "-mindepth",
+            "2",
+            "-maxdepth",
+            "2",
+            "-type",
+            "f",
+            "-name",
+            "zzzz-skillet-remote-apply-*.conf",
+            "-print0",
+        ],
+        None,
+    )?;
+    let paths = std::str::from_utf8(&output)
+        .map_err(|_| VmError::Invalid("invalid runtime apply override listing".into()))?;
+    let mut found = Vec::new();
+    for path in paths.split_terminator('\0') {
+        let Some(unit) = override_unit(path) else {
+            return Err(VmError::Invalid("unexpected runtime apply override path".into()).into());
+        };
+        let state = run_sudo(
+            guest,
+            &[
+                "systemctl",
+                "show",
+                "--property=ActiveState",
+                "--property=Job",
+                "--value",
+                unit,
+            ],
+            None,
+        )?;
+        let state = std::str::from_utf8(&state).unwrap_or_default();
+        // Job is zero for an idle unit (some systemd releases omit the line).
+        if !state
+            .lines()
+            .any(|line| matches!(line, "inactive" | "failed"))
+            || state
+                .lines()
+                .any(|line| !matches!(line, "inactive" | "failed" | "0" | ""))
+        {
+            return Err(VmError::Invalid(format!(
+                "runtime apply override for {unit} may still be in use"
+            ))
+            .into());
+        }
+        found.push(path.to_owned());
+    }
+    Ok(found)
+}
+
+fn cleanup_orphaned_overrides(guest: &impl GuestTransport) -> Result<()> {
+    let paths = inspect_orphaned_overrides(guest)?;
+    if !paths.is_empty() {
+        let mut remove = vec!["rm", "-f", "--"];
+        remove.extend(paths.iter().map(String::as_str));
+        run_sudo(guest, &remove, None)?;
+        run_sudo(guest, &["systemctl", "daemon-reload"], None)?;
+    }
+    Ok(())
 }
 
 fn stage_one(guest: &impl GuestTransport, binary: &Path, upload: &str, path: &str) -> Result<()> {
@@ -230,7 +508,7 @@ pub fn cleanup_temporary_runner(
     run_sudo(guest, &remove, None)?;
     run_sudo(guest, &["systemctl", "daemon-reload"], None)?;
     run_sudo(guest, &["rm", "-f", &runner.path, &runner.upload], None)?;
-    run_sudo(guest, &["rmdir", APPLY_LOCK], None)?;
+    release_apply_lock(guest)?;
     Ok(())
 }
 
