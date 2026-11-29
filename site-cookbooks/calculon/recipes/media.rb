@@ -40,6 +40,12 @@ end
   end
 end
 
+%w[jellyfin sonarr radarr lidarr].each do |container|
+  systemd_unit "#{container}.service" do
+    action :mask
+  end
+end
+
 podman_container "prowlarr" do
   config(
     Container: %W{
@@ -64,6 +70,8 @@ podman_container "prowlarr" do
 end
 
 podman_container "radarr" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=lscr.io/linuxserver/radarr:latest
@@ -88,6 +96,8 @@ podman_container "radarr" do
 end
 
 podman_container "sonarr" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=lscr.io/linuxserver/sonarr:latest
@@ -112,6 +122,8 @@ podman_container "sonarr" do
 end
 
 podman_container "lidarr" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=lscr.io/linuxserver/lidarr:nightly
@@ -226,6 +238,8 @@ service "putioarr" do
 end
 
 podman_container "jellyfin" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=lscr.io/linuxserver/jellyfin:latest

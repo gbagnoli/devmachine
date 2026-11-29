@@ -1,3 +1,7 @@
+systemd_unit "gokapi.service" do
+  action :mask
+end
+
 gokapi_port = 53842
 gokapi_root = node["calculon"]["storage"]["paths"]["gokapi"]
 gokapi_data = "#{gokapi_root}/files"
@@ -49,6 +53,8 @@ template "#{gokapi_config}/config.json" do
 end
 
 podman_container "gokapi" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=docker.io/f0rc3/gokapi
