@@ -687,3 +687,12 @@ Select and provision donbot's third Pi-hole explicitly, with private DNS policy
 and independent state, to complement the colocated clamps/joey pair. Record
 remote-client reachability and failure-domain behavior without inferring it from
 UI DNS publication. See [fleet topology](../design/fleet-hosts.md).
+
+### 2026-11-29 · Production cutover
+
+The operator confirmed Syncthing and Arr configuration, a successful Sonarr
+download, and Jellyfin playback on Donbot. The Jellyfin video alias now
+targets Donbot and returns successful web and API responses over public HTTPS.
+The second Jellyfin alias was left unpublished. Production AirTrail database
+migration and its separate public cutover remain pending. The legacy website
+continues to resolve to Calculon.
