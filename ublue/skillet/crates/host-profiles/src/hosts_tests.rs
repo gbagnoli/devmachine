@@ -1473,6 +1473,22 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     assert!(items(skillet_homer::APPLICATIONS)
         .iter()
         .any(|item| item["name"] == "Joplin (Notes)"));
+    for (name, url) in [
+        ("Clamps", "https://clamps.ui.example.invalid"),
+        (
+            "Home Assistant",
+            "https://homeassistant.clamps.ui.example.invalid",
+        ),
+    ] {
+        assert!(items(skillet_homer::HOME_INFRA)
+            .iter()
+            .any(|item| item["name"] == name && item["url"] == url));
+    }
+    let pilot = sites
+        .render_dual_access(profile.dual_access_services)
+        .unwrap();
+    assert!(pilot.contains("example.invalid {"));
+    assert!(pilot.contains("redir https://donbot.ui.example.invalid{uri} 308"));
     assert!(!yaml.contains("gokapi-sharing"));
     assert!(sites
         .services

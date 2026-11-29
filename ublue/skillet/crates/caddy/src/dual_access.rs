@@ -370,6 +370,6 @@ where
     Ok(())
 }
 
-pub(crate) fn render_files_redirect(alias: &str, canonical: &str) -> String {
+pub(crate) fn render_redirect(alias: &str, canonical: &str) -> String {
     format!("\n{alias} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    header Strict-Transport-Security max-age=31536000\n    redir https://{canonical}{{uri}} 308\n}}\n")
 }

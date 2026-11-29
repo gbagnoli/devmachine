@@ -354,7 +354,9 @@ impl HostProfile {
     }
 
     pub fn dashboard_group(&self, ui_name: &str) -> &'static str {
-        if ui_name == "zigbee2mqtt" {
+        if ui_name == "zigbee2mqtt"
+            || (self.id.as_str() == "donbot" && matches!(ui_name, "Clamps" | "Home Assistant"))
+        {
             return skillet_homer::HOME_INFRA;
         }
         self.services

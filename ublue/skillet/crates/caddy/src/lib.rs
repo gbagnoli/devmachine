@@ -608,9 +608,16 @@ impl CaddySites {
         }
         if let Some(plan) = inventory {
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
+            if let Some(zone) = self
+                .zone_domain
+                .as_deref()
+                .filter(|_| plan.ui_hostnames.contains(&self.machine_hostname))
+            {
+                config.push_str(&dual_access::render_redirect(zone, &self.machine_hostname));
+            }
         }
         if let Some((alias, canonical)) = redirect {
-            config.push_str(&dual_access::render_files_redirect(alias, canonical));
+            config.push_str(&dual_access::render_redirect(alias, canonical));
         }
         config
     }
