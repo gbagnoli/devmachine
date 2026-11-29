@@ -40,7 +40,7 @@ end
   end
 end
 
-%w[jellyfin sonarr radarr lidarr].each do |container|
+%w[jellyfin sonarr radarr lidarr plex].each do |container|
   systemd_unit "#{container}.service" do
     action :mask
   end
@@ -283,6 +283,8 @@ calculon_firewalld_port "syncthing" do
 end
 
 podman_container "plex" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=docker.io/plexinc/pms-docker:latest
