@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if input.len() > 4 * 1024 * 1024 {
         return Err("dashboard input is too large".into());
     }
-    let output = skillet_homer::regroup(&input, |name| profile.dashboard_group(name))?;
+    let output = skillet_homer::regroup(&input, |name| profile.dashboard_card(name))?;
     std::io::stdout().write_all(output.as_bytes())?;
     Ok(())
 }

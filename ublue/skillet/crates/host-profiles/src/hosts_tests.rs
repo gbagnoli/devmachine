@@ -15,13 +15,15 @@ use std::path::Path;
 #[test]
 fn dashboard_groups_follow_selected_service_types_and_allow_host_overrides() {
     let donbot = super::profile_for_name("donbot").unwrap();
-    for name in ["jellyfin", "plex", "sonarr", "radarr", "lidarr", "prowlarr"] {
+    for name in ["jellyfin", "plex", "sonarr", "radarr", "lidarr"] {
         assert_eq!(donbot.dashboard_group(name), skillet_homer::MEDIA);
     }
     for name in ["joplin", "airtrail"] {
         assert_eq!(donbot.dashboard_group(name), skillet_homer::APPLICATIONS);
     }
-    assert_eq!(donbot.dashboard_group("syncthing"), skillet_homer::FILES);
+    for name in ["syncthing", "syncthing-personal", "prowlarr", "sabnzbd"] {
+        assert_eq!(donbot.dashboard_group(name), skillet_homer::ADMIN_PANELS);
+    }
     assert_eq!(donbot.dashboard_group("files"), skillet_homer::FILES);
     let mut clamps = super::profile_for_name("clamps").unwrap();
     for name in ["homeassistant", "pihole"] {
@@ -1345,7 +1347,10 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
     assert!(super::gokapi_settings(&sites, "unlisted@example.invalid").is_err());
     let settings = super::gokapi_settings(&sites, "owner@example.invalid").unwrap();
     assert_eq!(settings.public_url, "https://send.example.invalid/");
-    assert_eq!(profile.dashboard_group("gokapi"), skillet_homer::FILES);
+    assert_eq!(
+        profile.dashboard_group("gokapi"),
+        skillet_homer::SEND_RECEIVE_FILES
+    );
     let acceptance = profile.acceptance_plan();
     let service = acceptance
         .services
@@ -1416,8 +1421,8 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
 }
 
 #[test]
-fn homer_lists_private_and_public_gokapi_links_in_the_owners_group() {
-    let mut profile = super::profile_for_name("donbot").unwrap();
+fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
+    let profile = super::profile_for_name("donbot").unwrap();
     let sites = skillet_caddy::CaddySites::from_host_with_zone(
         "donbot",
         &skillet_caddy::UiEnvironment {
@@ -1432,26 +1437,49 @@ fn homer_lists_private_and_public_gokapi_links_in_the_owners_group() {
     let yaml = skillet_homer::render("donbot", &links).unwrap();
     let document: yaml_serde::Value = yaml_serde::from_str(&yaml).unwrap();
     let groups = document["services"].as_sequence().unwrap();
-    let files = groups
-        .iter()
-        .find(|group| group["name"] == "Files")
-        .unwrap();
-    let items = files["items"].as_sequence().unwrap();
-    for (name, url) in [
-        ("gokapi", "https://gokapi.donbot.ui.example.invalid/admin"),
-        ("gokapi-sharing", "https://send.example.invalid"),
+    let items = |section: &str| {
+        groups
+            .iter()
+            .find(|group| group["name"] == section)
+            .unwrap()["items"]
+            .as_sequence()
+            .unwrap()
+    };
+    let gokapi = items(skillet_homer::SEND_RECEIVE_FILES);
+    assert_eq!(gokapi.len(), 1);
+    assert_eq!(gokapi[0]["name"], "Gokapi");
+    assert_eq!(
+        gokapi[0]["url"],
+        "https://gokapi.donbot.ui.example.invalid/admin"
+    );
+    assert_eq!(gokapi[0]["icon"], "fas fa-paper-plane");
+    for name in [
+        "syncthing",
+        "syncthing-personal",
+        "Prowlarr (Indexer)",
+        "sabnzbd",
     ] {
-        let item = items.iter().find(|item| item["name"] == name).unwrap();
-        assert_eq!(item["url"], url);
-        assert_eq!(item["icon"], "fas fa-paper-plane");
+        assert!(items(skillet_homer::ADMIN_PANELS)
+            .iter()
+            .any(|item| item["name"] == name));
     }
-    let declaration = profile
+    for name in ["Sonarr (Series)", "Radarr (Movies)", "Lidarr (Music)"] {
+        assert!(items(skillet_homer::MEDIA)
+            .iter()
+            .any(|item| item["name"] == name));
+    }
+    assert!(items(skillet_homer::APPLICATIONS)
+        .iter()
+        .any(|item| item["name"] == "Joplin (Notes)"));
+    assert!(!yaml.contains("gokapi-sharing"));
+    assert!(sites
         .services
-        .iter_mut()
-        .find(|service| service.name() == "gokapi")
-        .unwrap();
-    declaration.ui.as_mut().unwrap().dashboard_group = Some("Shared files");
-    assert_eq!(profile.dashboard_group("gokapi-sharing"), "Shared files");
+        .iter()
+        .any(|site| site.name == "gokapi-sharing"));
+    assert_eq!(
+        skillet_homer::regroup(&yaml, |name| profile.dashboard_card(name)).unwrap(),
+        yaml
+    );
 }
 
 #[test]

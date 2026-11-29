@@ -25,7 +25,16 @@ pub const MEDIA: &str = "Media";
 pub const APPLICATIONS: &str = "Applications";
 pub const FILES: &str = "Files";
 pub const HOME_INFRA: &str = "Home & Infra";
-const GROUP_ORDER: [&str; 4] = [MEDIA, APPLICATIONS, FILES, HOME_INFRA];
+pub const SEND_RECEIVE_FILES: &str = "Send & Receive Files";
+pub const ADMIN_PANELS: &str = "Admin Panels";
+const GROUP_ORDER: [&str; 6] = [
+    MEDIA,
+    APPLICATIONS,
+    FILES,
+    SEND_RECEIVE_FILES,
+    HOME_INFRA,
+    ADMIN_PANELS,
+];
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct Link {
@@ -132,11 +141,11 @@ fn collect_groups<'a, T>(entries: impl IntoIterator<Item = (&'a str, T)>) -> Vec
     result
 }
 
-/// Regroup existing cards without regenerating URLs, widgets or credentials.
+/// Restyle existing cards without regenerating URLs, widgets or credentials.
 /// The caller supplies the same presentation metadata used by normal apply.
 pub fn regroup(
     contents: &str,
-    classify: impl Fn(&str) -> &'static str,
+    classify: impl Fn(&str) -> Option<(&'static str, String)>,
 ) -> Result<String, HomerError> {
     let mut document: Value = yaml_serde::from_str(contents).map_err(|_| HomerError::Input)?;
     let mut entries = Vec::new();
@@ -146,7 +155,11 @@ pub fn regroup(
     {
         for item in group["items"].as_sequence().ok_or(HomerError::Input)? {
             let name = item["name"].as_str().ok_or(HomerError::Input)?;
-            entries.push((classify(name), item.clone()));
+            if let Some((group, title)) = classify(name) {
+                let mut item = item.clone();
+                item["name"] = Value::String(title);
+                entries.push((group, item));
+            }
         }
     }
     let mapping = document.as_mapping_mut().ok_or(HomerError::Input)?;

@@ -70,8 +70,10 @@ fn only_populated_groups_are_rendered_in_stable_order_without_losing_card_fields
 #[test]
 fn regrouping_retained_cards_preserves_urls_widgets_and_unrecognized_fields() {
     let input = "title: Existing\nservices:\n  - name: Services\n    items:\n      - name: pihole\n        url: https://existing.example.invalid/admin/\n        custom: {nested: value}\n        apikey: fixture\n";
-    let output: yaml_serde::Value =
-        yaml_serde::from_str(&super::regroup(input, |_| super::HOME_INFRA).unwrap()).unwrap();
+    let output: yaml_serde::Value = yaml_serde::from_str(
+        &super::regroup(input, |name| Some((super::HOME_INFRA, name.into()))).unwrap(),
+    )
+    .unwrap();
     let original: yaml_serde::Value = yaml_serde::from_str(input).unwrap();
     assert_eq!(output["services"][0]["name"], "Home & Infra");
     assert_eq!(
@@ -79,5 +81,5 @@ fn regrouping_retained_cards_preserves_urls_widgets_and_unrecognized_fields() {
         original["services"][0]["items"]
     );
     assert_eq!(output["title"], original["title"]);
-    assert!(super::regroup("services: invalid", |_| "Unused").is_err());
+    assert!(super::regroup("services: invalid", |_| None).is_err());
 }

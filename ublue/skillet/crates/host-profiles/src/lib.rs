@@ -987,52 +987,56 @@ fn dashboard_links(
     sites
         .services
         .iter()
-        .filter(|site| site.name != "homer")
-        .map(|site| skillet_homer::Link {
-            group: profile.dashboard_group(&site.name),
-            name: site.name.clone(),
-            hostname: site.hostname.clone(),
-            path: match site.name.as_str() {
-                "pihole" => Some("/admin/"),
-                "plex" => Some("/web/"),
-                "gokapi" => Some("/admin"),
-                _ => None,
-            },
-            // Homer fetches this relative endpoint from the current page origin.
-            // Caddy proxies the read-only Pi-hole widget API on that same host,
-            // avoiding a browser cross-origin request while retaining the
-            // dashboard's tailnet identity gate.
-            endpoint: (site.name == "pihole").then(|| "/pihole-api".to_string()),
-            icon: match site.name.as_str() {
-                "joplin" => Some("fas fa-book-open"),
-                "jellyfin" => Some("fas fa-play-circle"),
-                "plex" => Some("fas fa-play"),
-                "gokapi" | "gokapi-sharing" => Some("fas fa-paper-plane"),
-                "airtrail" => Some("fas fa-plane"),
-                "prowlarr" => Some("fas fa-search"),
-                "sonarr" => Some("fas fa-tv"),
-                "radarr" => Some("fas fa-film"),
-                "lidarr" => Some("fas fa-music"),
-                "zigbee2mqtt" => Some("fas fa-broadcast-tower"),
-                "sabnzbd" => Some("fas fa-download"),
-                _ => None,
-            },
-            service_type: match site.name.as_str() {
-                "homeassistant" if sites.homeassistant_api_token.is_some() => Some("HomeAssistant"),
-                "pihole" => Some("PiHole"),
-                _ => None,
-            },
-            logo: match site.name.as_str() {
-                "homeassistant" => Some("assets/custom/homeassistant.svg"),
-                "files" => Some("assets/custom/filebrowser.svg"),
-                "pihole" => Some("assets/custom/pihole.svg"),
-                "syncthing" | "syncthing-personal" => Some("assets/custom/syncthing.svg"),
-                _ => None,
-            },
-            api_version: (site.name == "pihole").then_some(6),
-            api_key: (site.name == "homeassistant")
-                .then(|| sites.homeassistant_api_token.clone())
-                .flatten(),
+        .filter_map(|site| {
+            let (group, name) = profile.dashboard_card(&site.name)?;
+            Some(skillet_homer::Link {
+                group,
+                name,
+                hostname: site.hostname.clone(),
+                path: match site.name.as_str() {
+                    "pihole" => Some("/admin/"),
+                    "plex" => Some("/web/"),
+                    "gokapi" => Some("/admin"),
+                    _ => None,
+                },
+                // Homer fetches this relative endpoint from the current page origin.
+                // Caddy proxies the read-only Pi-hole widget API on that same host,
+                // avoiding a browser cross-origin request while retaining the
+                // dashboard's tailnet identity gate.
+                endpoint: (site.name == "pihole").then(|| "/pihole-api".to_string()),
+                icon: match site.name.as_str() {
+                    "joplin" => Some("fas fa-book-open"),
+                    "jellyfin" => Some("fas fa-play-circle"),
+                    "plex" => Some("fas fa-play"),
+                    "gokapi" => Some("fas fa-paper-plane"),
+                    "airtrail" => Some("fas fa-plane"),
+                    "prowlarr" => Some("fas fa-search"),
+                    "sonarr" => Some("fas fa-tv"),
+                    "radarr" => Some("fas fa-film"),
+                    "lidarr" => Some("fas fa-music"),
+                    "zigbee2mqtt" => Some("fas fa-broadcast-tower"),
+                    "sabnzbd" => Some("fas fa-download"),
+                    _ => None,
+                },
+                service_type: match site.name.as_str() {
+                    "homeassistant" if sites.homeassistant_api_token.is_some() => {
+                        Some("HomeAssistant")
+                    }
+                    "pihole" => Some("PiHole"),
+                    _ => None,
+                },
+                logo: match site.name.as_str() {
+                    "homeassistant" => Some("assets/custom/homeassistant.svg"),
+                    "files" => Some("assets/custom/filebrowser.svg"),
+                    "pihole" => Some("assets/custom/pihole.svg"),
+                    "syncthing" | "syncthing-personal" => Some("assets/custom/syncthing.svg"),
+                    _ => None,
+                },
+                api_version: (site.name == "pihole").then_some(6),
+                api_key: (site.name == "homeassistant")
+                    .then(|| sites.homeassistant_api_token.clone())
+                    .flatten(),
+            })
         })
         .collect::<Vec<_>>()
 }

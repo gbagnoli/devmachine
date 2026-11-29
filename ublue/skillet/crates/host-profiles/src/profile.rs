@@ -327,7 +327,31 @@ pub enum HealthProbe {
     Tailscale,
 }
 
+const DASHBOARD_LABELS: &[(&str, &str)] = &[
+    ("gokapi", "Gokapi"),
+    ("joplin", "Joplin (Notes)"),
+    ("prowlarr", "Prowlarr (Indexer)"),
+    ("sonarr", "Sonarr (Series)"),
+    ("radarr", "Radarr (Movies)"),
+    ("lidarr", "Lidarr (Music)"),
+];
+
 impl HostProfile {
+    pub fn dashboard_card(&self, name: &str) -> Option<(&'static str, String)> {
+        let name = DASHBOARD_LABELS
+            .iter()
+            .find(|(_, label)| *label == name)
+            .map_or(name, |(service, _)| *service);
+        if matches!(name, "homer" | "gokapi-sharing") {
+            return None;
+        }
+        let title = DASHBOARD_LABELS
+            .iter()
+            .find(|(service, _)| *service == name)
+            .map_or(name, |(_, title)| *title);
+        Some((self.dashboard_group(name), title.into()))
+    }
+
     pub fn dashboard_group(&self, ui_name: &str) -> &'static str {
         if ui_name == "zigbee2mqtt" {
             return skillet_homer::HOME_INFRA;
@@ -1104,7 +1128,10 @@ fn donbot() -> HostProfile {
                     container_uid: 1000,
                     container_gid: 1000,
                 },
-                ui: Some(SYNCTHING_UI),
+                ui: Some(UiServiceDeclaration {
+                    dashboard_group: Some(skillet_homer::ADMIN_PANELS),
+                    ..SYNCTHING_UI
+                }),
             },
             HostService {
                 config: ServiceConfig::Datadog {
@@ -1198,7 +1225,7 @@ fn donbot_personal_syncthing() -> HostService {
         },
         ui: Some(UiServiceDeclaration {
             origin_policy: skillet_caddy::OriginPolicy::Equivalent,
-            dashboard_group: None,
+            dashboard_group: Some(skillet_homer::ADMIN_PANELS),
             sharing: None,
             public_names: &[],
             cache: None,
@@ -1293,7 +1320,7 @@ fn donbot_media_services() -> Vec<HostService> {
         }),
         ui: Some(UiServiceDeclaration {
             origin_policy: skillet_caddy::OriginPolicy::Equivalent,
-            dashboard_group: None,
+            dashboard_group: Some(skillet_homer::SEND_RECEIVE_FILES),
             sharing: Some(SharingDeclaration {
                 names: &["send"],
                 policy: skillet_caddy::sharing::Policy::Gokapi224,
@@ -1313,7 +1340,12 @@ fn donbot_media_services() -> Vec<HostService> {
         config: ServiceConfig::Media { app, config },
         ui: (app != skillet_media::App::Putioarr).then_some(UiServiceDeclaration {
             origin_policy: skillet_caddy::OriginPolicy::Equivalent,
-            dashboard_group: None,
+            dashboard_group: match app {
+                skillet_media::App::Prowlarr | skillet_media::App::Sabnzbd => {
+                    Some(skillet_homer::ADMIN_PANELS)
+                }
+                _ => None,
+            },
             sharing: None,
             public_names: &[],
             cache: None,
