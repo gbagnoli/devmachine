@@ -108,3 +108,11 @@ Wi-Fi are excluded. Confirmed carrier loss reports speed zero; invalid/missing
 speed readings omit the speed metric and report failure. Collector failure must
 not become a fabricated link-speed observation. The Agent supplies host and
 environment tags; no credentials or additional NIC inventory are introduced.
+
+## Dotfiles update outcomes
+
+The dotfiles repository owns its daily user timer and records a structured
+outcome in the system journal. The shared host baseline enables lingering for
+the fleet account. The optional Datadog Agent collects only the updater's
+summary records through its journald integration. Dotfiles updates work with
+the same local diagnostics on hosts without the Agent.

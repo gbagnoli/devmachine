@@ -75,6 +75,9 @@ fn rootful_secrets_and_host_observation_are_explicit() {
         "AddCapability=SYS_ADMIN SYS_RESOURCE SYS_PTRACE NET_ADMIN NET_BROADCAST NET_RAW IPC_LOCK CHOWN PERFMON",
         "Volume=/run/podman:/run/podman:ro",
         "Environment=DOCKER_HOST=unix:///run/podman/podman.sock",
+        "Environment=DD_LOGS_ENABLED=true",
+        "Environment=DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=false",
+        "Volume=/var/log:/host/var/log:ro",
         "Environment=DD_USE_DOGSTATSD=true",
         "Environment=DD_DOGSTATSD_PORT=0",
         "Environment=DD_DOGSTATSD_SOCKET=/run/skillet-dogstatsd/dsd.socket",
@@ -86,6 +89,19 @@ fn rootful_secrets_and_host_observation_are_explicit() {
         assert!(quadlet.contains(expected), "missing {expected}: {quadlet}");
     }
     assert!(state.contains_key("/etc/systemd/system/skillet-nic-metrics.timer"));
+    let journal: serde_json::Value =
+        serde_json::from_slice(&state["/etc/skillet/datadog/conf.d/journald.d/conf.yaml"]).unwrap();
+    let source = &journal["logs"][0];
+    assert_eq!(
+        source["include_user_units"],
+        serde_json::json!(["dotfiles-update.service"])
+    );
+    assert_eq!(source["path"], "/host/var/log/journal");
+    assert_eq!(
+        source["log_processing_rules"][0]["type"],
+        "include_at_match"
+    );
+
     let checks = String::from_utf8_lossy(&state["/etc/skillet/datadog/conf.d/systemd.d/conf.yaml"]);
     assert!(checks.contains("skillet-nic-metrics.timer"));
     assert!(!quadlet.contains("PublishPort="));

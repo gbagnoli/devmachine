@@ -400,6 +400,7 @@ where
         )?;
         revisions.push(config.into_bytes());
     }
+    revisions.push(apply_dotfiles_journal(files, &root)?);
     let tags = input
         .tags
         .into_iter()
@@ -423,6 +424,34 @@ where
     Ok(())
 }
 
+fn apply_dotfiles_journal(
+    files: &(impl FileMutationResource + ?Sized),
+    root: &Ownership,
+) -> Result<Vec<u8>, FileError> {
+    let journal_directory = Path::new(CONFIG_DIR).join("journald.d");
+    files.ensure_directory(&journal_directory, Some(0o755), root)?;
+    let journal_config = json!({"logs": [{
+        "type": "journald",
+        "path": "/host/var/log/journal",
+        "source": "journald",
+        "service": "dotfiles-update",
+        "include_user_units": ["dotfiles-update.service"],
+        "log_processing_rules": [{
+            "type": "include_at_match",
+            "name": "dotfiles_outcomes",
+            "pattern": r#"^\{"event":"dotfiles_update","outcome":"#,
+        }],
+    }]})
+    .to_string();
+    files.ensure_file(
+        &journal_directory.join("conf.yaml"),
+        journal_config.as_bytes(),
+        Some(0o644),
+        root,
+    )?;
+    Ok(journal_config.into_bytes())
+}
+
 fn check_volumes() -> impl Iterator<Item = Volume> {
     // Preserve the image's other built-in integrations and auto-configuration.
     [
@@ -432,6 +461,7 @@ fn check_volumes() -> impl Iterator<Item = Volume> {
         "systemd",
         "openmetrics",
         "http_check",
+        "journald",
     ]
     .into_iter()
     .map(|name| Volume {
@@ -459,7 +489,8 @@ fn container_config(
         format!("Environment=DD_SITE={site}"),
         "Environment=DD_PROCESS_AGENT_ENABLED=true".into(),
         "Environment=DD_APM_ENABLED=false".into(),
-        "Environment=DD_LOGS_ENABLED=false".into(),
+        "Environment=DD_LOGS_ENABLED=true".into(),
+        "Environment=DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=false".into(),
         "Environment=DD_USE_DOGSTATSD=true".into(),
         format!("Environment=DD_DOGSTATSD_PORT={dogstatsd_port}"),
         "Environment=DD_BIND_HOST=127.0.0.1".into(),
@@ -486,6 +517,8 @@ fn container_config(
         ("/sys/fs/cgroup", "/host/sys/fs/cgroup"),
         ("/run/systemd", "/host/run/systemd"),
         ("/", "/host/root"),
+        ("/etc/machine-id", "/etc/machine-id"),
+        ("/var/log", "/host/var/log"),
     ]
     .into_iter()
     .map(|(host, container)| Volume {

@@ -148,3 +148,11 @@ look like a healthy gigabit connection. A manual dry-run does not send metrics.
 
 The historical `ucore-kexec` tag is retained for both reboot modes so existing
 uptime monitors continue covering hosts after switching to normal reboot.
+
+## Dotfiles update outcomes
+
+Filter Logs Explorer by `service:dotfiles-update @event:dotfiles_update`.
+Group by host and filter on `@outcome:failed` for failures. Include all outcomes
+when checking whether a host has reported in the last 48 hours. The local
+journal is available with `journalctl --user -u dotfiles-update.service`.
+Existing hosts enroll when their updated dotfiles installer is run once.

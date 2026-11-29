@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the fleet user's systemd manager running for dotfiles updates
+After=systemd-logind.service
+ConditionVirtualization=!container
+ConditionPathIsDirectory=/home/giacomo
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/loginctl enable-linger giacomo

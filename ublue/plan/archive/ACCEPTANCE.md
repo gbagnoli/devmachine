@@ -5625,3 +5625,14 @@ confirmed the public Files and Google start redirects, and forced public
 requests for all private UIs were denied. The public address is recorded in
 KeePassXC for future reconciliation. Post-cutover browser acceptance and
 Clamps resolver failover remain pending.
+
+### 2026-11-29 · Dotfiles update reporting
+
+Local Git fixtures passed successful installation, unchanged and dirty skips,
+failed installation followed by retry, and divergent-branch refusal. Bash
+syntax, updater ShellCheck, workspace formatting, workspace tests, and strict
+Clippy passed. The Datadog fixture checks the user-unit and summary filters
+and journal mount. Disposable `clamps-test-dotfiles-update` reached SSH and
+received the captured binaries. Creation timed out while importing the uCore
+image and the VM was disposed. Signed-boot smoke and live Datadog ingestion
+remain unverified.

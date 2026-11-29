@@ -192,6 +192,7 @@ pub fn apply_base(system: &dyn SystemResource, files: &dyn FileResource) -> Resu
     )?;
     skillet_network::install(system, files)?;
     skillet_syncthing::initial::install(system, files)?;
+    apply_units::ensure_dotfiles_linger(system, files)?;
     Ok(())
 }
 

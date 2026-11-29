@@ -70,3 +70,21 @@ fn ensure_units(
     }
     Ok(())
 }
+
+pub(super) fn ensure_dotfiles_linger(
+    system: &dyn SystemResource,
+    files: &dyn FileResource,
+) -> Result<(), ApplyError> {
+    let root = Ownership::named(Some("root"), Some("root"));
+    let unit = "skillet-dotfiles-linger.service";
+    ensure_units(
+        system,
+        files,
+        &[(unit, include_str!("dotfiles-linger.service"))],
+        &root,
+    )?;
+    if !system.service_is_active(unit)? {
+        system.service_start(unit)?;
+    }
+    Ok(())
+}
