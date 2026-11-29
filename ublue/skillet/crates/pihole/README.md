@@ -90,7 +90,8 @@ Design: [service network](../../../design/pihole-network.md).
 
 Donbot selects tailnet-only DNS ingress. Skillet installs a dual-stack
 nftables filter before Pi-hole starts. It drops TCP and UDP port 53 arriving
-outside Tailscale or loopback, before Podman can translate the destination.
+outside Tailscale, loopback, and Podman bridges, before Podman can translate
+the destination. Podman bridge DNS stays reachable to containers.
 Clamps and Joey keep their existing DNS ingress.
 
 When the Google OAuth pilot entry is present, Donbot's normal Pi-hole DNS

@@ -94,5 +94,6 @@ fn tailnet_only_dns_requires_filtering_before_container_start() {
     assert!(unit.contains("Requires=skillet-pihole-dns-ingress.service"));
     assert!(unit.contains("After=skillet-pihole-dns-ingress.service"));
     assert!(rules.contains("hook prerouting priority -110"));
+    assert!(rules.contains(r#"iifname "podman*" return"#));
     assert!(rules.contains(r#"iifname != { "lo", "tailscale0" } fib daddr type local meta l4proto { tcp, udp } th dport 53 drop"#));
 }

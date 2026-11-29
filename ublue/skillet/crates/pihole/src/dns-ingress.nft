@@ -2,6 +2,7 @@ destroy table inet skillet_pihole_dns
 table inet skillet_pihole_dns {
     chain prerouting {
         type filter hook prerouting priority -110; policy accept;
+        iifname "podman*" return
         iifname != { "lo", "tailscale0" } fib daddr type local meta l4proto { tcp, udp } th dport 53 drop
     }
 }
