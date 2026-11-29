@@ -491,6 +491,8 @@ fn container_config(
         "Environment=DD_APM_ENABLED=false".into(),
         "Environment=DD_LOGS_ENABLED=true".into(),
         "Environment=DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=false".into(),
+        // The managed volume list prepares directories. This bind source is a host file.
+        "Volume=/etc/machine-id:/etc/machine-id:ro".into(),
         "Environment=DD_USE_DOGSTATSD=true".into(),
         format!("Environment=DD_DOGSTATSD_PORT={dogstatsd_port}"),
         "Environment=DD_BIND_HOST=127.0.0.1".into(),
@@ -517,7 +519,6 @@ fn container_config(
         ("/sys/fs/cgroup", "/host/sys/fs/cgroup"),
         ("/run/systemd", "/host/run/systemd"),
         ("/", "/host/root"),
-        ("/etc/machine-id", "/etc/machine-id"),
         ("/var/log", "/host/var/log"),
     ]
     .into_iter()

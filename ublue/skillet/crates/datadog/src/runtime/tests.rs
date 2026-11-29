@@ -78,6 +78,7 @@ fn rootful_secrets_and_host_observation_are_explicit() {
         "Environment=DD_LOGS_ENABLED=true",
         "Environment=DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=false",
         "Volume=/var/log:/host/var/log:ro",
+        "Volume=/etc/machine-id:/etc/machine-id:ro",
         "Environment=DD_USE_DOGSTATSD=true",
         "Environment=DD_DOGSTATSD_PORT=0",
         "Environment=DD_DOGSTATSD_SOCKET=/run/skillet-dogstatsd/dsd.socket",
