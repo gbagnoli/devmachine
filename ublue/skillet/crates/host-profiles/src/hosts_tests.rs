@@ -1347,10 +1347,7 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
     assert!(super::gokapi_settings(&sites, "unlisted@example.invalid").is_err());
     let settings = super::gokapi_settings(&sites, "owner@example.invalid").unwrap();
     assert_eq!(settings.public_url, "https://send.example.invalid/");
-    assert_eq!(
-        profile.dashboard_group("gokapi"),
-        skillet_homer::SEND_RECEIVE_FILES
-    );
+    assert_eq!(profile.dashboard_group("gokapi"), skillet_homer::FILES);
     let acceptance = profile.acceptance_plan();
     let service = acceptance
         .services
@@ -1445,14 +1442,19 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
             .as_sequence()
             .unwrap()
     };
-    let gokapi = items(skillet_homer::SEND_RECEIVE_FILES);
-    assert_eq!(gokapi.len(), 1);
-    assert_eq!(gokapi[0]["name"], "Gokapi");
+    let gokapi = items(skillet_homer::FILES)
+        .iter()
+        .find(|item| item["name"] == "Send and Receive")
+        .unwrap();
     assert_eq!(
-        gokapi[0]["url"],
+        gokapi["url"],
         "https://gokapi.donbot.ui.example.invalid/admin"
     );
-    assert_eq!(gokapi[0]["icon"], "fas fa-paper-plane");
+    assert_eq!(gokapi["icon"], "fas fa-paper-plane");
+    assert_eq!(
+        profile.dashboard_card("Gokapi"),
+        profile.dashboard_card("gokapi")
+    );
     for name in [
         "syncthing",
         "syncthing-personal",

@@ -25,16 +25,8 @@ pub const MEDIA: &str = "Media";
 pub const APPLICATIONS: &str = "Applications";
 pub const FILES: &str = "Files";
 pub const HOME_INFRA: &str = "Home & Infra";
-pub const SEND_RECEIVE_FILES: &str = "Send & Receive Files";
 pub const ADMIN_PANELS: &str = "Admin Panels";
-const GROUP_ORDER: [&str; 6] = [
-    MEDIA,
-    APPLICATIONS,
-    FILES,
-    SEND_RECEIVE_FILES,
-    HOME_INFRA,
-    ADMIN_PANELS,
-];
+const GROUP_ORDER: [&str; 5] = [MEDIA, APPLICATIONS, FILES, HOME_INFRA, ADMIN_PANELS];
 
 #[derive(Clone, Eq, PartialEq)]
 pub struct Link {

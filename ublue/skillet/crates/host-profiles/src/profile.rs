@@ -328,7 +328,7 @@ pub enum HealthProbe {
 }
 
 const DASHBOARD_LABELS: &[(&str, &str)] = &[
-    ("gokapi", "Gokapi"),
+    ("gokapi", "Send and Receive"),
     ("joplin", "Joplin (Notes)"),
     ("prowlarr", "Prowlarr (Indexer)"),
     ("sonarr", "Sonarr (Series)"),
@@ -338,6 +338,7 @@ const DASHBOARD_LABELS: &[(&str, &str)] = &[
 
 impl HostProfile {
     pub fn dashboard_card(&self, name: &str) -> Option<(&'static str, String)> {
+        let name = if name == "Gokapi" { "gokapi" } else { name };
         let name = DASHBOARD_LABELS
             .iter()
             .find(|(_, label)| *label == name)
@@ -1320,7 +1321,7 @@ fn donbot_media_services() -> Vec<HostService> {
         }),
         ui: Some(UiServiceDeclaration {
             origin_policy: skillet_caddy::OriginPolicy::Equivalent,
-            dashboard_group: Some(skillet_homer::SEND_RECEIVE_FILES),
+            dashboard_group: None,
             sharing: Some(SharingDeclaration {
                 names: &["send"],
                 policy: skillet_caddy::sharing::Policy::Gokapi224,
