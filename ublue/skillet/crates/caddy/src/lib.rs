@@ -614,6 +614,10 @@ impl CaddySites {
                 .filter(|_| plan.ui_hostnames.contains(&self.machine_hostname))
             {
                 config.push_str(&dual_access::render_redirect(zone, &self.machine_hostname));
+                config.push_str(&dual_access::render_redirect(
+                    &format!("www.{zone}"),
+                    &self.machine_hostname,
+                ));
             }
         }
         if let Some((alias, canonical)) = redirect {

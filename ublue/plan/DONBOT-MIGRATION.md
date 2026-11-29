@@ -694,5 +694,5 @@ The operator confirmed Syncthing and Arr configuration, a successful Sonarr
 download, and Jellyfin playback on Donbot. The Jellyfin video alias now
 targets Donbot and returns successful web and API responses over public HTTPS.
 The second Jellyfin alias was left unpublished. Production AirTrail database
-migration and its separate public cutover remain pending. The legacy website
-continues to resolve to Calculon.
+migration and its separate public cutover remain pending. The apex and legacy website hostnames
+now redirect to Donbot Homer.

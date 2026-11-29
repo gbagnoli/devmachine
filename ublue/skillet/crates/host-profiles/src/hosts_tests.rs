@@ -1488,6 +1488,7 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         .render_dual_access(profile.dual_access_services)
         .unwrap();
     assert!(pilot.contains("example.invalid {"));
+    assert!(pilot.contains("www.example.invalid {"));
     assert!(pilot.contains("redir https://donbot.ui.example.invalid{uri} 308"));
     assert!(!yaml.contains("gokapi-sharing"));
     assert!(sites
