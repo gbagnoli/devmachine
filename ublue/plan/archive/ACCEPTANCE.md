@@ -5611,3 +5611,17 @@ matched the healthy data marker's checksum, and ran a disposable Alpine
 container. The final complete destination Ignition compiled with strict Butane.
 Workspace tests, strict Clippy and bootstrap shell scenarios passed. Scaleway
 hardware and a physical install remain untested.
+
+### 2026-11-29 · Donbot dual-access pilot cutover
+
+Android reached Files through Tailscale restricted DNS. A Mac browser
+completed Google sign-in using a temporary hosts override before the cutover.
+Validated and activated the HTTPS redirect, moved private CNAMEs to a
+dedicated tailnet target, verified the new records, and waited out the previous
+120-second TTL before switching the public apex. The authoritative public
+answers and Pi-hole's dual-stack answers matched their intended routes.
+The short Files URL returned HTTP 308 through ordinary DNS. Direct probes
+confirmed the public Files and Google start redirects, and forced public
+requests for all private UIs were denied. The public address is recorded in
+KeePassXC for future reconciliation. Post-cutover browser acceptance and
+Clamps resolver failover remain pending.

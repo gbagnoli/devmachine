@@ -40,7 +40,9 @@ same account and supports previews, downloads and writes on both paths. Repeat
 on Donbot after explicit production activation. Check home Wi-Fi with
 Tailscale disabled and resolver failover before adding more services.
 
-Implemented the pilot inventory, Caddy routes, private OAuth2 Proxy,
-KeePassXC delivery, and Donbot Pi-hole record delivery and tailnet-only
-DNS ingress. Production apply and ingress probes, Tailscale restricted
-DNS, public DNS cutover and resolver failover remain pending.
+The production pilot is live. The short Files name redirects to the canonical
+UI, and normal apply preserves the published DNS using the vault's
+`public-addresses` field. Donbot answers restricted DNS over the tailnet.
+Remaining acceptance is a post-cutover browser sign-in without a hosts
+override, a repeat normal apply from the updated release, and the optional
+Clamps tailnet-only resolver for failover.
