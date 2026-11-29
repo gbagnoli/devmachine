@@ -1053,7 +1053,20 @@ fn donbot() -> HostProfile {
     let mut profile = HostProfile {
         id: HostId::known("donbot"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
-        dual_access_services: &["homer", "files"],
+        dual_access_services: &[
+            "homer",
+            "files",
+            "pihole",
+            "gokapi",
+            "syncthing",
+            "syncthing-personal",
+            "airtrail",
+            "prowlarr",
+            "sonarr",
+            "radarr",
+            "lidarr",
+            "sabnzbd",
+        ],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.27.27.0/24",

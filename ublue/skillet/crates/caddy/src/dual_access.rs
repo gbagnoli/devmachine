@@ -116,7 +116,15 @@ impl DnsInventory {
 // The OAuth upstream is a private container on Caddy's auth network. Its
 // /oauth2/auth endpoint returns 202 and X-Auth-Request-Email for an allowed
 // session, or 401 when the browser must start a new session.
-pub(crate) fn render_auth(hostname: &str, login_hostname: &str) -> String {
+pub(crate) fn landing_path(service: &str) -> &'static str {
+    match service {
+        "pihole" => "/admin/",
+        "gokapi" => "/admin",
+        _ => "/",
+    }
+}
+
+pub(crate) fn render_auth(hostname: &str, login_hostname: &str, landing: &str) -> String {
     format!(
         r"
         header Cache-Control no-store
@@ -146,7 +154,7 @@ pub(crate) fn render_auth(hostname: &str, login_hostname: &str) -> String {
                     method GET
                     header Sec-Fetch-Mode navigate
                 }}
-                redir @browser_navigation https://{login_hostname}/oauth2/start?rd=https://{hostname}/ 302
+                redir @browser_navigation https://{login_hostname}/oauth2/start?rd=https://{hostname}{landing} 302
                 respond 401
             }}
             handle_response {{

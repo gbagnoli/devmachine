@@ -18,7 +18,7 @@ pub(super) struct Args {
     /// Publish final public DNS aliases; omitted prepares only machine-specific DNS
     #[arg(long, conflicts_with = "local_mode")]
     publish_public_aliases: bool,
-    /// Publish final DNS for this public site only. Repeat for multiple sites.
+    /// Publish final DNS for a declared public site or alias label. Repeat as needed.
     #[arg(
         long,
         conflicts_with = "publish_public_aliases",
@@ -109,8 +109,11 @@ fn remote(args: &Args) -> Result<()> {
     let ui_services = profile.ui_services();
     for site in &args.publish_public_service {
         if !ui_services.iter().any(|ui| {
-            (ui.name == *site && !ui.public_names.is_empty())
-                || (ui.sharing.is_some() && skillet_caddy::sharing::site_name(&ui.name) == *site)
+            (!ui.public_names.is_empty() && (ui.name == *site || ui.public_names.contains(site)))
+                || ui.sharing.as_ref().is_some_and(|sharing| {
+                    skillet_caddy::sharing::site_name(&ui.name) == *site
+                        || sharing.names.contains(site)
+                })
         }) {
             return Err(anyhow!("{site} is not a declared public site on {host}"));
         }

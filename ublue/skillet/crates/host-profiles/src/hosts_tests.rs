@@ -1660,6 +1660,15 @@ fn local_unifi_readiness_is_a_bounded_optional_ha_startup_dependency() {
 fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     use skillet_caddy::{dual_access::DnsInventory, CaddySites, UiEnvironment};
     let donbot = super::profile_for_name("donbot").unwrap();
+    let pilot = &["homer", "files"];
+    assert_eq!(
+        donbot.dual_access_services.len(),
+        donbot
+            .ui_services()
+            .iter()
+            .filter(|ui| ui.tailnet_identity)
+            .count()
+    );
     let mut sites = CaddySites::from_host_with_zone(
         "donbot",
         &UiEnvironment {
@@ -1670,7 +1679,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
         Some("example.invalid"),
     )
     .unwrap();
-    let inventory = DnsInventory::from_sites(&sites, donbot.dual_access_services).unwrap();
+    let inventory = DnsInventory::from_sites(&sites, pilot).unwrap();
     assert_eq!(inventory.suffix, "donbot.ui.example.invalid");
     assert_eq!(inventory.login_hostname, "auth.donbot.ui.example.invalid");
     assert_eq!(
@@ -1686,7 +1695,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
         "100.64.0.1".parse().unwrap(),
         "fd7a:115c:a1e0::1".parse().unwrap(),
     ];
-    let inventory = DnsInventory::from_sites(&sites, donbot.dual_access_services).unwrap();
+    let inventory = DnsInventory::from_sites(&sites, pilot).unwrap();
     let hosts = inventory.pihole_hosts(&addresses).unwrap();
     assert_eq!(hosts.len(), 8);
     assert!(hosts.contains(&"100.64.0.1 files.donbot.ui.example.invalid".into()));
@@ -1700,9 +1709,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     .unwrap();
     assert!(oauth.contains("https://auth.donbot.ui.example.invalid/oauth2/callback"));
     assert_eq!(users, "test@example.invalid\n");
-    let rendered = sites
-        .render_dual_access(donbot.dual_access_services)
-        .unwrap();
+    let rendered = sites.render_dual_access(pilot).unwrap();
     assert_eq!(rendered.matches("reverse_proxy @dual_public").count(), 3);
     assert_eq!(rendered.matches("forward_auth @dual_tailnet").count(), 3);
     assert_eq!(
@@ -1713,5 +1720,5 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     );
     assert!(!sites.render().contains("skillet-oauth2-proxy"));
     sites.services[0].aliases.push(inventory.login_hostname);
-    assert!(DnsInventory::from_sites(&sites, donbot.dual_access_services).is_err());
+    assert!(DnsInventory::from_sites(&sites, pilot).is_err());
 }

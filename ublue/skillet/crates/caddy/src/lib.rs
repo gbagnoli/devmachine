@@ -321,30 +321,39 @@ impl CaddySites {
                 "public DNS mode already selected".into(),
             ));
         }
-        if let PublicDnsMode::Selected(names) = &mode {
-            if names.is_empty()
-                || names.iter().any(|name| {
-                    !self
-                        .services
-                        .iter()
-                        .any(|site| site.access == SiteAccess::Public && &site.name == name)
-                })
-            {
-                return Err(CaddyError::InvalidConfiguration(
-                    "select only declared public site names".into(),
-                ));
-            }
-        }
         if !self
             .services
             .iter()
             .any(|site| site.access == SiteAccess::Public)
         {
+            if matches!(mode, PublicDnsMode::Selected(_)) {
+                return Err(CaddyError::InvalidConfiguration(
+                    "select only declared public site names or alias labels".into(),
+                ));
+            }
             return Ok(self);
         }
         let zone = self.zone_domain.as_deref().ok_or_else(|| {
             CaddyError::InvalidConfiguration("public DNS mode requires the Cloudflare zone".into())
         })?;
+        let zone_suffix = format!(".{zone}");
+        if let PublicDnsMode::Selected(names) = &mode {
+            if names.is_empty()
+                || names.iter().any(|name| {
+                    !self.services.iter().any(|site| {
+                        site.access == SiteAccess::Public
+                            && (site.name == *name
+                                || std::iter::once(&site.hostname).chain(&site.aliases).any(
+                                    |hostname| hostname.strip_suffix(&zone_suffix) == Some(name),
+                                ))
+                    })
+                })
+            {
+                return Err(CaddyError::InvalidConfiguration(
+                    "select only declared public site names or alias labels".into(),
+                ));
+            }
+        }
         let mut all_names = std::collections::BTreeSet::new();
         for site in &mut self.services {
             if site.access == SiteAccess::Public {
@@ -364,11 +373,18 @@ impl CaddySites {
                         Ok(name)
                     })
                     .collect::<Result<_, CaddyError>>()?;
-                let mut resolved = if mode.publishes_site(&site.name) {
-                    final_names.into_iter().chain(temporary).collect::<Vec<_>>()
-                } else {
-                    temporary.into_iter().chain(final_names).collect::<Vec<_>>()
-                };
+                let (published, withheld): (Vec<_>, Vec<_>) =
+                    final_names.into_iter().partition(|hostname| {
+                        mode.publishes_site(&site.name)
+                            || hostname
+                                .strip_suffix(&zone_suffix)
+                                .is_some_and(|label| mode.publishes_site(label))
+                    });
+                let mut resolved = published
+                    .into_iter()
+                    .chain(temporary)
+                    .chain(withheld)
+                    .collect::<Vec<_>>();
                 site.hostname = resolved.remove(0);
                 site.aliases = resolved;
             }
@@ -399,7 +415,12 @@ impl CaddySites {
                 Some(PublicDnsMode::Prepare) => false,
                 Some(mode @ PublicDnsMode::Selected(_)) => self.services.iter().any(|site| {
                     site.access == SiteAccess::Public
-                        && mode.publishes_site(&site.name)
+                        && (mode.publishes_site(&site.name)
+                            || self.zone_domain.as_ref().is_some_and(|zone| {
+                                hostname
+                                    .strip_suffix(&format!(".{zone}"))
+                                    .is_some_and(|label| mode.publishes_site(label))
+                            }))
                         && (site.hostname == hostname
                             || site.aliases.iter().any(|alias| alias == hostname))
                 }),
@@ -679,7 +700,10 @@ fn render_identity_policy(
     } else if dual_access.is_some() {
         // Google returns through a same-site callback, but browsers can retain
         // the cross-site fetch marker across the entire redirect chain.
-        " && !(!remote_ip(\"100.64.0.0/10\", \"fd7a:115c:a1e0::/48\") && {http.request.method} == \"GET\" && {http.request.uri.path} == \"/\" && {http.request.header.Origin} == \"\" && {http.request.header.Sec-Fetch-Mode} == \"navigate\" && {http.request.header.Sec-Fetch-Dest} == \"document\")".into()
+        format!(
+            " && !(!remote_ip(\"100.64.0.0/10\", \"fd7a:115c:a1e0::/48\") && {{http.request.method}} == \"GET\" && {{http.request.uri.path}} == \"{}\" && {{http.request.header.Origin}} == \"\" && {{http.request.header.Sec-Fetch-Mode}} == \"navigate\" && {{http.request.header.Sec-Fetch-Dest}} == \"document\")",
+            dual_access::landing_path(&service.name)
+        )
     } else {
         String::new()
     };
@@ -750,7 +774,11 @@ fn render_identity_policy(
     // A trailing '?' clears the inherited application query on the cloned auth
     // request; the backend keeps its original URI.
     if let Some(plan) = dual_access {
-        config.push_str(&dual_access::render_auth(hostname, &plan.login_hostname));
+        config.push_str(&dual_access::render_auth(
+            hostname,
+            &plan.login_hostname,
+            dual_access::landing_path(&service.name),
+        ));
     } else if service.name == "homeassistant" {
         let _ = writeln!(
             config,

@@ -776,8 +776,7 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
     )
     .unwrap();
     let pilot =
-        skillet_caddy::dual_access::DnsInventory::from_sites(&sites, host.dual_access_services)
-            .unwrap();
+        skillet_caddy::dual_access::DnsInventory::from_sites(&sites, &["homer", "files"]).unwrap();
     let addresses = ["100.64.0.1".into(), "fd7a:115c:a1e0::1".into()].into();
     let records = super::desired_records_with_public(
         &sites.machine_hostname,
@@ -837,4 +836,46 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
         "CNAME",
         "edge.example.invalid"
     ));
+}
+
+#[test]
+fn jellyfin_video_alias_can_cut_over_without_publishing_media() {
+    let profile = skillet_hosts::profile_for_name("donbot").unwrap();
+    let sites = skillet_caddy::CaddySites::from_host_with_zone(
+        "donbot",
+        &skillet_caddy::UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &profile.ui_services(),
+        Some("example.invalid"),
+    )
+    .unwrap()
+    .with_public_dns_mode(skillet_caddy::PublicDnsMode::Selected(
+        ["video".into()].into(),
+    ))
+    .unwrap();
+    let addresses = ["100.64.0.1".into(), "fd7a:115c:a1e0::1".into()].into();
+    let records = super::desired_records_with_public(
+        &sites.machine_hostname,
+        &addresses,
+        &sites,
+        &["edge.example.invalid".into()],
+    )
+    .unwrap();
+    assert!(records
+        .iter()
+        .any(|row| row.name == "video.example.invalid"));
+    assert!(records
+        .iter()
+        .any(|row| row.name == "media.donbot.example.invalid"));
+    assert!(!records
+        .iter()
+        .any(|row| row.name == "media.example.invalid" || row.name == "www.example.invalid"));
+    skillet_caddy::CaddySites::parse(
+        &serde_json::to_string(&sites).unwrap(),
+        "donbot",
+        &profile.ui_services(),
+    )
+    .unwrap();
 }
