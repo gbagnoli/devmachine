@@ -48,7 +48,8 @@ end
 
 %w[prowlarr putioarr radarr sonarr lidarr].each do |container|
   systemd_unit "#{container}.service" do
-    action %i{mask stop}
+    # Stop while the Quadlet's ExecStop is still available.
+    action %i{stop mask}
   end
 end
 
