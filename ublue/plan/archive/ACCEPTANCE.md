@@ -5674,3 +5674,11 @@ capture check. Focused Rust tests verified fresh database selection, Zigbee
 archive scope and required state, link refusal, and encrypted publication with
 a checksum manifest. A backup on Clamps, Syncthing peer receipt, and isolated
 restore with the real coordinator remain to be verified.
+
+### 2026-11-30 — Scheduled Home Assistant companion backup
+
+The image ships a daily 04:30 Europe/Paris timer. Successful Zigbee convergence
+activates it, and the service uses the existing encrypted Home Assistant backup
+credential. systemd-analyze verified the unit syntax and calendar. Regression
+tests cover restart-marker ownership and retry after restart failure. The
+first production timer run and Syncthing peer receipt are still pending.

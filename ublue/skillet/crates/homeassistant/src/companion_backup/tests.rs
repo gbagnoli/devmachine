@@ -118,3 +118,31 @@ fn destination_refuses_links_and_creates_real_directories() {
     assert!(open_export_dir(&root, uid, gid).is_ok());
     assert!(backups.join("home-automation").is_dir());
 }
+
+#[test]
+fn scheduled_recovery_only_restarts_an_armed_bridge_and_can_retry() {
+    let directory = tempfile::tempdir().unwrap();
+    let marker = directory.path().join("resume");
+    resume_if_armed(&marker, || panic!("unarmed bridge must stay stopped")).unwrap();
+
+    File::create_new(&marker).unwrap();
+    assert!(resume_if_armed(&marker, || Err(invalid("restart failed"))).is_err());
+    assert!(marker.exists());
+    resume_if_armed(&marker, || Ok(())).unwrap();
+    assert!(!marker.exists());
+}
+
+#[test]
+fn daily_timer_runs_after_the_native_export_and_recovers_after_failure() {
+    let units = image_units();
+    assert!(units[0]
+        .content
+        .contains("ExecStopPost=/usr/bin/skillet homeassistant companion-backup-resume"));
+    assert!(units[0]
+        .content
+        .contains("LoadCredentialEncrypted=homeassistant_backup:"));
+    assert!(units[1]
+        .content
+        .contains("OnCalendar=*-*-* 04:30:00 Europe/Paris"));
+    assert!(units[1].content.contains("Persistent=false"));
+}

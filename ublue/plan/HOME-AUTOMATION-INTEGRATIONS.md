@@ -106,17 +106,19 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 - Implemented manual capture for Mosquitto and Zigbee2MQTT with
   `skillet homeassistant companion-backup`. It requests fresh broker persistence
   and requires a clean, runtime-masked Zigbee2MQTT stop.
-- Pending ESPHome capture, scheduled export, managed passphrase delivery,
-  retention, alerting and isolated restore. The companion archive is bounded
-  and versioned. Quiesce the writers or use their supported backup interface, and
+- Scheduled export runs at 04:30 Europe/Paris on Zigbee-enabled hosts with
+  the existing Home Assistant backup credential. It stops and resumes a
+  running bridge and has systemd cleanup for interrupted captures.
+- Pending ESPHome capture, retention, alerting and isolated restore. The
+  companion archive is bounded and versioned. Quiesce the writers or use their supported backup interface, and
   include broker persistence, all Zigbee2MQTT data/coordinator backup, and
   ESPHome source YAML/secrets. Exclude rebuildable caches and logs. Capture
   service versions and checksums in a manifest. Never treat a live directory
   copy as a consistent backup.
-- The command encrypts the archive with a separately supplied `age` passphrase before publishing it atomically
-  under the caller-declared Syncthing files root, in `backups/home-automation`.
-  Store only that short password in KeePassXC's Password field and deliver it
-  through the existing encrypted credential path. Never attach archives, device
+- The command encrypts the archive with an `age` passphrase before publishing it atomically
+  in `backups/home-automation` under the caller-declared Syncthing files root.
+  Scheduled export reuses the vault-backed Home Assistant backup password through
+  the existing encrypted credential path. Never attach archives, device
   data or backup bundles to the vault. Reuse the existing `syncthing` btrbk leaf.
   Define receiving-side retention before enabling pruning. Preserve completed
   archives on retry or interruption, and alert on missing/stale exports and

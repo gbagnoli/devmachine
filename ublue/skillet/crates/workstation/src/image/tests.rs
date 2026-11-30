@@ -18,7 +18,12 @@ fn rendering_is_deterministic_public_and_allowlisted() {
     let bytes = binary();
     let files = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
     let again = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
-    assert_eq!(files.len(), 24);
+    assert_eq!(files.len(), 26);
+    for unit in skillet_homeassistant::companion_backup::image_units() {
+        assert!(files
+            .iter()
+            .any(|file| file.path == format!("usr/lib/systemd/system/{}", unit.name)));
+    }
     for (a, b) in files.iter().zip(again) {
         assert_eq!(a.bytes, b.bytes);
         assert!(a.path.starts_with("usr/"));

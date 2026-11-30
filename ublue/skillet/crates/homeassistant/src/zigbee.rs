@@ -187,6 +187,14 @@ where
         FRONTEND_LOOPBACK_PORT,
         *input.coordinator.ip(),
     )?;
+    let timer = super::companion_backup::TIMER;
+    if files
+        .read_file(&Path::new("/usr/lib/systemd/system").join(timer))?
+        .is_some()
+    {
+        system.service_enable(timer)?;
+        system.service_start(timer)?;
+    }
     Ok(())
 }
 

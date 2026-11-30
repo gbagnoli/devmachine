@@ -217,7 +217,19 @@ outside their scope.
 
 ## Back up Mosquitto and Zigbee2MQTT
 
-On a host with the companion services, use the guest Skillet binary. Choose a
+Once the updated image boots, Zigbee convergence enables
+`skillet-homeassistant-companion-backup.timer`. It runs daily at 04:30
+Europe/Paris and uses the existing Home Assistant backup password from KeePassXC.
+The job skips a stopped Zigbee2MQTT instance and requires the existing Home
+Assistant backup credential. It pauses Zigbee2MQTT during capture and restarts it
+on completion or failure. Check the schedule and the last result with:
+
+```bash
+systemctl list-timers skillet-homeassistant-companion-backup.timer
+journalctl -u skillet-homeassistant-companion-backup.service
+```
+
+For a manual capture, use the guest Skillet binary. Choose a
 separate generated passphrase and save it in your password manager before
 starting. Skillet prompts for it twice.
 

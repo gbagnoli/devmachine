@@ -115,7 +115,9 @@ The manual companion backup requests fresh Mosquitto persistence and captures
 Zigbee2MQTT data after a clean, runtime-masked stop. Stopping the bridge lets
 it flush coordinator data and avoids the MQTT backup reply, whose payload can
 appear in logs. The archive includes a versioned checksum manifest and is
-encrypted before atomic publication to Syncthing.
+encrypted before atomic publication to Syncthing. Scheduled capture reuses the
+portable Home Assistant backup password. Its systemd unit resumes the bridge
+after interrupted capture only when the run recorded its intent to stop it.
 
 References: [Container installation](https://www.home-assistant.io/installation/linux/),
 [backup integration](https://www.home-assistant.io/integrations/backup/),

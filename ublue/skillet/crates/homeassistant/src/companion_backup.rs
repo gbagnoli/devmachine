@@ -17,11 +17,94 @@ use zeroize::Zeroizing;
 const MAX_ARTIFACT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_ZIGBEE_ENTRIES: usize = 1024;
 
-pub fn capture(files_root: &Path, uid: u32, gid: u32, passphrase: &str) -> Result<PathBuf, Error> {
+pub const SERVICE: &str = "skillet-homeassistant-companion-backup.service";
+pub const TIMER: &str = "skillet-homeassistant-companion-backup.timer";
+const RESUME: &str = "/run/skillet-homeassistant-companion-backup/resume";
+
+pub fn image_units() -> Vec<skillet_core::vendor_units::Unit> {
+    let credential = crate::backup::CREDENTIAL;
+    vec![
+        skillet_core::vendor_units::Unit {
+            name: SERVICE,
+            content: format!(
+                "[Unit]\nDescription=Back up Mosquitto and Zigbee2MQTT\nRequiresMountsFor=/var/lib/data\nConditionPathExists=/etc/credstore.encrypted/skillet/{credential}.cred\n[Service]\nType=oneshot\nRuntimeDirectory=skillet-homeassistant-companion-backup\nUMask=0077\nLoadCredentialEncrypted={credential}:/etc/credstore.encrypted/skillet/{credential}.cred\nExecStart=/usr/bin/skillet homeassistant companion-backup --scheduled\nExecStopPost=/usr/bin/skillet homeassistant companion-backup-resume\nTimeoutStartSec=180\nTimeoutStopSec=120\n"
+            ),
+        },
+        skillet_core::vendor_units::Unit {
+            name: TIMER,
+            content: "[Unit]\nDescription=Back up Mosquitto and Zigbee2MQTT daily\n[Timer]\nOnCalendar=*-*-* 04:30:00 Europe/Paris\nPersistent=false\n[Install]\nWantedBy=timers.target\n".into(),
+        },
+    ]
+}
+
+pub fn capture_scheduled(
+    files_root: &Path,
+    uid: u32,
+    gid: u32,
+    passphrase: &str,
+) -> Result<Option<PathBuf>, Error> {
     if !valid_passphrase(passphrase) {
         return Err(invalid("invalid backup passphrase"));
     }
-    require_zigbee_offline()?;
+    let active = Command::new("systemctl")
+        .args(["is-active", "--quiet", "zigbee2mqtt.service"])
+        .status()?;
+    match active.code() {
+        Some(0) => {}
+        Some(3 | 4) => return Ok(None),
+        _ => return Err(invalid("could not inspect Zigbee2MQTT activity")),
+    }
+    broker_instance()?;
+    File::create_new(RESUME)?;
+    zigbee_service_command("stop")?;
+    let result = capture_inner(files_root, uid, gid, passphrase, false);
+    let resumed = resume_scheduled();
+    if let Err(error) = &resumed {
+        eprintln!("Zigbee2MQTT recovery will retry during unit cleanup: {error}");
+    }
+    let archive = result?;
+    resumed?;
+    Ok(Some(archive))
+}
+
+pub fn resume_scheduled() -> Result<(), Error> {
+    resume_if_armed(Path::new(RESUME), || zigbee_service_command("start"))
+}
+
+fn resume_if_armed(marker: &Path, start: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
+    if marker.try_exists()? {
+        start()?;
+        fs::remove_file(marker)?;
+    }
+    Ok(())
+}
+
+fn zigbee_service_command(action: &str) -> Result<(), Error> {
+    if !Command::new("systemctl")
+        .args([action, "zigbee2mqtt.service"])
+        .status()?
+        .success()
+    {
+        return Err(invalid("could not stop or resume Zigbee2MQTT"));
+    }
+    Ok(())
+}
+
+pub fn capture(files_root: &Path, uid: u32, gid: u32, passphrase: &str) -> Result<PathBuf, Error> {
+    capture_inner(files_root, uid, gid, passphrase, true)
+}
+
+fn capture_inner(
+    files_root: &Path,
+    uid: u32,
+    gid: u32,
+    passphrase: &str,
+    require_mask: bool,
+) -> Result<PathBuf, Error> {
+    if !valid_passphrase(passphrase) {
+        return Err(invalid("invalid backup passphrase"));
+    }
+    require_zigbee_offline(require_mask)?;
     let instance = broker_instance()?;
     let database = snapshot_database(
         &Path::new(zigbee::MQTT_DATA).join("mosquitto.db"),
@@ -32,7 +115,7 @@ pub fn capture(files_root: &Path, uid: u32, gid: u32, passphrase: &str) -> Resul
         },
     )?;
     let zigbee = zigbee_files(Path::new(zigbee::ZIGBEE_DATA))?;
-    require_zigbee_offline()?;
+    require_zigbee_offline(require_mask)?;
     if broker_instance()? != instance {
         return Err(invalid("Mosquitto changed during capture"));
     }
@@ -64,7 +147,7 @@ pub fn capture(files_root: &Path, uid: u32, gid: u32, passphrase: &str) -> Resul
 
 #[must_use]
 pub fn valid_passphrase(value: &str) -> bool {
-    (24..=128).contains(&value.len())
+    (24..=256).contains(&value.len())
         && value
             .bytes()
             .all(|byte| byte.is_ascii_graphic() || byte == b' ')
@@ -114,7 +197,7 @@ fn broker_instance() -> Result<Instance, Error> {
     Ok(broker.instance)
 }
 
-fn require_zigbee_offline() -> Result<(), Error> {
+fn require_zigbee_offline(require_mask: bool) -> Result<(), Error> {
     let state = Command::new("systemctl")
         .args([
             "show",
@@ -132,14 +215,14 @@ fn require_zigbee_offline() -> Result<(), Error> {
     }
     let state = std::str::from_utf8(&state.stdout)
         .map_err(|_| invalid("could not validate Zigbee2MQTT quiescence"))?;
-    if !state.lines().any(|line| line == "LoadState=masked")
+    if (require_mask && !state.lines().any(|line| line == "LoadState=masked"))
         || !state.lines().any(|line| line == "ActiveState=inactive")
         || state
             .lines()
             .any(|line| line.starts_with("Job=") && line != "Job=" && line != "Job=0")
     {
         return Err(invalid(
-            "stop and runtime-mask zigbee2mqtt.service before taking a backup",
+            "Zigbee2MQTT must be stopped and manual backups require a runtime mask",
         ));
     }
     // A Quadlet normally removes its stopped container. Refuse a container
