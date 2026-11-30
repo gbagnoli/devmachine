@@ -45,6 +45,11 @@ are closed. Both deployments need the new Skillet release and the image-owned
 GRUB/initramfs assets. The trial uses the normal signed candidate entry with
 an additional initramfs deadline and two attempts.
 
+Boot completion waits up to five minutes for concurrent boot-time
+configuration applies to release the maintenance lock. Other lock errors
+fail immediately. The systemd start timeout also allows time to record the
+outcome after taking the lock.
+
 The boot completion journal is available through
 `journalctl -u skillet-boot-trial-complete.service`. A healthy trial records its
 digest in `/var/lib/skillet/boot-trial-success`. After fallback, the failed digest

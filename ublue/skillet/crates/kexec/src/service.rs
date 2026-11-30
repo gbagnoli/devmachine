@@ -225,7 +225,7 @@ where
     let name = "skillet-boot-trial-complete.service";
     let root = Ownership::named(Some("root"), Some("root"));
     let content = format!(
-        "[Unit]\nDescription=Record firmware boot trial outcome\nAfter=network-online.target sshd.service skillet-data-prepare.service\nWants=network-online.target sshd.service skillet-data-prepare.service\nConditionPathExists=/boot/grub2/skillet-trial.env\n[Service]\nType=oneshot\nExecStart={binary} kexec trial-complete\nTimeoutStartSec=90\n[Install]\nWantedBy=multi-user.target\n"
+        "[Unit]\nDescription=Record firmware boot trial outcome\nAfter=network-online.target sshd.service skillet-data-prepare.service\nWants=network-online.target sshd.service skillet-data-prepare.service\nConditionPathExists=/boot/grub2/skillet-trial.env\n[Service]\nType=oneshot\nExecStart={binary} kexec trial-complete\nTimeoutStartSec=6min\n[Install]\nWantedBy=multi-user.target\n"
     );
     let dropin = Path::new("/etc/systemd/system/skillet-reboot-activate.service.d");
     files.ensure_directory(dropin, Some(0o755), &root)?;

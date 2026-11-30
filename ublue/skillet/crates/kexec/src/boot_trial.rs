@@ -1,7 +1,12 @@
 //! Firmware boot trials use a persistent GRUB attempt budget.
 use super::{parse_entry, runtime, Error};
 use serde_json::Value;
-use std::{fs, io, path::Path, process::Command};
+use std::{
+    fs, io,
+    path::Path,
+    process::Command,
+    time::{Duration, Instant},
+};
 
 const HOOK: &str = "/usr/lib/skillet/boot-trial/grub.cfg";
 const BEFORE: &str = "/boot/loader/skillet-trial-before-finalize";
@@ -244,18 +249,38 @@ pub(crate) fn arm(previous: &Value, target: &Value) -> Result<(), runtime::Runti
     Ok(())
 }
 
+const COMPLETION_LOCK_TIMEOUT: Duration = Duration::from_mins(5);
+
+fn wait_for_activation<T>(
+    timeout: Duration,
+    mut acquire: impl FnMut() -> io::Result<T>,
+) -> io::Result<T> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match acquire() {
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    return Err(error);
+                }
+                std::thread::sleep(remaining.min(Duration::from_millis(250)));
+            }
+            result => return result,
+        }
+    }
+}
+
 pub(crate) fn conclude() -> Result<(), runtime::RuntimeError> {
-    if !Path::new(ENV).exists() {
+    if !Path::new(ENV).try_exists()? {
         return Ok(());
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
-    let _lock = loop {
-        match skillet_core::maintenance::activation() {
-            Ok(lock) => break lock,
-            Err(error) if std::time::Instant::now() >= deadline => return Err(error.into()),
-            Err(_) => std::thread::sleep(std::time::Duration::from_millis(250)),
-        }
-    };
+    let _lock = wait_for_activation(
+        COMPLETION_LOCK_TIMEOUT,
+        skillet_core::maintenance::activation,
+    )?;
+    if !Path::new(ENV).try_exists()? {
+        return Ok(());
+    }
     let values = run("grub2-editenv", &[ENV, "list"])?;
     let get = |key: &str| {
         values.lines().find_map(|line| {
@@ -337,3 +362,7 @@ pub(crate) fn conclude() -> Result<(), runtime::RuntimeError> {
     remount?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "boot_trial/tests.rs"]
+mod tests;

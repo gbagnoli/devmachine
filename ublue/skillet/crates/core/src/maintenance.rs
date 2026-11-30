@@ -27,7 +27,15 @@ fn lock(root: &Path, exclusive: bool) -> io::Result<Flock<fs::File>> {
         FlockArg::LockSharedNonblock
     };
     let guard = Flock::lock(file, mode).map_err(|(_, error)| {
-        io::Error::other(format!("configuration/activation busy: {error}"))
+        let cause = io::Error::from(error);
+        if cause.kind() == io::ErrorKind::WouldBlock {
+            io::Error::new(
+                cause.kind(),
+                format!("configuration/activation busy: {error}"),
+            )
+        } else {
+            cause
+        }
     })?;
     if !exclusive && root.join("finalized").try_exists()? {
         return Err(io::Error::other(

@@ -5644,3 +5644,13 @@ generated for a fixture zone both adapted successfully in their cached deploy
 images. Tests cover the tagged peer name check, OAuth-before-upstream routing,
 both Homer links, and publication of both relay DNS names. Production apply
 and browser login over the real tailnet remain unverified.
+
+### 2026-11-30 · Boot-trial completion lock contention
+
+Clamps logged EAGAIN after a 45-second lock wait on two boots. On the
+November 29 boot, the full and Datadog applies started alongside boot-trial
+completion and finished 64 and 66 seconds later. A manual restart completed
+the trial. The bounded-wait tests cover retrying contention, failing promptly
+for other errors, and stopping at the deadline. Workspace tests, strict
+Clippy, and the Joey Podman smoke test passed. The longer wait has not been
+verified on a new Clamps boot.
