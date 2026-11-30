@@ -40,13 +40,21 @@ end
   end
 end
 
-%w[jellyfin sonarr radarr lidarr plex].each do |container|
+%w[jellyfin plex].each do |container|
   systemd_unit "#{container}.service" do
     action :mask
   end
 end
 
+%w[prowlarr putioarr radarr sonarr lidarr].each do |container|
+  systemd_unit "#{container}.service" do
+    action %i{mask stop}
+  end
+end
+
 podman_container "prowlarr" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=lscr.io/linuxserver/prowlarr:latest
@@ -198,7 +206,6 @@ file "#{putioarr_root}/config.toml" do
   group group
   mode "0700"
   content lazy { to_toml(config_hash) }
-  notifies :restart, "service[putioarr]", :delayed
 end
 
 # FIXME: the putioarr volume is to have a fresher binary until
@@ -209,6 +216,8 @@ end
 # add
 #      Volume=/usr/local/bin/putioarr:/usr/bin/putioarr
 podman_container "putioarr" do
+  start_service false
+  restart_service false
   config(
     Container: %W{
       Image=ghcr.io/wouterdebie/putioarr:latest
@@ -231,10 +240,6 @@ podman_container "putioarr" do
       "WantedBy=multi-user.target default.target"
     ]
   )
-end
-
-service "putioarr" do
-  action %i{start}
 end
 
 podman_container "jellyfin" do
