@@ -53,7 +53,7 @@ including when an older `/etc` unit has a hard-coded executable path. The
 temporary file and overrides are removed at the end. Use
 `apply HOST --no-deploy` to skip the temporary runner and use only the active
 image binary. New long-running helpers and service commands must ship in a
-Skillet release pinned by ucore-images and an activated image. Try new code on a
+Skillet commit built by ucore-images and an activated image. Try new code on a
 disposable VM first.
 
 Remote privileged operations support password-required sudo after access

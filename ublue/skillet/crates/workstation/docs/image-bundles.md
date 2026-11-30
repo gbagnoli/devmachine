@@ -1,7 +1,7 @@
 # Public image bundles
 
-ucore-images selects a tagged source release through its version/commit lock.
-See [release and dependency updates](releases.md).
+ucore-images captures the current devmachine `master` commit once per build.
+See [Skillet releases](releases.md) for source tags and version tracking.
 
 Build matching binaries from a clean, exact source checkout:
 
@@ -55,8 +55,8 @@ selection and credential-gated apply activate them. They execute `/usr/bin/skill
 Existing `/etc` overrides are archived only after exact-byte/receipt validation;
 unknown edits or partial/mismatched image definitions stop reconciliation.
 Older images keep the legacy installer until these vendor units are available.
-Publish the new Skillet release, update the ucore-images dependency lock, rebuild
-and boot that image, then apply the matching release to migrate retained overrides.
+Build and boot a ucore-images image containing the new Skillet commit, then
+apply matching Skillet code to migrate retained overrides.
 Do not remove unknown `/etc` files manually to force activation.
 
 For scoped systemd ownership acceptance, create a separate base-only disposable

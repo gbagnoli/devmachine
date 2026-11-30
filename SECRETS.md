@@ -195,10 +195,6 @@ Starts paused without a provider. No operator secret is required yet. [Setup](ub
 | `skillet/environments/prod/hosts/<host>/media/sabnzbd-api-key` | Generated | Password = Skillet-generated SABnzbd API key, persisted before bootstrap. Recover the original entry if retained SABnzbd state or its encrypted credential exists. |
 | `skillet/environments/test/hosts/<host>/instances/<instance>/media/sabnzbd-api-key` | Generated | Password = Skillet-generated SABnzbd API key, persisted before bootstrap. Recover the original entry if retained SABnzbd state or its encrypted credential exists. |
 
-## Skillet release CI
-
-CI-only credential: store UCORE_IMAGES_PR_TOKEN as a GitHub Actions secret in devmachine, using a fine-grained token restricted to ucore-images with Contents and Pull requests read/write. No KeePass entry. [Release setup](ublue/skillet/crates/workstation/docs/releases.md#automatic-image-dependency-pr).
-
 ## SMTP
 
 Production-only native Postfix relay credentials; smoke machines use a local sink without these values. [SMTP setup](ublue/skillet/crates/smtp/README.md#setup).

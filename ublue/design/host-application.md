@@ -33,7 +33,7 @@ the generic image-owned `/usr/bin/skillet` with `/etc/skillet/host`; each unit's
 `ExecStopPost` removes its override, and the workstation removes the temporary
 CLI after the full sequence. `/usr/bin` is never replaced. `--no-deploy` skips
 the temporary runner and uses the image-owned binary for apply too. New
-long-running helpers still require a Skillet release, ucore-images pin and
+long-running helpers still require a ucore-images build containing the change and an
 activated image. VM provisioning retains its separate run-owned binaries and
 lifecycle guards.
 

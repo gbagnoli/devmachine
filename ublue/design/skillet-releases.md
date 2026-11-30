@@ -17,30 +17,20 @@ migration/rollback behavior. Starting at `1.0.0`, follow normal
 [SemVer](https://semver.org/) major/minor/patch compatibility rules. Prereleases
 use explicit identifiers such as `0.2.0-rc.1`.
 
-ucore-images selects an exact version and full commit in `skillet-release.json`.
-The tag, Cargo version, source commit, publication status and binary provenance
-must agree. The commit remains the build input, so a moved tag causes refusal
-rather than changing a daily build's source. One reviewed lock replaces the
-earlier commit-only pin; compatible ranges never silently advance builds.
+ucore-images checks out the current devmachine `master` commit once per build.
+Its host bundles share the exact source revision and workspace version. The
+bundle manifest records provenance and artifact hashes. Scheduled image builds
+advance independently of release tags.
 
 Tag pushes reuse full CI, build matching binaries and validate public bundles
-before publishing a source release. Image CI requires that published release and
-continues compiling source through the existing bundle pipeline. Published versions
-are never replaced; GitHub release immutability
-is a repository setting, separate from these workflows. Hosts receive Skillet
-through the signed OS image; existing live delivery remains available during migration.
+before publishing a source release for version tracking. Published versions
+are never replaced. GitHub release immutability is a repository setting.
+Hosts receive Skillet through the signed OS image and can still use temporary
+workstation applies.
 
 Release identity/build jobs check out the event commit explicitly with full
 history. The fetched annotated tag remains a separate object to validate; a
 checkout fallback must not replace that ref with its peeled commit SHA.
-
-After successful stable publication, CI proposes the exact tested dependency lock
-to ucore-images through a version-specific branch/PR. A repository-limited
-fine-grained token supplies Contents/Pull requests write access to that repository;
-the source workflow token remains read-only outside publication. Only the lock
-file is proposed, retries reuse the release branch, and review/merge remain
-explicit. Prereleases are excluded from automatic proposals. A failed proposal
-does not undo publication; retry only the failed job after repairing credentials.
 
 Operations: [release guide](../skillet/crates/workstation/docs/releases.md).
 
