@@ -68,6 +68,9 @@ has exited, retry the same command with `--force`. Skillet also checks for guest
 work before suggesting or performing recovery. A lock from another workstation
 session or an older Skillet without owner metadata requires manual verification.
 A new transaction clears idle, orphaned Skillet runtime overrides before staging.
+The SSH MOTD includes the temporary runner version once its guest binary is
+verified. Apply cleanup removes the runtime line; an interruption can leave it
+visible until recovery or reboot.
 
 The positional host is mandatory and also the default SSH alias: `apply HOST`
 connects as the equivalent of `ssh HOST`. OpenSSH reads its

@@ -357,7 +357,7 @@ impl GuestTransport for LockGuest {
             ["-n", "systemctl", "list-jobs", "--no-legend", "--no-pager"]
             | ["-n", "find", ..]
             | ["-n", "tee", OWNER]
-            | ["-n", "rm", "-f", "--", OWNER] => 0,
+            | ["-n", "rm", "-f", "--", RUNNER_MOTD, PENDING_MOTD, OWNER] => 0,
             ["-n", "rmdir", APPLY_LOCK] => i32::from(!self.locked.replace(false)),
             _ => panic!("unexpected guest command: {:?}", command.arguments),
         };

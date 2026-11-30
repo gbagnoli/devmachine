@@ -84,6 +84,9 @@ pub struct Report {
 
 const APPLY_LOCK: &str = "/run/skillet-remote-apply.lock";
 const OWNER: &str = "/run/skillet-remote-apply.lock/owner";
+const MOTD_DIR: &str = "/run/motd.d";
+const RUNNER_MOTD: &str = "/run/motd.d/31-skillet-temporary.motd";
+const PENDING_MOTD: &str = "/run/motd.d/.skillet-temporary.pending";
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -242,7 +245,11 @@ fn require_no_guest_apply(guest: &impl GuestTransport) -> Result<()> {
 }
 
 fn release_apply_lock(guest: &impl GuestTransport) -> Result<()> {
-    run_sudo(guest, &["rm", "-f", "--", OWNER], None)?;
+    run_sudo(
+        guest,
+        &["rm", "-f", "--", RUNNER_MOTD, PENDING_MOTD, OWNER],
+        None,
+    )?;
     run_sudo(guest, &["rmdir", APPLY_LOCK], None)?;
     Ok(())
 }
@@ -326,7 +333,8 @@ pub fn stage_temporary_runner(
     acquire_apply_lock(guest, force)?;
     let staged = cleanup_orphaned_overrides(guest)
         .and_then(|()| stage_one(guest, binary, &upload, &path))
-        .and_then(|()| verify_staged(guest, binary, &path));
+        .and_then(|()| verify_staged(guest, binary, &path, &generic_version))
+        .and_then(|()| publish_runner_motd(guest, &generic_version));
     match staged {
         Ok(()) => Ok(TemporaryRunner {
             host: host.into(),
@@ -448,9 +456,13 @@ fn stage_one(guest: &impl GuestTransport, binary: &Path, upload: &str, path: &st
     Ok(())
 }
 
-fn verify_staged(guest: &impl GuestTransport, binary: &Path, path: &str) -> Result<()> {
+fn verify_staged(
+    guest: &impl GuestTransport,
+    binary: &Path,
+    path: &str,
+    expected_version: &str,
+) -> Result<()> {
     let expected_hash = skillet_vm::delivery::sha256(binary)?;
-    let expected_version = artifacts::binary_version(binary)?;
     let hash = run_sudo(guest, &["sha256sum", path], None)?;
     let actual_hash = std::str::from_utf8(&hash)
         .ok()
@@ -468,6 +480,15 @@ fn verify_staged(guest: &impl GuestTransport, binary: &Path, path: &str) -> Resu
         )
         .into());
     }
+    Ok(())
+}
+
+fn publish_runner_motd(guest: &impl GuestTransport, version: &str) -> Result<()> {
+    let message = format!("Temporary Skillet apply runner: {version}\n");
+    run_sudo(guest, &["mkdir", "-p", MOTD_DIR], None)?;
+    run_sudo(guest, &["tee", PENDING_MOTD], Some(message.as_bytes()))?;
+    run_sudo(guest, &["chmod", "0644", PENDING_MOTD], None)?;
+    run_sudo(guest, &["mv", "-T", PENDING_MOTD, RUNNER_MOTD], None)?;
     Ok(())
 }
 
