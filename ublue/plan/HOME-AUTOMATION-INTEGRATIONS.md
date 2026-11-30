@@ -103,13 +103,17 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 
 ## 5. Companion backup, restore and monitoring
 
-- Add a bounded, versioned companion backup for Mosquitto, Zigbee2MQTT and
-  ESPHome. Quiesce the writers or use their supported backup interface, and
+- Implemented manual capture for Mosquitto and Zigbee2MQTT with
+  `skillet homeassistant companion-backup`. It requests fresh broker persistence
+  and requires a clean, runtime-masked Zigbee2MQTT stop.
+- Pending ESPHome capture, scheduled export, managed passphrase delivery,
+  retention, alerting and isolated restore. The companion archive is bounded
+  and versioned. Quiesce the writers or use their supported backup interface, and
   include broker persistence, all Zigbee2MQTT data/coordinator backup, and
   ESPHome source YAML/secrets. Exclude rebuildable caches and logs. Capture
   service versions and checksums in a manifest. Never treat a live directory
   copy as a consistent backup.
-- Encrypt the archive with a separate generated `age` passphrase before publishing it atomically
+- The command encrypts the archive with a separately supplied `age` passphrase before publishing it atomically
   under the caller-declared Syncthing files root, in `backups/home-automation`.
   Store only that short password in KeePassXC's Password field and deliver it
   through the existing encrypted credential path. Never attach archives, device

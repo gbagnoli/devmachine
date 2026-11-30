@@ -28,6 +28,11 @@ pub enum Commands {
         #[arg(long, default_value = "/etc/skillet/host")]
         host_file: PathBuf,
     },
+    /// Capture a running Mosquitto broker and stopped `Zigbee2MQTT` into an encrypted archive
+    CompanionBackup {
+        #[arg(long, default_value = "/etc/skillet/host")]
+        host_file: PathBuf,
+    },
     /// Configure native encrypted backups and export completed original archives
     Backup {
         #[arg(long, default_value = "/etc/skillet/host")]
@@ -55,7 +60,8 @@ pub fn dispatch(command: &Commands) -> Result<(), CliCommonError> {
     let host_file = match &command {
         Commands::Apply { host_file }
         | Commands::Backup { host_file, .. }
-        | Commands::Zigbee { host_file } => host_file,
+        | Commands::Zigbee { host_file }
+        | Commands::CompanionBackup { host_file } => host_file,
     };
     let (host, config) = declaration(host_file)?;
     let files = LocalFileResource;
@@ -74,6 +80,7 @@ pub fn dispatch(command: &Commands) -> Result<(), CliCommonError> {
             let network = skillet_caddy::private_network(&host, "zigbee2mqtt");
             skillet_homeassistant::zigbee::apply(&system, &files, &payload, &network).map_err(error)
         }
+        Commands::CompanionBackup { .. } => companion_backup(&system, &files, config),
         Commands::Backup { create, .. } => {
             let state = Path::new("/var/lib/skillet/homeassistant");
             let lock = OpenOptions::new()
@@ -149,6 +156,36 @@ pub fn dispatch(command: &Commands) -> Result<(), CliCommonError> {
             Ok(())
         }
     }
+}
+fn companion_backup(
+    system: &LinuxSystemResource,
+    files: &LocalFileResource,
+    config: Config,
+) -> Result<(), CliCommonError> {
+    use skillet_homeassistant::companion_backup;
+    let password = Zeroizing::new(rpassword::prompt_password("Companion backup passphrase: ")?);
+    let confirmation = Zeroizing::new(rpassword::prompt_password("Repeat backup passphrase: ")?);
+    if *password != *confirmation || !companion_backup::valid_passphrase(&password) {
+        return Err(error(skillet_homeassistant::Error::CompanionBackup(
+            "passphrases must match and contain 24 to 128 printable ASCII characters",
+        )));
+    }
+    drop(confirmation);
+    let user = system
+        .user_by_name(config.owner)?
+        .ok_or_else(|| CliCommonError::Config("backup owner missing".into()))?;
+    let group = system
+        .group_by_name(config.group)?
+        .ok_or_else(|| CliCommonError::Config("backup group missing".into()))?;
+    let _guard = skillet_core::maintenance::writer()?;
+    files
+        .require_btrfs_subvolume(Path::new(config.backup_subvolume))
+        .map_err(|e| CliCommonError::Config(e.to_string()))?;
+    let path =
+        companion_backup::capture(Path::new(config.files_root), user.uid, group.gid, &password)
+            .map_err(error)?;
+    println!("Published encrypted companion backup {}", path.display());
+    Ok(())
 }
 fn error(e: skillet_homeassistant::Error) -> CliCommonError {
     CliCommonError::HomeAssistant(e)

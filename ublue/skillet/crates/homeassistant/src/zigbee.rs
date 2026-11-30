@@ -18,8 +18,9 @@ pub const FRONTEND_LOOPBACK_PORT: u16 = 8099;
 pub const CREDENTIAL: &str = "homeassistant_zigbee";
 pub const UNIT: &str = "skillet-homeassistant-zigbee.service";
 const NETWORK: &str = "homeassistant-mqtt";
-const MQTT_DATA: &str = "/var/lib/data/mosquitto";
-const ZIGBEE_DATA: &str = "/var/lib/data/zigbee2mqtt";
+pub(crate) const MQTT_DATA: &str = "/var/lib/data/mosquitto";
+pub(crate) const ZIGBEE_IMAGE: &str = "ghcr.io/koenkk/zigbee2mqtt:2.14.3";
+pub(crate) const ZIGBEE_DATA: &str = "/var/lib/data/zigbee2mqtt";
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -124,7 +125,7 @@ where
         files,
         PodmanConfig {
             name: "zigbee2mqtt".into(),
-            image: "ghcr.io/koenkk/zigbee2mqtt:2.14.3".into(),
+            image: ZIGBEE_IMAGE.into(),
             network_attachments: vec![
                 NetworkAttachment::Bridge(NETWORK.into()),
                 NetworkAttachment::Bridge(frontend_network.unit_name.clone()),

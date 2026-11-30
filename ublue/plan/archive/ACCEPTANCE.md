@@ -5665,3 +5665,12 @@ On Clamps the operator confirmed boot and reboot, Home Assistant and UniFi
 restores, public HA through Donbot, DDNS, Datadog, Zigbee2MQTT sensors, and UPS
 operation. JetKVM is on order. This confirmation does not establish deliberately
 induced boot, power, or provider failure recovery.
+
+### 2026-11-30 — Manual Home Assistant companion backup
+
+A disposable Mosquitto 2.0.22 container stayed online and published a fresh
+database inode on each USR1 signal. The native file header matched the
+capture check. Focused Rust tests verified fresh database selection, Zigbee
+archive scope and required state, link refusal, and encrypted publication with
+a checksum manifest. A backup on Clamps, Syncthing peer receipt, and isolated
+restore with the real coordinator remain to be verified.

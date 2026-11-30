@@ -13,6 +13,7 @@ use thiserror::Error;
 
 pub mod backup;
 mod bluetooth;
+pub mod companion_backup;
 mod listener;
 pub mod metrics;
 pub mod zigbee;
@@ -83,6 +84,8 @@ pub enum Error {
     Datadog(#[from] skillet_datadog::DatadogError),
     #[error("invalid Home Assistant Zigbee coordinator or MQTT credentials")]
     InvalidZigbee,
+    #[error("home automation backup: {0}")]
+    CompanionBackup(&'static str),
 }
 
 pub fn apply<S, F>(system: &S, files: &F, config: Config) -> Result<(), Error>

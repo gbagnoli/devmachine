@@ -21,6 +21,7 @@ skillet_podman.workspace = true
 nix.workspace = true
 sha2.workspace = true
 zeroize = "1.9"
+rpassword = "7.5"
 skillet_smtp.workspace = true
 skillet_nut.workspace = true
 skillet_datadog.workspace = true

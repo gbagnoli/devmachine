@@ -20,6 +20,9 @@ zeroize = { version = "1.9", features = ["derive"] }
 tar = "0.4"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 nix.workspace = true
+age = { version = "0.11", default-features = false }
+rustix = { version = "1", features = ["fs"] }
+uuid.workspace = true
 tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
 [dev-dependencies]
 skillet_core = { workspace = true, features = ["test-utils"] }

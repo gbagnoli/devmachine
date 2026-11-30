@@ -214,3 +214,21 @@ should return HTTP 401 as an authentication challenge. The check uses the
 coordinator address from the existing Zigbee settings and sends no credentials.
 These probes check HTTP reachability. MQTT message flow and radio health are
 outside their scope.
+
+## Back up Mosquitto and Zigbee2MQTT
+
+On a host with the companion services, use the guest Skillet binary. Choose a
+separate generated passphrase and save it in your password manager before
+starting. Skillet prompts for it twice.
+
+```bash
+sudo systemctl mask --runtime --now zigbee2mqtt.service
+sudo /usr/bin/skillet homeassistant companion-backup
+sudo systemctl unmask --runtime zigbee2mqtt.service && sudo systemctl start zigbee2mqtt.service
+```
+
+Run the last line even if the backup fails. Zigbee sensors pause while the
+bridge is stopped. Mosquitto stays online and writes a fresh persistence file
+on request. The command prints the path of the encrypted archive under
+`backups/home-automation` in the configured Syncthing files root. Preserve the
+passphrase separately from the archive.
