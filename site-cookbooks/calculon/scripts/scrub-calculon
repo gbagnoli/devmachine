@@ -1,0 +1,99 @@
+#!/bin/bash
+set -euo pipefail
+
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+readonly data_uuid=bd965e58-aff8-41d9-8b8e-6f0ed8ef4d2f
+readonly installed_data=/var/lib/data
+readonly rescue_data=/mnt/calculon-data
+
+usage() {
+    cat <<EOF
+Usage: scrub-calculon [--preview | --apply]
+
+--preview lists the top-level entries of $installed_data on Calculon.
+That filesystem also contains /home, including /home/giacomo.
+
+For logical deletion, boot Linux rescue and run as root:
+  mkdir -p $rescue_data
+  mount -t btrfs -o subvolid=5 UUID=$data_uuid $rescue_data
+  install -m 700 $rescue_data/home/giacomo/bin/scrub-calculon /run/scrub-calculon
+  /run/scrub-calculon --apply
+  umount $rescue_data
+
+--apply deletes all entries, subvolumes and snapshots on that Btrfs filesystem.
+Use whole-drive sanitization for the physical disks.
+EOF
+}
+
+die() {
+    printf 'scrub-calculon: %s\n' "$*" >&2
+    exit 1
+}
+
+(( $# <= 1 )) || die "Expected a single option. See --help."
+case ${1:---preview} in
+    -h|--help)
+        usage
+        exit
+        ;;
+    --preview)
+        [[ $(hostname -s) == calculon ]] || die "Run the preview on Calculon."
+        [[ $(findmnt -rn -M "$installed_data" -o FSTYPE,FSROOT) == "btrfs /" ]] ||
+            die "Expected the Btrfs top level at $installed_data."
+        printf 'Top-level entries on %s (home is also mounted at /home):\n' "$installed_data"
+        find "$installed_data" -mindepth 1 -maxdepth 1 -print
+        exit
+        ;;
+    --apply) ;;
+    *) die "Unknown option: $1. See --help." ;;
+esac
+
+(( EUID == 0 )) || die "Run --apply as root in the rescue environment."
+cd /
+[[ $(realpath -e -- "$rescue_data") == "$rescue_data" ]] ||
+    die "Expected a real directory at $rescue_data."
+mount_info=$(findmnt -rn -M "$rescue_data" -o UUID,FSTYPE,FSROOT,OPTIONS) ||
+    die "Mount Calculon's data filesystem at $rescue_data. See --help."
+[[ $mount_info != *$'\n'* ]] || die "Found stacked mounts at $rescue_data."
+read -r mounted_uuid fstype fsroot options <<< "$mount_info"
+[[ $mounted_uuid == "$data_uuid" && $fstype == btrfs && $fsroot == / ]] ||
+    die "Expected the top level of Btrfs filesystem $data_uuid at $rescue_data."
+[[ ,$options, == *,rw,* && ,$options, != *,ro,* ]] ||
+    die "The rescue mount must be writable."
+
+mounts=$(findmnt -rn -o TARGET,UUID)
+while read -r mountpoint filesystem_uuid; do
+    [[ $mountpoint == "$rescue_data" ]] && continue
+    [[ $mountpoint != "$rescue_data/"* ]] ||
+        die "Unmount the filesystem nested under $rescue_data at $mountpoint."
+    [[ $filesystem_uuid != "$data_uuid" ]] ||
+        die "The data filesystem is also mounted at $mountpoint. Boot into rescue."
+done <<< "$mounts"
+
+default_subvolume=$(btrfs subvolume get-default "$rescue_data")
+[[ $default_subvolume == 'ID 5 (FS_TREE)' ]] ||
+    die "Expected Btrfs subvolume ID 5 as the default."
+
+# Reverse path order lists children before parents. Delete by ID so paths
+# containing spaces or shell metacharacters never become command arguments.
+subvolumes=$(btrfs subvolume list --sort=-path "$rescue_data")
+subvolume_ids=()
+while IFS= read -r row; do
+    [[ -n $row ]] || continue
+    [[ $row =~ ^ID\ ([0-9]+)\ gen\ [0-9]+\ top\ level\ [0-9]+\ path\ .+ ]] ||
+        die "Unexpected Btrfs subvolume listing."
+    subvolume_ids+=("${BASH_REMATCH[1]}")
+done <<< "$subvolumes"
+
+printf 'Removing entries and %s subvolumes from %s.\n' "${#subvolume_ids[@]}" "$rescue_data"
+for id in "${subvolume_ids[@]}"; do
+    btrfs subvolume delete --subvolid "$id" "$rescue_data"
+done
+remaining_subvolumes=$(btrfs subvolume list "$rescue_data")
+[[ -z $remaining_subvolumes ]] || die "Btrfs subvolumes remain."
+find "$rescue_data" -xdev -mindepth 1 -delete
+btrfs filesystem sync "$rescue_data"
+
+remaining_entries=$(find "$rescue_data" -mindepth 1 -maxdepth 1 -print -quit)
+[[ -z $remaining_entries ]] || die "Entries remain under $rescue_data."
+printf 'Logical deletion complete.\n'
