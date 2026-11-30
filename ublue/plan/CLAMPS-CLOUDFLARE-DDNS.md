@@ -17,7 +17,10 @@ host-specific takeover override was removed, and strict repeat delivery passed.
 The target updater is active and its credential apply unit is enabled at boot.
 No unrelated application or guest binary was deployed for this handover.
 
-## Remaining
+The operator reconfirmed production DDNS on 2026-11-30. Deliberate credential
+rotation remains separate.
+
+## Remaining follow-ups
 
 1. Inspect effective private source records/configuration and approve retained
    names, proxy state and zone. Keep public-address records disjoint from UI DNS;

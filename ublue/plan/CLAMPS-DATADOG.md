@@ -8,6 +8,9 @@ host/container discovery, eBPF traffic and reboot recovery have evidence in
 Operating guides: [Datadog](../skillet/crates/datadog/README.md),
 [NUT metrics](../skillet/crates/nut/README.md#metrics).
 
+The operator confirmed production Datadog and UPS operation on 2026-11-30.
+The fault and monitoring scenarios below are separate follow-ups.
+
 ## Remaining acceptance
 
 1. Physical steady-state Agent/system-probe acceptance passed on Secure Boot

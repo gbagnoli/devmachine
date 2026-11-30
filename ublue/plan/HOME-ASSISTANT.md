@@ -6,8 +6,8 @@ runtime acceptance passed 2026-10-16. Physical clamps activation, owner setup,
 encrypted export, offline archive extraction and a live restore passed on
 2026-10-17; remaining checks are listed below and in
 [the evidence record](archive/ACCEPTANCE.md). Hue and Dyson integrations are
-operator-confirmed working. MQTT and companion services remain unselected. Their
-deployment and recovery are tracked in the
+operator-confirmed working. The operator confirmed a production HA restore and public browser access through
+Donbot. MQTT and Zigbee2MQTT are in use. Companion recovery is tracked in the
 [home automation companions plan](HOME-AUTOMATION-INTEGRATIONS.md). This optional
 addition is not a Chef parity requirement or a gate for retiring rupik.
 

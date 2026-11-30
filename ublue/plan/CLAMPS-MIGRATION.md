@@ -37,43 +37,19 @@ restoring data from the old stock SSD. The old work order is
   15; LAN/Tailscale access and six core services recovered. Normal reboot now
   replaces Clamps' kexec selection in source; deploy and verify its scheduled hook.
 
-## Next work
+## Production acceptance — 2026-11-30
 
-1. Deploy the current artifacts to the finalized host and verify routine
-   password-required deployment. Apply service changes separately when approved;
-   do not treat a broad apply as authorization for the pending production
-   Bluetooth/SELinux policy activation. Verify automatic ET LAN convergence and
-   the rebuilt image's ET drop-in/English locale at the next planned boot.
-2. Rehearse restore from an independent received backup. Scheduled export and
-   off-machine replication are operator-confirmed; do not repeat pairing or
-   receipt acceptance. Check whether UniFi has generated a newer weekly backup
-   than the November 1 export shown. No stock-SSD transfer is required.
-3. Verify recovery records/header against the current 1 TB volume, independently
-   of the old SSD's records. Physical cold power-on is operator-confirmed; finish
-   the remaining [TPM checks](TPM-ENCRYPTED-ROOT.md), including networkless boot
-   and update/rollback preservation.
-4. Complete production steady-state checks: UniFi adoption/WLAN/Site Manager,
-   DDNS publication and Datadog recovery after the next agreed reboot, plus
-   [networking checks](HOST-NETWORKING.md). Preserve source-controller rollback
-   until those and independent backups are accepted. No repeat finalization or
-   first-login password expiry is needed during routine updates.
-5. Schedule physical UPS/hotplug/cloud-metric acceptance with supervision;
-   [monitoring](CLAMPS-DATADOG.md). Firmware/dbx installation stays deferred until
-   console/recovery access is available; [firmware](CLAMPS-FIRMWARE.md).
+The operator confirmed boot and reboot, restores of Home Assistant and UniFi,
+public Home Assistant access through Donbot, DDNS, Datadog, Zigbee2MQTT sensors,
+and UPS operation. Routine production acceptance for these areas is complete.
 
-## Deferred acceptance and separate work
+## Remaining follow-ups
 
-- Normal DHCP-provided resolver use and Pi-hole/bootstrap outage behavior remain
-  distinct from accepted explicit LAN DNS queries. LAN IPv6 client ingress awaits
-  usable LAN IPv6; isolated Pi-hole AAAA serving has passed.
-- Retain unverified private-client/identity-denial and certificate-renewal checks
-  in [private UI provisioning](GENERIC-PRIVATE-UIS.md). Older browser evidence does
-  not accept every route on the new installation.
-- Interrupted SSH credential streaming/encryption remains a separate recovery
-  check; atomic-save/activation-failure tests do not establish interruption safety.
-- Broad OS hardening remains a placeholder. Inventory legacy NAT/WOL shortcuts
-  privately rather than guessing requirements. [Source parity](CLAMPS-PARITY.md).
-- [Home Assistant](HOME-ASSISTANT.md) and its selected companions are optional,
-  with their own hardware/restore acceptance. UniFi recovery email is
-  [parked](CLAMPS-EMAIL.md). [Joey](JOEY-MIGRATION.md) and
-  [refactor acceptance](SKILLET-REFACTOR.md) remain independent workstreams.
+- JetKVM is on order. Verify remote console and pre-boot access once it arrives,
+  then use a supervised window for the [firmware review](CLAMPS-FIRMWARE.md)
+  and any deliberate negative-path [TPM recovery](TPM-ENCRYPTED-ROOT.md) or
+  [boot fallback](FAILED-BOOT-RECOVERY.md) rehearsal.
+- [Home automation](HOME-AUTOMATION-INTEGRATIONS.md) still tracks companion
+  backup/restore for Mosquitto and Zigbee2MQTT and optional future integrations.
+- Deliberate fault-injection and provider rotation checks remain in their
+  specialist plans. Routine operation is accepted separately.

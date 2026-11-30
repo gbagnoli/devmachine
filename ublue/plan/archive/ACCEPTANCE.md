@@ -5654,3 +5654,14 @@ the trial. The bounded-wait tests cover retrying contention, failing promptly
 for other errors, and stopping at the deadline. Workspace tests, strict
 Clippy, and the Joey Podman smoke test passed. The longer wait has not been
 verified on a new Clamps boot.
+
+### 2026-11-30 · Donbot and Clamps production confirmation
+
+The operator confirmed that Donbot's AirTrail migration, Joplin, Jellyfin
+playback and client reconfiguration, Gokapi, Arr stack, Eternal Terminal, and
+reboot work. SABnzbd live provider adoption and advanced Jellyfin caching remain.
+
+On Clamps the operator confirmed boot and reboot, Home Assistant and UniFi
+restores, public HA through Donbot, DDNS, Datadog, Zigbee2MQTT sensors, and UPS
+operation. JetKVM is on order. This confirmation does not establish deliberately
+induced boot, power, or provider failure recovery.

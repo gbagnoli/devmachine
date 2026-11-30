@@ -18,7 +18,10 @@ The UniFi module now declares its device ports and converges source-scoped
 firewalld grants through the shared resource boundary. Ordinary apply preserves
 application data and never reloads the whole firewall.
 
-## Remaining
+The operator reconfirmed the production restore on 2026-11-30. Future backup
+freshness and readiness fault scenarios are separate follow-ups.
+
+## Remaining follow-ups
 
 1. Confirm both access points remain adopted, WLANs function and inform addresses
    continue pointing to the replacement controller. Do not reset/forget devices
@@ -32,7 +35,7 @@ application data and never reloads the whole firewall.
    native backup freshness against the selected Thursday 01:30 schedule (seven
    native copies). The daily 03:30 exporter retains seven copies in
    `backups/unifi`; do not repeat initial-export or peer-receipt acceptance.
-   Restore from an independent received copy remains a separate rehearsal.
+   Production restore is operator-confirmed. The source of the restored copy was not specified.
 
 Disposable repeats use the [isolated restore procedure](../skillet/crates/unifi/docs/restore.md)
 and must remain fenced before any production-state import. Production adoption

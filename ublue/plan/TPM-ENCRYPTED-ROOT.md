@@ -22,7 +22,7 @@ There is no instruction to reinstall again or restore old SSD data.
 Operating procedures: [TPM/recovery](../skillet/crates/workstation/docs/tpm.md),
 [hardware installation](../butane/HARDWARE.md).
 
-## Current upgrade incident
+## Earlier Fedora 45 upgrade incident
 
 On 2026-11-23 the operator reported an unattended Fedora 45 upgrade failed TPM
 unlock and left Clamps unavailable for four days. Fedora 44 unlocks automatically;
@@ -51,7 +51,8 @@ success does not establish early-boot acceptance.
 The automatic update timer was stopped for this investigation; booting again
 can reactivate an enabled timer. Preserve the working Fedora 44 deployment and
 the independent recovery passphrase until the fixed path passes acceptance.
-This incident leaves the OS update/rebase acceptance gate open.
+The operator subsequently confirmed Fedora 45 boot and routine reboot on
+Clamps. The matrix below tracks separate recovery scenarios.
 
 [Automatic failed-boot recovery](FAILED-BOOT-RECOVERY.md) is a separate planned
 follow-up: bounded early-boot failure, bootloader fallback and failed-image

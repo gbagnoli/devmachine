@@ -32,8 +32,9 @@ fallback after a candidate-only Clevis mask, and power-cut recovery after
 finalization. After the cut, the previous image unlocked and remained the
 default through another cold boot. The VM used a disposable signing key.
 
-Open acceptance includes a candidate-only PCR mismatch, failure after root
-unlock, and physical recovery. Keep physical opt-in disabled until these pass.
+The operator confirmed routine boot and reboot on physical Clamps. Deliberate
+physical fallback, a candidate-only PCR mismatch, and failure after root unlock
+remain separate acceptance scenarios.
 
 ## Goal and boundary
 

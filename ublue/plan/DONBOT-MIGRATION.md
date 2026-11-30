@@ -1,6 +1,16 @@
 # Donbot fresh installation
 
-## Current work order — 2026-11-16
+## Production status — 2026-11-30
+
+The operator confirmed AirTrail migration, Joplin sync, Jellyfin playback and
+client reconfiguration, Gokapi, and the fully working Arr stack. Eternal
+Terminal is reachable, sudo access has been finalized, and reboot succeeded.
+
+The remaining Donbot work is the [SABnzbd provider/indexer trial](DONBOT-USENET.md)
+and [advanced Jellyfin caching](JELLYFIN-CADDY-CACHE.md). The steps below record the
+earlier implementation and cutover sequence.
+
+## Historical work order — 2026-11-16
 
 Target: start physical deployment in early December and retire Calculon before
 year-end. Keep fresh application accounts; client re-login is accepted. Preserve

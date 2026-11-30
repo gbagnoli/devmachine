@@ -16,7 +16,10 @@ See [fwupd FDE guidance](https://github.com/fwupd/fwupd/wiki/Full-Disk-Encryptio
 [dbx/FDE issue](https://github.com/fwupd/fwupd/issues/7939) and
 [fwupd behavior](https://github.com/fwupd/fwupd).
 
-## TODO — with physical console access
+JetKVM is on order as of 2026-11-30. Verify pre-boot remote console access
+before scheduling firmware maintenance.
+
+## TODO — with verified local or remote console access
 
 1. Review the offered dbx release, current bootloader compatibility, verified
    independent recovery key and current-volume LUKS header backup before applying.
