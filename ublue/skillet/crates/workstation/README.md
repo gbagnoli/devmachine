@@ -81,6 +81,24 @@ host profile. `--port`, `--identity` and `--known-hosts` override only those set
 Guest units keep `apply --host-file /etc/skillet/host --phase PHASE`; for an
 explicit local invocation use `apply HOST --local --phase PHASE`.
 
+### Provision the current host without SSH
+
+Use the login account with the vault and sudo access. Local provisioning
+checks `/etc/skillet/host` and uses the installed image binaries. Stage and boot
+the image with the required service support before using these commands.
+
+```sh
+skillet secrets deliver HOST syncthing --local
+skillet secrets deliver HOST caddy --local --public-target PUBLIC_IP_OR_HOSTNAME --publish-public-aliases
+skillet apply HOST --local --public-target PUBLIC_IP_OR_HOSTNAME --publish-public-aliases
+```
+
+Delivery stages one service's credentials. Add `--activate` to start its
+consumer. Full apply delivers and activates the declared services, so use it
+on its own for a full run. Public DNS options have the same meaning as for
+SSH apply. Hosts without public ingress can omit the public DNS options.
+Keep `--phase` for direct guest invocations using credentials already loaded.
+
 SSH key authentication uses OpenSSH and its agent with strict host verification.
 Follow
 [SSH-agent setup](#ssh-agent) for password-protected keys. SSH failures are

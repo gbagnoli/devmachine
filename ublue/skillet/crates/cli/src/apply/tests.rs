@@ -15,7 +15,7 @@ fn remote_apply_requires_positional_host_and_defaults_to_ssh_alias() {
     assert!(args.port.is_none());
     assert!(!args.local);
     assert!(!args.no_deploy);
-    assert_eq!(args.phase, ApplyPhase::Full);
+    assert_eq!(args.phase, None);
     assert!(matches!(args.environment, UiEnvironmentName::Production));
     assert!(args.identity.is_none());
     assert!(args.known_hosts.is_none());
@@ -41,7 +41,7 @@ fn guest_host_file_and_explicit_local_modes_remain_available() {
         "base",
     ]);
     assert!(args.host_file.is_some());
-    assert_eq!(args.phase, ApplyPhase::Base);
+    assert_eq!(args.phase, Some(ApplyPhase::Base));
     assert!(parse(&["skillet", "apply", "clamps", "--local", "--phase", "base"]).local);
     assert!(crate::Args::try_parse_from([
         "skillet",
@@ -104,4 +104,35 @@ fn apply_help_links_to_ssh_agent_setup() {
     assert!(help.contains("SSH keys:"));
     assert!(help.contains("README.md#ssh-agent"));
     assert!(help.contains("KeePass"));
+}
+
+#[test]
+fn local_provisioning_allows_vault_and_dns_but_conflicts_with_ssh() {
+    let args = parse(&[
+        "skillet",
+        "apply",
+        "donbot",
+        "--local",
+        "--public-target",
+        "public.example.invalid",
+        "--database",
+        "/tmp/vault",
+    ]);
+    assert!(args.local);
+    assert!(args.phase.is_none());
+    assert!(crate::Args::try_parse_from([
+        "skillet",
+        "secrets",
+        "deliver",
+        "donbot",
+        "caddy",
+        "--local",
+        "--public-target",
+        "public.example.invalid"
+    ])
+    .is_ok());
+    assert!(crate::Args::try_parse_from([
+        "skillet", "secrets", "deliver", "donbot", "caddy", "--local", "--target", "alias"
+    ])
+    .is_err());
 }

@@ -14,27 +14,27 @@ use std::path::PathBuf;
 #[allow(clippy::struct_excessive_bools)] // Independent CLI switches.
 pub(super) struct Args {
     /// Public ingress IP or existing DNS hostname; repeat for IPv4 and IPv6
-    #[arg(long, conflicts_with = "local_mode")]
+    #[arg(long, conflicts_with = "host_file")]
     public_target: Vec<String>,
     /// Publish final public DNS aliases; omitted prepares only machine-specific DNS
-    #[arg(long, conflicts_with = "local_mode")]
+    #[arg(long, conflicts_with = "host_file")]
     publish_public_aliases: bool,
     /// Publish final DNS for a declared public site or alias label. Repeat as needed.
     #[arg(
         long,
         conflicts_with = "publish_public_aliases",
-        conflicts_with = "local_mode"
+        conflicts_with = "host_file"
     )]
     publish_public_service: Vec<String>,
-    #[arg(long, value_enum, default_value_t = ApplyPhase::Full)]
-    phase: ApplyPhase,
+    #[arg(long, value_enum)]
+    phase: Option<ApplyPhase>,
     /// Required host profile and default SSH alias (except with --host-file)
     #[arg(required_unless_present = "host_file", conflicts_with = "host_file")]
     host: Option<String>,
     #[arg(long, conflicts_with_all = ["target", "local", "no_deploy", "identity", "known_hosts", "database", "key_file", "port"])]
     host_file: Option<PathBuf>,
-    /// Apply on this guest rather than connecting over SSH
-    #[arg(long, conflicts_with_all = ["target", "no_deploy", "identity", "known_hosts", "database", "key_file", "port"])]
+    /// Use the current host and image binaries for vault-backed apply, or run an explicit guest phase
+    #[arg(long, conflicts_with_all = ["target", "no_deploy", "identity", "known_hosts", "port"])]
     local: bool,
     /// Record local guest resource operations
     #[arg(long, requires = "local_mode")]
@@ -46,7 +46,7 @@ pub(super) struct Args {
     #[arg(long, conflicts_with_all = ["host_file", "local"])]
     no_deploy: bool,
     /// Recover a stale remote apply lock after verifying its owner has exited
-    #[arg(long, conflicts_with = "local_mode")]
+    #[arg(long, conflicts_with = "host_file")]
     force: bool,
     /// Override SSH config port
     #[arg(long)]
@@ -66,8 +66,22 @@ pub(super) struct Args {
 }
 
 pub(super) fn dispatch(args: &Args) -> Result<()> {
-    if !args.local && args.host_file.is_none() {
-        return remote(args);
+    if args.host_file.is_none() && (!args.local || (args.phase.is_none() && args.record.is_none()))
+    {
+        return provision(args);
+    }
+    let phase = args.phase.unwrap_or(ApplyPhase::Full);
+    if args.local
+        && (args.database.is_some()
+            || args.key_file.is_some()
+            || !args.public_target.is_empty()
+            || args.force
+            || args.publish_public_aliases
+            || !args.publish_public_service.is_empty())
+    {
+        return Err(anyhow!(
+            "omit --phase and --record for vault-backed local apply"
+        ));
     }
     let mut hostname = args.host.clone().unwrap_or_else(|| "agent".into());
     if let Some(path) = &args.host_file {
@@ -78,12 +92,12 @@ pub(super) fn dispatch(args: &Args) -> Result<()> {
     }
     skillet_cli_common::handle_host_apply(
         &hostname,
-        args.phase,
+        phase,
         args.record.clone(),
         |system, files, credentials| {
             skillet_cli_common::hosts::apply_host_phase(
                 &hostname,
-                args.phase,
+                phase,
                 system,
                 files,
                 credentials,
@@ -94,8 +108,9 @@ pub(super) fn dispatch(args: &Args) -> Result<()> {
     .map_err(|error| anyhow!("Failed to apply configuration: {error}"))
 }
 
-fn remote(args: &Args) -> Result<()> {
-    if args.phase != ApplyPhase::Full || !matches!(args.environment, UiEnvironmentName::Production)
+fn provision(args: &Args) -> Result<()> {
+    if args.phase.is_some_and(|phase| phase != ApplyPhase::Full)
+        || !matches!(args.environment, UiEnvironmentName::Production)
     {
         return Err(anyhow!("remote apply provisions all production services; test provisioning requires an owned disposable VM"));
     }
@@ -122,14 +137,30 @@ fn remote(args: &Args) -> Result<()> {
             return Err(anyhow!("{site} is not a declared public site on {host}"));
         }
     }
-    let target = args.target.as_deref().unwrap_or(host);
+    if args.local {
+        return provision_with_transport(
+            args,
+            &profile,
+            &super::local_transport::LocalTransport { host },
+        );
+    }
     let transport = super::ssh::transport(
-        target,
+        args.target.as_deref().unwrap_or(host),
         args.port,
         args.identity.as_deref(),
         args.known_hosts.as_deref(),
     )?;
-    skillet_workstation::deployment::verify_host(host, &transport)?;
+    provision_with_transport(args, &profile, &transport)
+}
+
+fn provision_with_transport<T: GuestTransport>(
+    args: &Args,
+    profile: &skillet_hosts::HostProfile,
+    transport: &T,
+) -> Result<()> {
+    let host = profile.id.as_str();
+    skillet_workstation::deployment::verify_host(host, transport)
+        .context("verify apply target identity")?;
     if !args.publish_public_service.is_empty() {
         let capability = transport.execute(
             &skillet_vm::transport::GuestCommand {
@@ -146,14 +177,14 @@ fn remote(args: &Args) -> Result<()> {
             ));
         }
     }
-    let installed = skillet_workstation::deployment::installed_versions(host, &transport)?;
+    let installed = skillet_workstation::deployment::installed_versions(host, transport)?;
     println!("Image-owned guest binaries:");
     println!("  {}", installed.generic_version);
     println!("  {}", installed.host_version);
     let path = args.database.clone().map_or_else(Vault::default_path, Ok)?;
     let mut vault = Vault::open(&path, args.key_file.as_deref())?;
     let report = skillet_workstation::secrets::check_with_entries(
-        std::slice::from_ref(&profile),
+        std::slice::from_ref(profile),
         args.environment.policy(),
         &vault.entry_paths(),
         &|path, field| vault.get_field(path, field),
@@ -181,14 +212,15 @@ fn remote(args: &Args) -> Result<()> {
         database: Some(path),
         key_file: args.key_file.clone(),
         environment: args.environment,
-        target: Some(target.into()),
+        local: args.local,
+        target: args.target.clone(),
         port: args.port,
         identity: args.identity.clone(),
         known_hosts: args.known_hosts.clone(),
         activate: false,
     };
     apply_remote_services(
-        host, args, &profile, &installed, delivery, &mut vault, &transport,
+        host, args, profile, &installed, delivery, &mut vault, transport,
     )
 }
 
@@ -201,8 +233,8 @@ fn apply_remote_services<T: GuestTransport>(
     vault: &mut Vault,
     transport: &T,
 ) -> Result<()> {
-    let temporary_runner = if args.no_deploy {
-        println!("Using the active image binaries (--no-deploy)");
+    let temporary_runner = if args.no_deploy || args.local {
+        println!("Using the active image binaries");
         skillet_workstation::deployment::prepare_image_apply(transport, args.force)?;
         None
     } else {

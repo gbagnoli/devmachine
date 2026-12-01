@@ -43,18 +43,29 @@ pub(super) fn deliver_from_vault(args: &SecretDeliverArgs) -> Result<()> {
         println!("Pi-hole uses tailnet identity authentication; no password delivery is needed. Use `skillet apply {}` to converge the service and Caddy policy", args.hostname);
         return Ok(());
     }
+    if args.local {
+        let transport = super::local_transport::LocalTransport {
+            host: &args.hostname,
+        };
+        skillet_workstation::deployment::verify_host(&args.hostname, &transport)
+            .context("verify local credential target identity")?;
+        return deliver_at_target(args, &transport);
+    }
+    deliver_at_target(args, &credential_transport(args)?)
+}
+
+fn deliver_at_target(args: &SecretDeliverArgs, transport: &impl GuestTransport) -> Result<()> {
     let database = match &args.database {
         Some(path) => path.clone(),
         None => default_database_path()?,
     };
-    let transport = credential_transport(args)?;
     let mut vault = Vault::open(&database, args.key_file.as_deref())?;
     let activation = if args.activate {
         skillet_vm::credential::ActivationPolicy::StartConsumer
     } else {
         skillet_vm::credential::ActivationPolicy::DeferConsumer
     };
-    if !deliver_with_vault(args, &mut vault, &transport, activation)? {
+    if !deliver_with_vault(args, &mut vault, transport, activation)? {
         return Ok(());
     }
     if args.activate && args.service == "network" {

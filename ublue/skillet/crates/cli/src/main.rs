@@ -8,6 +8,7 @@ use tracing_subscriber::FmtSubscriber;
 mod apply;
 mod auth;
 mod installation;
+mod local_transport;
 mod root_recovery;
 mod secret_delivery;
 mod secret_output;
@@ -217,6 +218,9 @@ struct SecretDeliverArgs {
     /// `KeePassXC` environment to use for service configuration
     #[arg(long, value_enum, default_value_t = UiEnvironmentName::Production)]
     environment: UiEnvironmentName,
+    /// Deliver to the current host with sudo instead of SSH
+    #[arg(long, conflicts_with_all = ["target", "port", "identity", "known_hosts"])]
+    local: bool,
     /// Override SSH destination: HOST, alias, or USER@HOST
     #[arg(long)]
     target: Option<String>,

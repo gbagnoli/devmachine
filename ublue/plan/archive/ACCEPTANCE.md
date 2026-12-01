@@ -5697,3 +5697,12 @@ Formatting, strict workspace Clippy, workspace all-target tests and the
 Joey/Fedora base repeat-apply check passed. The local Zig debug build used
 `CFLAGS_x86_64_unknown_linux_musl=-fno-sanitize=all` to avoid its implicit UBSan
 runtime dependency, and the container check used the user-owned Podman store.
+
+### 2026-12-02 — Same-host vault-backed Skillet provisioning
+
+Formatting, strict workspace Clippy, workspace all-target tests and the
+Joey/Fedora base integration passed. CLI tests covered SSH flag exclusion and
+explicit guest phase compatibility. The local process adapter round-tripped
+binary stdin larger than a pipe buffer. Both commands refused a different
+host profile on Donbot before accessing the vault. A privileged production
+credential delivery and apply were outside this validation.

@@ -7,6 +7,11 @@ unlock is cached in the Linux kernel keyring for three hours with expiry; no
 plaintext password file or environment-variable password is used. Missing stores
 fail before prompting. [Operating setup](../skillet/crates/workstation/README.md).
 
+Same-host provisioning reuses the SSH workflow's credential protocol and
+activation plan with a local process transport. The host identity is checked
+before opening the vault. Local sudo authenticates on the terminal, independently
+of payload stdin, and only the active image binaries consume staged credentials.
+
 ## Ownership and persistence
 
 Paths separate generic credentials, host values, environment values and owned
