@@ -37,10 +37,13 @@ pub fn install_instance<
             "Before=syncthing.service",
             &format!("Before={}", instance.service()),
         );
-    if instance == Instance::Personal {
+    if !instance.is_shared() {
         unit = unit.replace(
             "--host-file /etc/skillet/host",
-            "--host-file /etc/skillet/host --instance personal",
+            &format!(
+                "--host-file /etc/skillet/host --instance {}",
+                instance.argument()
+            ),
         );
     }
     files.ensure_directory(

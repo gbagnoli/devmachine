@@ -85,6 +85,18 @@ Optional dual-access pilot for Homer and File Browser. [Google setup](ublue/skil
 | --- | --- | --- |
 | `skillet/environments/<environment>/hosts/<host>/google/oauth` | Optional | Create a Google OAuth Web application client. Password = client secret. Custom field client-id = Google client ID. Custom field cookie-secret = 32 random bytes encoded as unpadded Base64URL. |
 
+## Google OAuth (Magiusstaff)
+
+Optional production Google access to the isolated Magiusstaff Syncthing GUI. Supply all five entries together.
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/environments/prod/hosts/<host>/google/magiusstaff/allowed-emails` | Optional | Password = comma- or newline-separated Google email addresses authorized for this tenant. Copy the legacy tenant allowlist. |
+| `skillet/environments/prod/hosts/<host>/google/magiusstaff/client-id` | Optional | Password = Google OAuth web client ID used by the legacy tenant. |
+| `skillet/environments/prod/hosts/<host>/google/magiusstaff/client-secret` | Optional | Password = secret for that Google OAuth web client. |
+| `skillet/environments/prod/hosts/<host>/google/magiusstaff/cookie-secret` | Optional | Password = a dedicated random 32-byte session key encoded as unpadded Base64URL. |
+| `skillet/environments/prod/hosts/<host>/google/magiusstaff/hostname` | Optional | Password = the existing tenant hostname. Keep its Google callback at /oauth2/callback. |
+
 ## Home Assistant
 
 Native accounts are created during HTTPS onboarding. Backup automation starts after its optional API token is supplied. [Setup](ublue/skillet/crates/homeassistant/README.md).

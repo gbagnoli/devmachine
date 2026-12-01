@@ -433,6 +433,7 @@ fn deliver_caddy_from_vault(
     } else {
         None
     };
+    let tenant = magiusstaff_oauth(&args.hostname, policy.vault_name(), vault)?;
     let cloudflare = skillet_workstation::cloudflare::Cloudflare::new();
     let mut token_store =
         skillet_workstation::vault::VaultSecretStore::new(vault, args.key_file.as_deref());
@@ -450,6 +451,7 @@ fn deliver_caddy_from_vault(
             homeassistant_api_token: homeassistant_api_token.as_deref(),
             zigbee_ui,
             google_oauth,
+            tenant,
             dual_access_public_addresses,
         },
         &mut token_store,
@@ -1184,4 +1186,49 @@ fn provision_vm_gokapi(
         skillet_workstation::host_apply::activate(transport, "skillet-gokapi-apply.service")?;
     }
     Ok(())
+}
+
+fn magiusstaff_oauth(
+    host: &str,
+    environment: &str,
+    vault: &skillet_workstation::vault::Vault,
+) -> Result<Option<skillet_caddy::tenant::Tenant>> {
+    if environment != "prod"
+        || !skillet_hosts::profile_for_name(host)
+            .is_some_and(|profile| profile.supports_service(skillet_caddy::tenant::SERVICE))
+    {
+        return Ok(None);
+    }
+    let prefix = format!("skillet/environments/{environment}/hosts/{host}/google/magiusstaff");
+    let field = |key: &str| -> Result<String> {
+        let path = format!("{prefix}/{key}");
+        vault
+            .get(&path)?
+            .ok_or_else(|| anyhow!("KeePassXC entry is missing: {path}"))
+    };
+    if !vault
+        .entry_paths()
+        .iter()
+        .any(|path| path.starts_with(&format!("{prefix}/")))
+    {
+        return Ok(None);
+    }
+    let payload = serde_json::json!({
+        "client_id": field("client-id")?,
+        "client_secret": field("client-secret")?,
+        "cookie_secret": field("cookie-secret")?,
+    });
+    let google = skillet_caddy::dual_access::GoogleCredentials::parse(&payload.to_string())?;
+    let tenant = skillet_caddy::tenant::Tenant {
+        hostname: field("hostname")?,
+        users: field("allowed-emails")?
+            .split([',', '\n'])
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect(),
+        google,
+    };
+    tenant.configuration()?;
+    Ok(Some(tenant))
 }

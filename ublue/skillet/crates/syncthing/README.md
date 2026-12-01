@@ -88,3 +88,13 @@ Supply host, recorded guest hostname and owner arguments; pass pre-update shared
 `config.xml`, `cert.pem` and `key.pem` SHA-256 values as a JSON object on stdin.
 It checks independent identities/ports, retained shared state, private directory
 permissions and actual worker-created file ownership, then removes its probe.
+
+### Donbot Magiusstaff
+
+Donbot declares a separate Magiusstaff Syncthing service with UID/GID 2002.
+Its files live under `/var/lib/data/magiusstaff/data` and it listens for peer
+traffic on TCP/UDP 22201. The GUI is available only through Caddy, with its own
+Google allowlist and session cookie. See the [vault checklist](../../../../../SECRETS.md)
+and [cutover plan](../../../plan/DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover).
+The existing DNS hostname serves the GUI at `/` and keeps its
+`/oauth2/callback` registration.

@@ -182,7 +182,7 @@ where
     let data_path = Path::new(&config.data_path);
     files.require_btrfs_subvolume_mount(Path::new("/var/lib/data"), Path::new("/var"), "/data")?;
     match config.instance {
-        Instance::Shared => {
+        Instance::Shared | Instance::Magiusstaff => {
             files.ensure_btrfs_subvolume(data_path)?;
         }
         Instance::Personal => {
@@ -192,10 +192,10 @@ where
             }
         }
     }
-    let mode = if config.instance == Instance::Personal {
-        0o700
-    } else {
+    let mode = if config.instance.is_shared() {
         0o755
+    } else {
+        0o700
     };
     files.ensure_directory(
         data_path,

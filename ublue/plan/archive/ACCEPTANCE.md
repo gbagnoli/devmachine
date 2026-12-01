@@ -5682,3 +5682,18 @@ activates it, and the service uses the existing encrypted Home Assistant backup
 credential. systemd-analyze verified the unit syntax and calendar. Regression
 tests cover restart-marker ownership and retry after restart failure. The
 first production timer run and Syncthing peer receipt are still pending.
+
+### 2026-12-01 — Magiusstaff Syncthing on Donbot
+
+The legacy hostname, Google client and tenant allowlist were imported into
+KeePassXC with a new tenant-only cookie key. All five entries were verified on
+readback. Donbot's proposed account IDs and peer port had no existing occupant.
+With synthetic inputs, Donbot's Caddy image adapted the tenant route and the
+pinned OAuth2 Proxy image accepted its configuration. The disposable VM run is
+unverified on this workstation because native libvirt tools and the Flatpak
+fallback are unavailable. Production sign-in, peer transfer and DNS cutover
+remain pending.
+Formatting, strict workspace Clippy, workspace all-target tests and the
+Joey/Fedora base repeat-apply check passed. The local Zig debug build used
+`CFLAGS_x86_64_unknown_linux_musl=-fno-sanitize=all` to avoid its implicit UBSan
+runtime dependency, and the container check used the user-owned Podman store.

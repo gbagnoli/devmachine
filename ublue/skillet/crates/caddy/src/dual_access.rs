@@ -346,18 +346,50 @@ where
         + ?Sized,
     F: skillet_core::files::FileMutationResource + skillet_core::files::FileReadResource + ?Sized,
 {
+    let rendered = google_proxy_config(inventory, &sites.tailnet_users)?;
+    apply_proxy(
+        system,
+        files,
+        sites,
+        credentials,
+        ("skillet-oauth2-proxy", "ui_google"),
+        rendered,
+    )
+}
+
+pub(crate) fn apply_proxy<S, F>(
+    system: &S,
+    files: &F,
+    sites: &CaddySites,
+    credentials: &GoogleCredentials,
+    (name, prefix): (&str, &str),
+    (config, allowlist): (String, String),
+) -> Result<(), CaddyError>
+where
+    S: skillet_core::system::AccountLookupResource
+        + skillet_core::system::PodmanSecretResource
+        + skillet_core::system::ServiceResource
+        + ?Sized,
+    F: skillet_core::files::FileMutationResource + skillet_core::files::FileReadResource + ?Sized,
+{
     use skillet_core::files::Ownership;
     use skillet_podman::{
         NetworkAttachment, PodmanConfig, ProcessIdentity, QuadletSecret, SecretTarget, Volume,
     };
-    use std::{collections::BTreeMap, path::Path};
+    use std::{collections::BTreeMap, path::PathBuf};
 
-    let (config, allowlist) = google_proxy_config(inventory, &sites.tailnet_users)?;
-    let network = crate::private_network(&sites.host, "oauth");
+    let network = crate::private_network(
+        &sites.host,
+        if name == crate::tenant::PROXY {
+            crate::tenant::OAUTH_NETWORK
+        } else {
+            "oauth"
+        },
+    );
     skillet_podman::ensure_network(system, files, &network)?;
     let ownership = Ownership::named(Some("root"), Some("root"));
-    let directory = Path::new("/etc/skillet-oauth2-proxy");
-    files.ensure_directory(directory, Some(0o755), &ownership)?;
+    let directory = PathBuf::from(format!("/etc/{name}"));
+    files.ensure_directory(&directory, Some(0o755), &ownership)?;
     files.ensure_file(
         &directory.join("oauth2-proxy.cfg"),
         config.as_bytes(),
@@ -373,24 +405,24 @@ where
     let mut secrets = Vec::new();
     for (name, variable, value) in [
         (
-            "ui_google_client_id",
+            format!("{prefix}_client_id"),
             "OAUTH2_PROXY_CLIENT_ID",
             &credentials.client_id,
         ),
         (
-            "ui_google_client_secret",
+            format!("{prefix}_client_secret"),
             "OAUTH2_PROXY_CLIENT_SECRET",
             &credentials.client_secret,
         ),
         (
-            "ui_google_cookie_secret",
+            format!("{prefix}_cookie_secret"),
             "OAUTH2_PROXY_COOKIE_SECRET",
             &credentials.cookie_secret,
         ),
     ] {
-        system.ensure_podman_secret(name, value)?;
+        system.ensure_podman_secret(&name, value)?;
         secrets.push(QuadletSecret {
-            secret_name: name.into(),
+            secret_name: name,
             target: SecretTarget::Environment {
                 env_var_name: variable.into(),
             },
@@ -400,7 +432,7 @@ where
         system,
         files,
         PodmanConfig {
-            name: "skillet-oauth2-proxy".into(),
+            name: name.into(),
             image: "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6".into(),
             network_attachments: vec![NetworkAttachment::Bridge(network.unit_name)],
             port_publications: Vec::new(),
@@ -420,8 +452,8 @@ where
                 (
                     "Container".into(),
                     vec![
-                        "ContainerName=skillet-oauth2-proxy".into(),
-                        "Exec=--config=/etc/skillet-oauth2-proxy/oauth2-proxy.cfg".into(),
+                        format!("ContainerName={name}"),
+                        format!("Exec=--config=/etc/{name}/oauth2-proxy.cfg"),
                         "DropCapability=ALL".into(),
                         "NoNewPrivileges=true".into(),
                     ],

@@ -82,11 +82,10 @@ there is no automatic production credential fallback. See slice 4 below.
 Build a fresh Donbot installation with Arr/putioarr, Plex, Jellyfin, Gokapi,
 Syncthing and a private file-browsing UI. **Joplin and Airtrail are required
 services**; establish their effective access policies, client requirements and
-restore inputs in slice 0. **Defer the magiusstaff tenant**, including its separate
-Syncthing/Filebrowser instance and snapshot selection. Donbot explicitly selects
-a personal Syncthing role for the login user; this does not enable arbitrary
-tenants. Leave existing source-host state untouched; this plan does not include
-an application data or account migration. Exclude AdventureLog,
+restore inputs in slice 0. Donbot selects a personal Syncthing role for the login
+user and a separately isolated Magiusstaff instance. The tenant file browser
+and snapshot selection remain deferred. Leave source state in place until the
+separate tenant cutover below. Exclude AdventureLog,
 Wanderer and Openclaw.
 
 Reuse the existing fleet baseline. Do not port Chef host/Podman setup. Only add
@@ -625,8 +624,8 @@ session. If unsupported, retain native login behind the tailnet gate and record
 the limitation rather than disabling authentication unsafely. Preserve required
 application accounts/ownership. Inventory public API clients separately; do not
 inherit the legacy blanket `/api/*` exemption.
-The magiusstaff synchronization/browser tenant stays deferred; preserve its source
-state without importing it or selecting its snapshots. The separate personal-user Syncthing role does not select this tenant.
+Magiusstaff Syncthing follows the separate cutover below. Its file browser
+and snapshot selection remain deferred.
 
 **Core service and public-ingress implementation complete; staging DNS-01 and
 VM-local HTTPS passed. External reachability and Joplin client acceptance remain open.** The operator confirmed both current private service UIs work.
@@ -706,3 +705,20 @@ targets Donbot and returns successful web and API responses over public HTTPS.
 The second Jellyfin alias was left unpublished. Production AirTrail database
 migration and its separate public cutover remain pending. The apex and legacy website hostnames
 now redirect to Donbot Homer.
+
+
+### Magiusstaff Syncthing cutover
+
+Donbot declares a third Syncthing instance with dedicated data ownership, peer
+port 22201 and a private bridge. The optional production GUI uses a dedicated
+Google OAuth2 Proxy at the legacy tenant hostname. Its callback is unchanged.
+The tenant file browser remains deferred.
+
+1. Stage the tenant's complete vault inputs. Verify the GUI and denial paths
+   against Donbot with the canonical Host/SNI before repointing legacy DNS.
+2. Inventory existing tenant folders and identifiers. Stop the Calculon tenant
+   before importing and starting its existing identity on Donbot. Preserve the
+   source and keep the two instances from sharing one identity concurrently.
+3. Repoint the legacy record to Donbot and verify sign-in with both an allowed
+   account and a main-proxy-only account. Verify a real peer transfer, then
+   repeat apply and reboot. Roll back DNS and restart Calculon if cutover fails.

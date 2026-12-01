@@ -1166,6 +1166,18 @@ fn donbot() -> HostProfile {
     };
     profile.services.extend(donbot_application_services());
     profile.services.push(donbot_personal_syncthing());
+    profile.services.push(HostService {
+        config: ServiceConfig::Syncthing {
+            instance: skillet_syncthing::Instance::Magiusstaff,
+            files_path: "/var/lib/data/magiusstaff/data",
+            data_path: "/var/lib/data/magiusstaff",
+            data_owner: "magiusstaff",
+            data_group: "magiusstaff",
+            container_uid: 2002,
+            container_gid: 2002,
+        },
+        ui: None,
+    });
     profile.services.extend(donbot_media_services());
     profile
 }

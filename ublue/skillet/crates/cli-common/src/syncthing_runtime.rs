@@ -24,7 +24,7 @@ pub enum Commands {
     Initialize {
         #[arg(long)]
         host_file: PathBuf,
-        #[arg(long, default_value = "shared", value_parser = ["shared", "personal"])]
+        #[arg(long, default_value = "shared", value_parser = ["shared", "personal", "magiusstaff"])]
         instance: String,
     },
 }
@@ -37,6 +37,7 @@ pub fn dispatch(command: Commands) -> Result<(), CliCommonError> {
     let instance = match instance.as_str() {
         "shared" => Instance::Shared,
         "personal" => Instance::Personal,
+        "magiusstaff" => Instance::Magiusstaff,
         _ => return Err(config_error(initial::Error::Invalid)),
     };
     let host = std::fs::read_to_string(host_file)?;
@@ -148,7 +149,7 @@ fn declaration(
             container_gid,
             network_name: String::new(),
         },
-        service.ui.is_some_and(|ui| ui.tailnet_identity),
+        instance == Instance::Magiusstaff || service.ui.is_some_and(|ui| ui.tailnet_identity),
     ))
 }
 

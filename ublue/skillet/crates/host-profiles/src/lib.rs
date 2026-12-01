@@ -62,6 +62,7 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
                     | "postfix.service"
                     | "skillet-syncthing-initialize.service"
                     | "skillet-syncthing-personal-initialize.service"
+                    | "skillet-syncthing-magiusstaff-initialize.service"
                     | skillet_homeassistant::backup::UNIT
                     | skillet_homeassistant::zigbee::UNIT
                     | skillet_pihole::dns::UNIT
@@ -320,7 +321,17 @@ fn install_syncthing_initializers(
     profile: &HostProfile,
 ) -> Result<(), ApplyError> {
     for service in &profile.services {
-        if let ServiceConfig::Syncthing { instance, .. } = service.config {
+        if let ServiceConfig::Syncthing {
+            instance,
+            data_owner,
+            container_uid,
+            container_gid,
+            ..
+        } = service.config
+        {
+            if instance == skillet_syncthing::Instance::Magiusstaff {
+                system.ensure_user(data_owner, Some(container_uid), Some(container_gid))?;
+            }
             skillet_syncthing::initial::install_instance(system, files, instance)?;
         }
     }
@@ -348,8 +359,15 @@ fn apply_syncthing(
             "syncthing apply received an incompatible service declaration".to_string(),
         ));
     };
-    let network_name = if let Some(ui) = service.ui.filter(|ui| ui.tailnet_identity) {
-        let network = skillet_caddy::private_network(profile.id.as_str(), ui.name);
+    let private_name = service
+        .ui
+        .filter(|ui| ui.tailnet_identity)
+        .map(|ui| ui.name)
+        .or_else(|| {
+            (instance == skillet_syncthing::Instance::Magiusstaff).then(|| instance.name())
+        });
+    let network_name = if let Some(name) = private_name {
+        let network = skillet_caddy::private_network(profile.id.as_str(), name);
         skillet_podman::ensure_network(system, files, &network)?;
         network.unit_name
     } else {
@@ -964,6 +982,11 @@ fn apply_caddy_host(
         &ui_config.services,
         &optional,
     )?;
+    if sites.tenant.is_some() && !profile.supports_service(skillet_caddy::tenant::SERVICE) {
+        return Err(ApplyError::FixtureInput(
+            "tenant UI is not declared for this host".into(),
+        ));
+    }
     project_ui_readiness(&profile, files, &mut sites)?;
     let token = credentials
         .require(CLOUDFLARE_ACME_TOKEN_CREDENTIAL)?

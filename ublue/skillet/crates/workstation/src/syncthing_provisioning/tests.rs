@@ -14,7 +14,7 @@ fn authoritative_zone_and_runtime_scope_are_explicit() {
 }
 
 #[test]
-fn donbot_delivery_scopes_each_bootstrap_and_defers_both_consumers() {
+fn donbot_delivery_scopes_each_bootstrap_and_defers_all_consumers() {
     use std::{
         cell::RefCell,
         os::unix::process::ExitStatusExt,
@@ -53,7 +53,7 @@ fn donbot_delivery_scopes_each_bootstrap_and_defers_both_consumers() {
     let guest = Guest::default();
     deliver_settings(&input, &guest, ActivationPolicy::DeferConsumer).unwrap();
     let calls = guest.0.borrow();
-    assert_eq!(calls.len(), 2);
+    assert_eq!(calls.len(), 3);
     for (args, settings) in calls.iter() {
         assert!(args.iter().any(|v| v == settings.instance.credential()));
         assert!(args.iter().any(|v| v == settings.instance.initial_unit()));
@@ -67,5 +67,13 @@ fn donbot_delivery_scopes_each_bootstrap_and_defers_both_consumers() {
     assert_eq!(
         calls[1].1.device_name,
         "donbot-test-personal-personal.example.invalid"
+    );
+    assert_eq!(
+        calls[2].1.device_name,
+        "donbot-test-personal-magiusstaff.example.invalid"
+    );
+    assert_eq!(
+        calls[2].1.instance,
+        skillet_syncthing::Instance::Magiusstaff
     );
 }

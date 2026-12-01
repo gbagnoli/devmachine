@@ -18,6 +18,7 @@ pub mod dual_access;
 mod homeassistant_relay;
 pub mod host_proxy;
 pub mod sharing;
+pub mod tenant;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -148,6 +149,8 @@ pub struct CaddySites {
     pub homeassistant_api_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub google_oauth: Option<dual_access::GoogleCredentials>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenant: Option<tenant::Tenant>,
 }
 
 impl std::fmt::Debug for CaddySites {
@@ -171,6 +174,7 @@ impl std::fmt::Debug for CaddySites {
                 "google_oauth",
                 &self.google_oauth.as_ref().map(|_| "[REDACTED]"),
             )
+            .field("tenant", &self.tenant.as_ref().map(|_| "[REDACTED]"))
             .finish()
     }
 }
@@ -311,6 +315,7 @@ impl CaddySites {
             tailnet_users: Vec::new(),
             homeassistant_api_token: None,
             google_oauth: None,
+            tenant: None,
         })
     }
 
@@ -538,6 +543,10 @@ impl CaddySites {
             google.validate()?;
         }
         expected.google_oauth.clone_from(&sites.google_oauth);
+        if let Some(tenant) = &sites.tenant {
+            tenant.validate(&sites)?;
+        }
+        expected.tenant.clone_from(&sites.tenant);
         if sites != expected {
             return Err(CaddyError::InvalidConfiguration(
                 "payload does not match this host's declared UI services".to_string(),
@@ -610,6 +619,9 @@ impl CaddySites {
                     relay_peer,
                 ));
             }
+        }
+        if let Some(tenant) = &self.tenant {
+            config.push_str(&tenant.render());
         }
         if let Some(plan) = inventory {
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
@@ -1257,6 +1269,9 @@ where
         relay_names.as_ref(),
         relay_peer,
     );
+    if let Some(tenant) = &sites.tenant {
+        networks.extend(tenant::apply(system, files, sites, tenant)?);
+    }
     if dual_access.is_some() {
         networks.push(NetworkAttachment::Bridge(
             private_network(&sites.host, "oauth").unit_name,
@@ -1372,6 +1387,12 @@ fn caddy_unit_options(sites: &CaddySites, dual_access: bool) -> BTreeMap<String,
             "After=skillet-oauth2-proxy.service".into(),
         ]);
     }
+    if sites.tenant.is_some() {
+        container.entry("Unit".into()).or_default().extend([
+            format!("Wants={}.service", tenant::PROXY),
+            format!("After={}.service", tenant::PROXY),
+        ]);
+    }
     add_host_upstream_dependencies(&mut container, sites);
     container
 }
@@ -1460,9 +1481,11 @@ fn state_volumes() -> Vec<Volume> {
 }
 
 fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
-    if !matches!(sites.version, 2..=11)
-        || (sites.version == 11)
-            != matches!(sites.public_dns_mode, Some(PublicDnsMode::Selected(_)))
+    if !matches!(sites.version, 2..=tenant::PAYLOAD_VERSION)
+        || (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some()
+        || (sites.version < tenant::PAYLOAD_VERSION
+            && (sites.version == 11)
+                != matches!(sites.public_dns_mode, Some(PublicDnsMode::Selected(_))))
     {
         return Err(CaddyError::InvalidConfiguration(format!(
             "unsupported payload version {}",

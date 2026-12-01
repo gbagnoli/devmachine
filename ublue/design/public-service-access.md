@@ -10,7 +10,7 @@ private administration. Airtrail's public API exception requires explicit source
 policy. Joplin and Airtrail are required migration services.
 
 The private file-management capability should be shared by Syncthing hosts.
-The magiusstaff second instance is deferred. File browsing requires no internal
+Magiusstaff Syncthing uses a dedicated Google proxy and allowlist on its legacy hostname, including for tailnet clients. Its browser sessions and storage are isolated. The tenant file browser is deferred. File browsing requires no internal
 password prompt; use the [shared tailnet identity policy](tailnet-ui-authentication.md)
 for the two intended users and reuse it for Gokapi administration.
 

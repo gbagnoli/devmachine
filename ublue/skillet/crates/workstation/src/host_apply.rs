@@ -27,6 +27,14 @@ pub fn temporary_arguments(unit: &str) -> Option<&'static [&'static str]> {
             "--instance",
             "personal",
         ]),
+        "skillet-syncthing-magiusstaff-initialize.service" => Some(&[
+            "syncthing",
+            "initialize",
+            "--host-file",
+            HOST_FILE,
+            "--instance",
+            "magiusstaff",
+        ]),
         "skillet-full-apply.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "full"])
         }

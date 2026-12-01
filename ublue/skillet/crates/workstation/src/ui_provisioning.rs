@@ -432,6 +432,7 @@ pub struct PersistentUiDelivery<'a> {
     pub tailnet_users: &'a [String],
     pub homeassistant_api_token: Option<&'a str>,
     pub zigbee_ui: bool,
+    pub tenant: Option<skillet_caddy::tenant::Tenant>,
     pub google_oauth: Option<skillet_caddy::dual_access::GoogleCredentials>,
     pub dual_access_public_addresses: Vec<String>,
 }
@@ -483,6 +484,7 @@ pub fn deliver_persistent_ui(
     )?;
     plan.sites.tailnet_users = request.tailnet_users.to_vec();
     configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
+    configure_tenant(&mut plan, request, &profile)?;
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")
             || !skillet_homeassistant::backup::valid_token(token)
@@ -854,6 +856,27 @@ fn build_plan_for_services(
 #[cfg(test)]
 #[path = "ui_provisioning/tests.rs"]
 mod tests;
+
+fn configure_tenant(
+    plan: &mut UiProvisioningPlan,
+    request: &PersistentUiDelivery<'_>,
+    profile: &skillet_hosts::HostProfile,
+) -> Result<(), UiProvisioningError> {
+    let Some(tenant) = &request.tenant else {
+        return Ok(());
+    };
+    if !profile.supports_service(skillet_caddy::tenant::SERVICE)
+        || request.policy.environment() != Environment::Production
+    {
+        return Err(UiProvisioningError::Invalid(
+            "tenant OAuth is not declared for this deployment".into(),
+        ));
+    }
+    tenant.validate(&plan.sites)?;
+    plan.sites.tenant = Some(tenant.clone());
+    plan.sites.version = skillet_caddy::tenant::PAYLOAD_VERSION;
+    Ok(())
+}
 
 fn reserved_public_names(sites: &CaddySites) -> BTreeSet<String> {
     sites
