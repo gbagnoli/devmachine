@@ -21,7 +21,7 @@ state with the Chef inventory before choosing what to copy.
 | Syncthing data `/var/lib/data/sync`, dedicated account and ACLs | Shared `/var/lib/data/syncthing` leaf, declared host ownership/user mapping; transfer folder definitions, identity and ACLs explicitly, never copy live identity into smoke |
 | btrbk snapshots `sync` only | Caller opts in for `syncthing` only; preserve leaf-only snapshots and settle production retention/off-machine backup |
 | nginx/OAuth/ACME, local and cross-host routes | Generic Caddy, declared Pi-hole/Syncthing UIs and service alias policy; Cloudflare credentials and tailnet ingress reused; inventory needed cross-host routes before omitting them |
-| Host-network Tailscale, exit node, LAN subnet advertisement, accept routes, SNAT disabled | Shared host-network persistent Tailscale/exit-node selection; **subnet advertisement, route acceptance and SNAT policy are not yet implemented** |
+| Host-network Tailscale, exit node, LAN subnet advertisement, accept routes, SNAT disabled | Match Clamps' existing host-network Tailscale configuration, persistent state and exit-node capability. Use the shared routing defaults |
 | Cloudflare DDNS | Shared selected updater/template; joey will use a distinct record from clamps; configure the host override and verify independent ownership |
 | Datadog host/process/network checks and private cross-host probes | Shared selected Agent, production region `ftwo`, test `lab`/`env:test`; private remote probes not yet ported |
 | ET and server baseline | MicroOS package and unit prerequisites plus shared hardening and user environment. SMTP remains a shared fleet service |
@@ -64,11 +64,10 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    guest architecture, independent of host profile or OS family. Validate
    ARM64 ELF metadata before upload and confirm the installed and temporary
    runners in the ARM64 guest.
-2. **Tailscale routing parity:** add explicit shared caller-selected routing
-   policy and private delivery for subnet values. Preserve existing enrollment
-   compatibility, converge preferences after authentication, and force disposable
-   policy to omit production advertisements and route acceptance. Test rendering,
-   validation, repeat convergence and no production routes on smoke machines. Do not publish the LAN subnet.
+2. **Tailscale runtime acceptance:** Joey already declares the same Tailscale
+   settings as Clamps. Verify disposable enrollment, repeat apply, reconnect
+   after reboot and private UI access on MicroOS. Verify production exit-node
+   operation during cutover.
 3. **Private Pi-hole configuration:** shared encrypted v6 delivery is implemented
    using environment `dns/local-prefix` and `dns/entries`. Complete private
    inventory migration and joey-specific runtime/production acceptance. The DNS
@@ -97,8 +96,8 @@ No private addresses, domains, keys or effective Chef overrides belong here.
      direct backend access fail closed. A tagged VM cannot prove human authorization.
    - btrbk snapshots only the selected leaf and restores a sample into isolated state.
    - Datadog receives test/lab metrics without production paging; SMTP capture passes.
-   - Synthetic routing checks pass; no production LAN routes, networking credentials,
-     source peers or Pi-hole replication are activated in smoke.
+   - Disposable Tailscale enrollment and reconnect pass using test credentials
+     and an independent identity.
    - Owned DNS/token/node cleanup passes. Keep the VM for iteration if useful,
      then recreate once to prove fresh provisioning; record unavailable checks honestly.
 
@@ -111,7 +110,7 @@ No private addresses, domains, keys or effective Chef overrides belong here.
 
    **Exit:** disk/root profile selected, recoverable backups verified, native
    networking staged and explicitly activated. Real LAN clients, resolver failover,
-   subnet return paths/approvals, exit-node access and remote management pass.
+   exit-node access and remote management pass.
    These gates do not block the full-service smoke VM.
 
 6. **Production cutover:** stop relevant source writers for the final consistent
