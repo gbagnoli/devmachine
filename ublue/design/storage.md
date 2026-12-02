@@ -19,6 +19,11 @@ application directories/subvolumes without formatting existing disks. Managed
 services and auto-update require the verified mount, preventing writes into a
 fallback directory. Manual Podman is outside those unit dependencies.
 
+On MicroOS, Combustion prepares the same `/data` subvolume on the stock Btrfs
+root filesystem. The shared mount guard checks the expected subvolume at the
+exact mountpoint. When the kernel assigns different mount device numbers to
+subvolumes, matching filesystem UUIDs establish their shared backing.
+
 Snapshots list selected leaf subvolumes explicitly; nested sources are unsupported.
 Container layers are excluded. Shared space also shares device failure;
 [btrbk](btrbk.md) history is not an independent backup. Existing populated stores

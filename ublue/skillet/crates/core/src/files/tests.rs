@@ -10,13 +10,13 @@ fn data_mount_requires_the_expected_btrfs_subvolume() {
     let data = Path::new("/var/lib/data");
     let backing = Path::new("/var");
 
-    assert!(require_btrfs_mount_in(mountinfo, data, backing, "/data").is_ok());
+    assert!(require_btrfs_mount_in(mountinfo, data, backing, "/data", |_| None).is_ok());
     assert!(matches!(
-        require_btrfs_mount_in(mountinfo, data, backing, "/other"),
+        require_btrfs_mount_in(mountinfo, data, backing, "/other", |_| None),
         Err(FileError::WrongMount(_))
     ));
     assert!(matches!(
-        require_btrfs_mount_in(mountinfo, Path::new("/missing"), backing, "/data"),
+        require_btrfs_mount_in(mountinfo, Path::new("/missing"), backing, "/data", |_| None),
         Err(FileError::MountMissing(_))
     ));
 }
@@ -30,7 +30,8 @@ fn data_mount_rejects_an_unrelated_filesystem() {
             mountinfo,
             Path::new("/var/lib/data"),
             Path::new("/var"),
-            "/data"
+            "/data",
+            |_| None,
         ),
         Err(FileError::WrongMount(_))
     ));
@@ -319,4 +320,25 @@ fn atomic_content_replacement_preserves_omitted_file_metadata() {
     let after = fs::metadata(&path).unwrap();
     assert_eq!(after.mode() & 0o7777, 0o600);
     assert_eq!((after.uid(), after.gid()), (before.uid(), before.gid()));
+}
+
+#[test]
+fn separate_btrfs_mount_devices_can_share_a_filesystem() {
+    let mountinfo = "1 0 0:43 /@/var /var rw - btrfs /dev/vda2 rw\n2 1 0:62 /data /var/lib/data rw - btrfs /dev/vda2 rw\n";
+    let uuid = uuid::Uuid::from_u128(1);
+    let data = Path::new("/var/lib/data");
+    let backing = Path::new("/var");
+
+    assert!(require_btrfs_mount_in(mountinfo, data, backing, "/data", |_| Some(uuid)).is_ok());
+    assert!(require_btrfs_mount_in(mountinfo, data, backing, "/other", |_| Some(uuid)).is_err());
+    assert!(
+        require_btrfs_mount_in(mountinfo, data, backing, "/data", |path| {
+            Some(if path == data {
+                uuid
+            } else {
+                uuid::Uuid::from_u128(2)
+            })
+        })
+        .is_err()
+    );
 }

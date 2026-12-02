@@ -380,7 +380,19 @@ impl StorageResource for LocalFileResource {
                 Err(FileError::WrongMount(path.display().to_string()))
             };
         }
-        require_btrfs_mount_in(&mountinfo, path, backing_mount, subvolume_root)
+        require_btrfs_mount_in(&mountinfo, path, backing_mount, subvolume_root, |path| {
+            let output = Command::new("findmnt")
+                .args(["--noheadings", "--raw", "--output", "UUID", "--mountpoint"])
+                .arg(path)
+                .output()
+                .ok()?;
+            if !output.status.success() {
+                return None;
+            }
+            uuid::Uuid::try_parse_ascii(output.stdout.trim_ascii())
+                .ok()
+                .filter(|uuid| !uuid.is_nil())
+        })
     }
 
     fn require_btrfs_subvolume(&self, path: &Path) -> Result<(), FileError> {
@@ -633,6 +645,7 @@ fn require_btrfs_mount_in(
     path: &Path,
     backing_mount: &Path,
     subvolume_root: &str,
+    filesystem_uuid: impl Fn(&Path) -> Option<uuid::Uuid>,
 ) -> Result<(), FileError> {
     let path_text = path
         .to_str()
@@ -646,7 +659,10 @@ fn require_btrfs_mount_in(
     if filesystem == "btrfs"
         && root == subvolume_root
         && backing.is_some_and(|(backing_device, _, backing_fs)| {
-            backing_device == device && backing_fs == "btrfs"
+            backing_fs == "btrfs"
+                && (backing_device == device
+                    || filesystem_uuid(path)
+                        .is_some_and(|uuid| filesystem_uuid(backing_mount) == Some(uuid)))
         })
     {
         Ok(())
