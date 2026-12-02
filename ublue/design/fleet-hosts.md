@@ -13,6 +13,13 @@ Generic units read /etc/skillet/host independently of runtime VM hostname. Activ
 units must load the complete credential set for their caller's capabilities.
 Shared storage/layout does not establish live source parity or private route policy.
 
+Joey will reuse Boxy's Raspberry Pi 5 and NVMe HAT. The target is stock
+openSUSE MicroOS with Skillet installed into the transactional system snapshot.
+This keeps Pi boot and OS image updates on the distribution's supported path.
+The host profile still owns Joey's service selection and persistent service
+paths. Native bootstrap and update handling are pending in the
+[Joey plan](../plan/JOEY-MIGRATION.md).
+
 The selected resolver topology has clamps and joey colocated, plus donbot at
 another site. The local pair covers individual-host failure but shares power
 and internet failure; a remote resolver adds a distinct site failure domain.

@@ -22,8 +22,10 @@ Its host bundles share the exact source revision and workspace version. The
 bundle manifest records provenance and artifact hashes. Scheduled image builds
 advance independently of release tags.
 
-Tag pushes reuse full CI, build matching binaries and validate public bundles
-before publishing a source release for version tracking. Published versions
+Tag pushes reuse full CI, build matching binaries on native x86_64 and ARM64
+runners, and validate the x86_64 uCore bundles. The release includes a
+`skillet-aarch64-unknown-linux-musl.tar.gz` asset with `skillet` and
+`skillet-joey` for stock MicroOS. Published versions
 are never replaced. GitHub release immutability is a repository setting.
 Hosts receive Skillet through the signed OS image and can still use temporary
 workstation applies.
