@@ -176,6 +176,8 @@
 - Long-running services declare their own boot activation and dependencies.
   Configuration apply must not be their only startup path; verify reboot with
   already converged configuration as well as initial activation.
+- Order early boot consumers on the readiness protocol they actually use.
+  A running service process does not establish that its D-Bus name is owned.
 - Native metric collectors use bounded read-only queries and a finite metric/tag
   inventory. Failed observations must report failure rather than synthetic zero
   readings. Keep ingestion credentials in the Agent and explicitly scope local
@@ -345,6 +347,8 @@
   cannot prevent another consumer from creating an incompatible ordinary directory.
   Existing incompatible state requires explicit inspection/recovery, never silent
   conversion or deletion during ordinary convergence.
+- Btrfs mount validation must distinguish mount device numbers from backing
+  filesystem identity and retain checks for the exact mountpoint and subvolume.
 
 - For artifacts shared between services, verify consumer traversal and read access
   along the complete declared path and its namespace mapping. Leaf ownership alone

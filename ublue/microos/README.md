@@ -1,0 +1,45 @@
+# Joey on stock MicroOS
+
+Use the openSUSE MicroOS Container Host VM image for rehearsal and the Raspberry
+Pi Container Host image for hardware. The Combustion profile runs in the first
+boot transaction and prepares Joey's base phase. See the [Joey plan](../plan/JOEY-MIGRATION.md)
+and [Combustion config-drive documentation](https://github.com/openSUSE/combustion#config-drive).
+
+## Prepare the Combustion inputs
+
+1. Obtain matching static `skillet` and `skillet-joey` binaries for the **guest**
+   architecture. The ARM64 release archive contains both. For an x86_64 VM,
+   use the corresponding workspace build.
+2. On a filesystem labelled `combustion`, create a directory named
+   `combustion` and copy this directory's `script`, `firewalld-ready.conf` and
+   two `.service` files into it. Add the binaries as `skillet` and
+   `skillet-joey`. After verifying
+   their build provenance, run `sha256sum skillet skillet-joey > SHA256SUMS`
+   in that directory.
+3. Add a dedicated SSH public key as `authorized_keys`. For a disposable VM,
+   add a unique hostname on one line in `hostname`. It defaults to `joey`.
+   The bootstrap key grants root SSH access. Keep the corresponding private
+   key on the workstation.
+4. Attach the config drive to the fresh guest and boot with DHCP and access to
+   the MicroOS package repositories. For QEMU, an ext4 filesystem image made
+   with `mkfs.ext4 -L combustion -d SEED_DIR SEED_IMAGE` can be attached as a
+   second read-only drive. `SEED_DIR` is the parent of the `combustion` directory,
+   and `SEED_IMAGE` is a new image file sized to contain the inputs.
+
+## Verify the base phase
+
+After login, check the installed binaries, storage and boot service.
+
+```sh
+/usr/bin/skillet --version
+/usr/bin/skillet-joey --version
+findmnt --mountpoint /var/lib/data --output TARGET,FSTYPE,FSROOT,UUID
+systemctl show skillet-apply.service -p Requires -p Result
+journalctl -b -u combustion.service -u skillet-apply.service --no-pager
+```
+
+The mount should be Btrfs with filesystem root `/data`. The base service should
+report success and depend on `skillet-data-prepare.service` and firewalld.
+Service credentials are delivered separately through Skillet. Full service
+provisioning is tracked in the Joey plan, including the MicroOS package source
+for btrbk and Eternal Terminal.

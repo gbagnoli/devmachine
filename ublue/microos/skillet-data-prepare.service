@@ -1,0 +1,9 @@
+[Unit]
+Description=Require the Skillet MicroOS data mount
+RequiresMountsFor=/var/lib/data
+AssertPathIsMountPoint=/var/lib/data
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/true
+RemainAfterExit=yes

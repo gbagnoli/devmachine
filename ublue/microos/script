@@ -1,0 +1,60 @@
+#!/bin/bash
+# combustion: network
+set -euo pipefail
+exec >/dev/console 2>&1
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+grep -qx 'ID="opensuse-microos"' /etc/os-release ||
+  fail 'This Combustion profile requires openSUSE MicroOS'
+if [[ -f hostname ]]; then
+  read -r node_name <hostname
+  [[ "$node_name" =~ ^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || fail 'Invalid hostname'
+else
+  node_name=joey
+fi
+ssh-keygen -l -f authorized_keys >/dev/null
+sha256sum --strict --check SHA256SUMS
+install -m 0755 skillet skillet-joey /usr/bin/
+generic_version=$(/usr/bin/skillet --version)
+joey_version=$(/usr/bin/skillet-joey --version)
+[[ "${generic_version#skillet }" == "${joey_version#skillet-joey }" ]] ||
+  fail 'Skillet binaries must come from the same build'
+
+zypper --non-interactive install --no-recommends firewalld postfix cyrus-sasl-plain
+firewall-offline-cmd --add-service=ssh
+install -d -m 0700 /root/.ssh
+install -m 0600 authorized_keys /root/.ssh/authorized_keys
+install -d -m 0755 /etc/ssh/sshd_config.d /etc/skillet /etc/systemd/system/firewalld.service.d
+install -m 0644 firewalld-ready.conf /etc/systemd/system/firewalld.service.d/skillet-ready.conf
+if ! getent passwd pihole >/dev/null; then
+  useradd --system --user-group --no-create-home --shell /sbin/nologin pihole
+fi
+
+printf '%s\n' 'PermitRootLogin prohibit-password' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' >/etc/ssh/sshd_config.d/00-skillet-bootstrap.conf
+
+read -r filesystem uuid < <(findmnt -rn -o FSTYPE,UUID --target /)
+uuid_pattern='^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$'
+[[ "$filesystem" == btrfs && "$uuid" =~ $uuid_pattern ]] ||
+  fail 'Cannot identify the MicroOS root Btrfs filesystem'
+entry="UUID=$uuid /var/lib/data btrfs subvol=/data,noatime 0 0"
+if findmnt --fstab --mountpoint /var/lib/data >/dev/null; then
+  grep -Fxq "$entry" /etc/fstab || fail 'Conflicting /var/lib/data fstab entry'
+else
+  printf '%s\n' "$entry" >>/etc/fstab
+fi
+
+top=$(mktemp -d)
+trap 'if mountpoint -q "$top"; then umount "$top"; fi; rmdir "$top"' EXIT
+mount -t btrfs -o subvolid=5 "UUID=$uuid" "$top"
+[[ ! -L "$top/data" ]] || fail 'Existing data path is a symbolic link'
+if ! btrfs subvolume show "$top/data" >/dev/null 2>&1; then
+  [[ ! -e "$top/data" ]] || fail 'Existing data path is not a Btrfs subvolume'
+  btrfs subvolume create "$top/data"
+fi
+
+printf '%s\n' joey >/etc/skillet/host
+printf '%s\n' microos >/etc/skillet/platform
+printf '%s\n' "$node_name" >/etc/hostname
+install -m 0644 skillet-apply.service skillet-data-prepare.service /etc/systemd/system/
+systemctl enable sshd.service firewalld.service skillet-apply.service

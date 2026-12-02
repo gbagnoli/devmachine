@@ -94,5 +94,6 @@ root with `bash ublue/butane/tests/bootstrap.sh`.
     force the first-login password change and require a password for sudo.
 
 The [full hardware runbook](../butane/HARDWARE.md) contains installer and rescue
-commands. Host-specific decisions and unfinished acceptance live in
+commands for uCore. For stock MicroOS on Joey, see the
+[Combustion setup](../microos/README.md). Host-specific decisions and unfinished acceptance live in
 [design](../design/README.md) and [plan](../plan/README.md).

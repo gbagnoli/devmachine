@@ -43,17 +43,13 @@ No private addresses, domains, keys or effective Chef overrides belong here.
 ## Implementation order and exits
 
 1. **MicroOS bootstrap and storage:** use a reproducible stock MicroOS VM
-   with disposable Combustion inputs. Install the host prerequisites and
-   Skillet through a MicroOS transaction. Manual package and binary staging
-   passed, including repeated base apply and systemd execution after reboot
-   with SELinux enforcing. Make that setup reproducible and supply native boot
-   readiness and update handling.
-   The Fedora boot units currently require the uCore bootstrap. The shared
-   storage guard also rejects the two distinct mount device numbers that
-   MicroOS reports for `/var` and `/var/lib/data`. Compare the actual Btrfs
-   filesystem identity while retaining exact mountpoint and subvolume checks.
-   Check for resolver conflicts before Pi-hole activation. Keep baseline
-   service selection in the canonical Joey profile.
+   with disposable [Combustion inputs](../microos/README.md). The profile
+   installs the base prerequisites and Skillet through a MicroOS transaction,
+   provisions the shared Btrfs data mount and orders base apply after firewalld
+   owns its D-Bus name. The shared storage guard accepts distinct subvolume
+   device numbers when their filesystem UUIDs match. Verify package coverage
+   for ET and btrbk, management account setup, and the native Skillet update
+   path. Keep baseline service selection in the canonical Joey profile.
    Keep stock MicroOS on both test and production paths. Use its aarch64
    Container Host QCOW2 with UEFI and QEMU's `virt` machine. On an x86_64
    workstation, use TCG for ARM64 and keep x86_64 KVM for fast iteration.

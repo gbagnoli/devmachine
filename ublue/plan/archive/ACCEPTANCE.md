@@ -5754,3 +5754,26 @@ kernel `7.3.6-2-default`, a read-only Btrfs root, Podman 6.2.0 and zero failed
 units. Both ARM64 binaries returned their versions inside the guest.
 ARM64 release builds, architecture-aware deployment, full Joey apply and
 physical Raspberry Pi acceptance remain pending.
+
+### 2026-12-02 — Joey MicroOS Combustion profile
+
+The x86_64 stock guest accepted the Combustion config drive, installed both
+binaries into the transactional snapshot, and mounted `/data` at
+`/var/lib/data`. First boot exposed a race between the firewalld process
+starting and its D-Bus name becoming available. With firewalld ordered on its
+D-Bus name, the automatic base apply succeeded after reboot with SELinux
+enforcing. Repeat base apply succeeded, and a marker on the Btrfs data mount
+survived. A clean disk independently completed the Combustion transaction and
+passed base apply on its next boot. That guest was restarted before its
+original boot reached Skillet.
+
+Full apply passed the shared filesystem guard with distinct mount device
+numbers. The actual generated Pi-hole Quadlet answered on the guest's published
+port 53 over UDP and TCP and survived reboot. The empty synthetic Tailscale
+input stopped full apply before enrollment. This check made no provider
+changes. The stock repositories did not provide btrbk in the guest.
+
+Formatting, strict workspace Clippy, workspace all-target tests, Joey/Fedora
+base repeat-apply integration and ShellCheck passed. Workspace tests were rerun
+from a private scratch cache after the first run exhausted the root-backed
+target directory.

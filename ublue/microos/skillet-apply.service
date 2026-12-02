@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply Skillet base configuration
+Requires=skillet-data-prepare.service firewalld.service
+After=skillet-data-prepare.service firewalld.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base
+
+[Install]
+WantedBy=multi-user.target

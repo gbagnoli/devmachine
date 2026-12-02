@@ -6,11 +6,11 @@ use skillet_core::{
 };
 use std::path::Path;
 
-const UNITS: [(&str, &str); 5] = [
-    (
-        "skillet-apply.service",
-        "[Unit]\nDescription=Apply Skillet base configuration\nRequires=ucore-bootstrap.service\nAfter=ucore-bootstrap.service\nConditionPathExists=/run/ucore-bootstrap-ready\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base\n\n[Install]\nWantedBy=multi-user.target\n",
-    ),
+const BASE_UNIT: &str = "skillet-apply.service";
+const UCORE_BASE: &str = "[Unit]\nDescription=Apply Skillet base configuration\nRequires=ucore-bootstrap.service\nAfter=ucore-bootstrap.service\nConditionPathExists=/run/ucore-bootstrap-ready\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base\n\n[Install]\nWantedBy=multi-user.target\n";
+const MICROOS_BASE: &str = include_str!("../../../../microos/skillet-apply.service");
+
+const UNITS: [(&str, &str); 4] = [
     (
         "skillet-caddy-apply.service",
         "[Unit]\nDescription=Apply Skillet Caddy private UI configuration\nRequires=skillet-apply.service\nAfter=skillet-apply.service\nAssertPathIsMountPoint=/var/lib/data\nConditionPathExists=/etc/credstore.encrypted/skillet/caddy_sites.cred\nConditionPathExists=/etc/credstore.encrypted/skillet/cloudflare_acme_token.cred\n\n[Service]\nType=oneshot\nLoadCredentialEncrypted=caddy_sites:/etc/credstore.encrypted/skillet/caddy_sites.cred\nLoadCredentialEncrypted=cloudflare_acme_token:/etc/credstore.encrypted/skillet/cloudflare_acme_token.cred\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase caddy\n\n[Install]\nWantedBy=multi-user.target\n",
@@ -36,7 +36,13 @@ pub(super) fn install(
     files: &dyn FileResource,
 ) -> Result<(), ApplyError> {
     let root = Ownership::named(Some("root"), Some("root"));
-    ensure_units(system, files, &UNITS, &root)?;
+    let microos = files
+        .read_file(Path::new("/etc/skillet/platform"))?
+        .is_some_and(|platform| platform == b"microos\n");
+    let base = if microos { MICROOS_BASE } else { UCORE_BASE };
+    let mut units = UNITS.to_vec();
+    units.insert(0, (BASE_UNIT, base));
+    ensure_units(system, files, &units, &root)?;
     Ok(())
 }
 
