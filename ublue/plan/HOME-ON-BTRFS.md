@@ -13,6 +13,12 @@ subvolume provides separate management without adding free disk space.
    writes to it. Preserve bootstrap SSH keys and ownership installed during
    provisioning. Honour the platform's existing home mount and early boot
    ordering, including MicroOS's stock home subvolume.
+   The Donbot installer must distinguish a fresh data mirror from a reimage
+   that retains an existing mirror. In the retained-data profile, verify
+   both selected disk identities and the expected Btrfs filesystem before
+   rewriting the OS partitions. Attach the retained home during provisioning
+   and preserve its account files. A normal boot-time bind mount alone would
+   hide bootstrap SSH keys written into the root-backed home by Ignition.
 2. Verify a fresh Donbot-layout VM, a single-disk uCore VM, and a MicroOS
    VM. Boot twice and verify SSH, account ownership, SELinux, writes from
    Homebrew and rootless Podman, and persistence across OS updates.
