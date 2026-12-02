@@ -234,3 +234,17 @@ mounts at `/var/lib/data` and retains the standard child subvolumes and Podman
 graphroot. Diagnose missing members with `sudo btrfs filesystem show
 /var/lib/data` and verify allocation with `sudo btrfs filesystem usage
 /var/lib/data`. The data mount permits boot with one member missing.
+
+## Donbot iDRAC serial console
+
+On the current Donbot hardware, iDRAC Serial over LAN uses `ttyS1` at
+115200 baud. Keep `tty0` for local video and put the serial console last:
+
+```sh
+sudo rpm-ostree kargs --append-if-missing=console=tty0 --append-if-missing=console=ttyS1,115200n8
+sudo systemctl enable --now serial-getty@ttyS1.service
+```
+
+Starting the getty supplies a login prompt on the running system.
+The kernel arguments take effect on the next boot. Verify the firmware's
+serial redirection separately if console access is needed before Linux loads.
