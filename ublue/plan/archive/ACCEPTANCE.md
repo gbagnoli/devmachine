@@ -5706,3 +5706,31 @@ explicit guest phase compatibility. The local process adapter round-tripped
 binary stdin larger than a pipe buffer. Both commands refused a different
 host profile on Donbot before accessing the vault. A privileged production
 credential delivery and apply were outside this validation.
+
+### 2026-12-02 — Joey on stock MicroOS
+
+The official x86_64 MicroOS Container Host image passed its published checksum
+and booted under UEFI/KVM. QEMU ran in a rootless Podman container. Disposable
+Combustion inputs enabled key-only SSH and set a test hostname. Snapshot
+`20261130` had a read-only Btrfs root, writable `/etc` and `/var`, and Podman
+6.2.0. A systemd unit loaded and verified a synthetic encrypted credential.
+
+Skillet `0.3.0+git.58ea65cd6e34` initially stopped because stock MicroOS
+lacked firewalld. After a transactional package install and reboot, two Joey
+base applies passed. The separate `/data` mount and its test file survived,
+and a hand-written Pi-hole Quadlet started on boot and answered a synthetic
+A query over UDP and TCP. It listened only on guest loopback.
+
+A second transaction installed `/usr/bin/skillet` in the next snapshot. After
+reboot, systemd ran the version check and Joey base phase from that path with
+SELinux enforcing. The probe under `/var/lib` had failed with an execution
+permission error. Rolling back to the earlier snapshot removed the installed
+binary from the running system. Selecting the newer snapshot restored it.
+The data marker and Pi-hole fixture worked after both reboots.
+
+Full apply with dummy credentials stopped at the storage guard. `/var` and
+`/var/lib/data` reported the same Btrfs filesystem UUID but distinct mount
+device numbers. The generated base unit required the absent
+`ucore-bootstrap.service`. Full service convergence, provider credentials,
+and Raspberry Pi 5 boot with the NVMe HAT remain unverified. Boxy stayed in
+production throughout.
