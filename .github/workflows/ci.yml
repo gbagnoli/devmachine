@@ -96,6 +96,7 @@ jobs:
             -not -path './.git/*' -not -path './.venv/*' -not -path './berks-cookbooks/*' \
             -not -path '*/target/*' -not -path './ublue/llama/files/update-llama' \
             -exec shellcheck -x {} +
+          shellcheck -x ublue/microos/script
           # This desktop helper intentionally ignores a failed best-effort stop.
           shellcheck -x --exclude=SC2015 ublue/llama/files/update-llama
 
@@ -111,6 +112,7 @@ jobs:
             rust:
               - 'ublue/skillet/**'
               - 'ublue/butane/**'
+              - 'ublue/microos/**'
               - 'ublue/AGENTS.md'
               - '.github/workflows/ci.yml'
               - '.github/workflows/skillet-release.yml'
@@ -259,6 +261,7 @@ jobs:
             rust:
               - 'ublue/skillet/**'
               - 'ublue/butane/**'
+              - 'ublue/microos/**'
               - 'ublue/AGENTS.md'
               - '.github/workflows/ci.yml'
               - '.github/workflows/skillet-release.yml'
