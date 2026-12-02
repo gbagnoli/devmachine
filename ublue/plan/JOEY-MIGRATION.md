@@ -2,8 +2,9 @@
 
 Status (2026-12-02). Reuse Boxy's Raspberry Pi 5 with its NVMe HAT. Rehearse
 Joey on stock openSUSE MicroOS with Skillet on top, while Boxy stays in
-production. The x86_64 VM proved basic MicroOS compatibility. Full Joey
-provisioning and the physical aarch64 boot remain pending.
+production. The x86_64 VM proved basic MicroOS compatibility. Stock aarch64
+MicroOS also booted to SSH under QEMU. Full Joey provisioning and the physical
+aarch64 boot remain pending.
 
 The Joey host profile and binary exist. The existing uCore image and Butane
 describe the earlier Fedora VM path. Boxy's live inventory confirms NVMe boot,
@@ -53,6 +54,16 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    filesystem identity while retaining exact mountpoint and subvolume checks.
    Check for resolver conflicts before Pi-hole activation. Keep baseline
    service selection in the canonical Joey profile.
+   Keep stock MicroOS on both test and production paths. Use its aarch64
+   Container Host QCOW2 with UEFI and QEMU's `virt` machine. On an x86_64
+   workstation, use TCG for ARM64 and keep x86_64 KVM for fast iteration.
+   Reserve the aarch64 Raspberry Pi image for the spare-media hardware gate.
+   Build and verify static `aarch64-unknown-linux-musl` artifacts for the
+   generic CLI and Joey binary on a native ARM64 CI runner alongside the
+   existing x86_64 artifacts. Select deployment artifacts using the verified
+   guest architecture, independent of host profile or OS family. Validate
+   ARM64 ELF metadata before upload and confirm the installed and temporary
+   runners in the ARM64 guest.
 2. **Tailscale routing parity:** add explicit shared caller-selected routing
    policy and private delivery for subnet values. Preserve existing enrollment
    compatibility, converge preferences after authentication, and force disposable
@@ -64,7 +75,7 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    phase owns the complete custom-host list; container-only apply leaves it
    untouched. Empty inventory removes managed entries. Preserve source state
    before import and validate repeat apply/reboot and actual client answers.
-4. **Complete the MicroOS service VM before taking Boxy offline:** use host
+4. **Complete the ARM64 MicroOS service VM before taking Boxy offline:** use host
    `joey` and a separate VM instance with isolated networking and SSH.
    Recreate the guest from the official image and documented bootstrap.
    Audit test secrets and provision all selected services with synthetic data

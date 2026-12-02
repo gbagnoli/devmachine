@@ -5734,3 +5734,23 @@ device numbers. The generated base unit required the absent
 `ucore-bootstrap.service`. Full service convergence, provider credentials,
 and Raspberry Pi 5 boot with the NVMe HAT remain unverified. Boxy stayed in
 production throughout.
+
+### 2026-12-02 — ARM64 Skillet executable probe
+
+The generic `skillet` and `skillet-joey` debug binaries cross-compiled for
+`aarch64-unknown-linux-musl` on x86_64 without Skillet source changes. The
+temporary build used Zig for the C dependency and Rust's LLD for final linking,
+preserving the target's Cortex-A53 linker option. Both binaries were confirmed
+to be statically linked AArch64 ELF executables and returned their expected
+versions and command help under QEMU user-mode emulation.
+
+The official aarch64 MicroOS Container Host VM image passed its published
+checksum. QEMU used TCG on the x86_64 workstation, with the generic `virt`
+machine, AAVMF firmware, and a writable overlay. A one-boot GRUB edit enabled
+early serial diagnostics. The guest completed Combustion, switched to its
+Btrfs root, and started MicroOS systemd, which confirmed the ARM64 architecture
+and test hostname with SELinux enforcing. SSH verified MicroOS `20261201`,
+kernel `7.3.6-2-default`, a read-only Btrfs root, Podman 6.2.0 and zero failed
+units. Both ARM64 binaries returned their versions inside the guest.
+ARM64 release builds, architecture-aware deployment, full Joey apply and
+physical Raspberry Pi acceptance remain pending.
