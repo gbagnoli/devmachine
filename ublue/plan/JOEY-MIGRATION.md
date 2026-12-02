@@ -58,9 +58,9 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    Container Host QCOW2 with UEFI and QEMU's `virt` machine. On an x86_64
    workstation, use TCG for ARM64 and keep x86_64 KVM for fast iteration.
    Reserve the aarch64 Raspberry Pi image for the spare-media hardware gate.
-   Build and verify static `aarch64-unknown-linux-musl` artifacts for the
-   generic CLI and Joey binary on a native ARM64 CI runner alongside the
-   existing x86_64 artifacts. Select deployment artifacts using the verified
+   CI and tagged releases now declare native ARM64 builds for the generic CLI
+   and Joey binary. Verify the hosted build and the published ARM64 archive
+   on the first release containing these changes. Select deployment artifacts using the verified
    guest architecture, independent of host profile or OS family. Validate
    ARM64 ELF metadata before upload and confirm the installed and temporary
    runners in the ARM64 guest.

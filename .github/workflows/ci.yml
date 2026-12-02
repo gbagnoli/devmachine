@@ -243,3 +243,40 @@ jobs:
           for fedora in 44 45; do
             SKILLET_TPM_TEST_FEDORA="$fedora" cargo test -p skillet_workstation real_software_tpm_bootstrap_driver -- --ignored
           done
+
+  skillet-arm64:
+    runs-on: ubuntu-24.04-arm
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+      CC_aarch64_unknown_linux_musl: musl-gcc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        if: ${{ !inputs.full-skillet }}
+        id: filter
+        with:
+          filters: |
+            rust:
+              - 'ublue/skillet/**'
+              - 'ublue/butane/**'
+              - 'ublue/AGENTS.md'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/skillet-release.yml'
+      - uses: dtolnay/rust-toolchain@stable
+        if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
+        with:
+          targets: aarch64-unknown-linux-musl
+      - name: Install native musl linker
+        if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
+        with:
+          workspaces: ublue/skillet
+      - name: Build and run ARM64 entry points
+        if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
+        working-directory: ublue/skillet
+        run: |
+          cargo build --locked --target aarch64-unknown-linux-musl -p skillet -p skillet-joey
+          target/aarch64-unknown-linux-musl/debug/skillet --version
+          target/aarch64-unknown-linux-musl/debug/skillet-joey --version
