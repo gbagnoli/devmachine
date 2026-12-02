@@ -24,7 +24,9 @@ and [Combustion config-drive documentation](https://github.com/openSUSE/combusti
    the MicroOS package repositories. For QEMU, an ext4 filesystem image made
    with `mkfs.ext4 -L combustion -d SEED_DIR SEED_IMAGE` can be attached as a
    second read-only drive. `SEED_DIR` is the parent of the `combustion` directory,
-   and `SEED_IMAGE` is a new image file sized to contain the inputs.
+   and `SEED_IMAGE` is a new image file sized to contain the inputs. First boot
+   under ARM64 software emulation can take more than ten minutes while
+   packages are installed and SELinux labels are applied.
 
 ## Verify the base phase
 

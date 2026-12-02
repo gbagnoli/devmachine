@@ -2,9 +2,10 @@
 
 Status (2026-12-02). Reuse Boxy's Raspberry Pi 5 with its NVMe HAT. Rehearse
 Joey on stock openSUSE MicroOS with Skillet on top, while Boxy stays in
-production. The x86_64 VM proved basic MicroOS compatibility. Stock aarch64
-MicroOS also booted to SSH under QEMU. Full Joey provisioning and the physical
-aarch64 boot remain pending.
+production. Combustion successfully prepared Joey's base configuration on stock
+MicroOS in QEMU on x86_64 and aarch64. The x86_64 VM also passed the Pi-hole DNS
+and reboot checks. Full Joey provisioning and the physical aarch64 boot remain
+pending.
 
 The Joey host profile and binary exist. The existing uCore image and Butane
 describe the earlier Fedora VM path. Boxy's live inventory confirms NVMe boot,

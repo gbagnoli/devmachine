@@ -5772,6 +5772,18 @@ numbers. The actual generated Pi-hole Quadlet answered on the guest's published
 port 53 over UDP and TCP and survived reboot. The empty synthetic Tailscale
 input stopped full apply before enrollment. This check made no provider
 changes. The stock repositories did not provide btrbk in the guest.
+Encrypted systemd credential delivery through the Pi-hole DNS apply unit
+accepted a synthetic A/AAAA pair on repeat apply. Both record types resolved
+through the published port over UDP and TCP.
+The same records resolved after another reboot, with the base unit running
+automatically before the check.
+
+The ARM64 QEMU guest booted directly from the stock image with the same
+Combustion config-drive profile and cross-built binaries. SSH verified
+`aarch64`, both executable versions, the expected Btrfs data mount, and
+the firewalld D-Bus readiness configuration. The automatic and repeated base
+phases completed with SELinux enforcing and zero failed units. Full ARM64 service
+convergence and Raspberry Pi hardware acceptance remain pending.
 
 Formatting, strict workspace Clippy, workspace all-target tests, Joey/Fedora
 base repeat-apply integration and ShellCheck passed. Workspace tests were rerun
