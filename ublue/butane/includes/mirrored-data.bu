@@ -23,6 +23,36 @@ storage:
         inline: |
           #!/usr/bin/env bash
           set -euo pipefail
+          if [[ "${1-}" == prepare-home ]]; then
+            data=/var/lib/data
+            home="$data/home"
+            stage="$data/.skillet-home-bootstrap"
+            [[ "$(findmnt -M "$data" -nr -o FSTYPE,LABEL,FSROOT)" == 'btrfs skillet-data /' ]]
+            if [[ -e "$home" || -L "$home" ]]; then
+              [[ ! -L "$home" ]]
+              btrfs subvolume show "$home" >/dev/null
+              exit
+            fi
+            if mountpoint -q /var/home; then
+              echo 'Refusing to seed a mounted home' >&2
+              exit 1
+            fi
+            # Label the mirror root before traversing it under enforcing SELinux.
+            restorecon "$data"
+            if [[ ! -e "$stage" && ! -L "$stage" ]]; then
+              btrfs subvolume create "$stage"
+            fi
+            [[ ! -L "$stage" ]]
+            btrfs subvolume show "$stage" >/dev/null
+            # Ignition populated this original home before the normal boot.
+            # Publish the copied tree only after metadata and file data are durable.
+            cp -a --preserve=context,xattr -- /var/home/. "$stage/"
+            sync -f "$stage"
+            mv -T --no-clobber -- "$stage" "$home"
+            [[ ! -e "$stage" ]]
+            sync -f "$data"
+            exit
+          fi
           for label in skillet-data-1 skillet-data-2; do
             member="/dev/disk/by-partlabel/$label"
             [[ -b "$member" ]] || continue
@@ -101,6 +131,35 @@ systemd:
 
         [Install]
         WantedBy=multi-user.target
+    - name: skillet-home-prepare.service
+      contents: |
+        [Unit]
+        Description=Seed the Btrfs home from Ignition's account files
+        DefaultDependencies=no
+        Requires=var-lib-data.mount
+        After=var-lib-data.mount
+        Before=var-home.mount
+
+        [Service]
+        Type=oneshot
+        ExecStart=/var/usrlocal/bin/skillet-mirror-select prepare-home
+
+    - name: var-home.mount
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Mount home from the mirrored Btrfs data filesystem
+        Requires=var-lib-data.mount skillet-home-prepare.service
+        After=var-lib-data.mount skillet-home-prepare.service
+
+        [Mount]
+        What=/var/lib/data/home
+        Where=/var/home
+        Type=none
+        Options=bind
+
+        [Install]
+        RequiredBy=local-fs.target
     - name: skillet-data-prepare.service
       enabled: true
       contents: |

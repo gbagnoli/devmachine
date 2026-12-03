@@ -231,7 +231,11 @@ Fedora CoreOS mirrors the boot and root volumes. Each disk has a 32 GiB root
 partition and a data partition spanning the remainder. Ignition formats the
 data partitions as one Btrfs filesystem with RAID1 data and metadata. It
 mounts at `/var/lib/data` and retains the standard child subvolumes and Podman
-graphroot. Diagnose missing members with `sudo btrfs filesystem show
+graphroot. On first boot it seeds a Btrfs home subvolume from the accounts
+created by Ignition and mounts it at `/var/home`. Verify it after SSH login
+with `findmnt --mountpoint /var/home`.
+
+Diagnose missing members with `sudo btrfs filesystem show
 /var/lib/data` and verify allocation with `sudo btrfs filesystem usage
 /var/lib/data`. The data mount permits boot with one member missing.
 

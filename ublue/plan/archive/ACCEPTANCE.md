@@ -5789,3 +5789,16 @@ Formatting, strict workspace Clippy, workspace all-target tests, Joey/Fedora
 base repeat-apply integration and ShellCheck passed. Workspace tests were rerun
 from a private scratch cache after the first run exhausted the root-backed
 target directory.
+
+### 2026-12-03 — Donbot mirrored home bootstrap
+
+The mirrored installation fragment compiled with strict Butane validation.
+Bootstrap, storage and hardware fixtures passed, including a failed home copy
+followed by a retry, an existing home left intact, and a conflicting plain
+directory refused. A disposable two-disk Fedora CoreOS VM used the mirrored
+partition layout and accepted the Ignition SSH key on its first login with
+`/var/home` mounted from `skillet-data[/home]` and SELinux enforcing.
+The same SSH key and a new home file survived reboot with the Btrfs home
+mounted. The successful repeat used scratch disks on Btrfs after RAID resync
+exceeded the tmpfs quota on the initial fixture.
+The physical reimage and uCore rebase remain separate checks.

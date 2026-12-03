@@ -65,3 +65,50 @@ check plain-data '' 1
 check plain-containers '' 1
 yq -e '.systemd.units[] | select(.name == "ucore-bootstrap.service") | .dropins[] | .contents | contains("Requires=var-lib-data.mount")' \
   "$source_dir/includes/data-storage.bu" >/dev/null
+
+mirror="$source_dir/includes/mirrored-data.bu"
+yq -r '.storage.files[] | select(.path == "/var/usrlocal/bin/skillet-mirror-select") | .contents.inline' "$mirror" > "$tmp/mirror.sh"
+cat > "$tmp/bin/findmnt" <<'MOCK'
+#!/usr/bin/env bash
+echo 'btrfs skillet-data /'
+MOCK
+cat > "$tmp/bin/mountpoint" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$CASE_MODE" == already-mounted ]]
+MOCK
+cat > "$tmp/bin/restorecon" <<'MOCK'
+#!/usr/bin/env bash
+exit 0
+MOCK
+cat > "$tmp/bin/cp" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$CASE_MODE" != interrupted ]] || exit 1
+# The fixture has no SELinux labels. Exercise file and mode preservation.
+shift 2
+exec /usr/bin/cp -a "$@"
+MOCK
+chmod +x "$tmp/bin/"*
+mirror_case() {
+  local mode="$1" directory="$2"
+  sed -e "s@/var/lib/data@$directory/data@g" -e "s@/var/home@$directory/original@g" \
+    "$tmp/mirror.sh" > "$directory/run.sh"
+  CASE_MODE="$mode" CASE_LOG="$directory/created" PATH="$tmp/bin:$PATH" \
+    bash "$directory/run.sh" prepare-home
+}
+directory="$tmp/mirror"
+mkdir -p "$directory/data" "$directory/original/core/.ssh"
+printf 'bootstrap-key\n' > "$directory/original/core/.ssh/authorized_keys"
+chmod 0600 "$directory/original/core/.ssh/authorized_keys"
+if mirror_case already-mounted "$directory"; then exit 1; fi
+if mirror_case interrupted "$directory"; then exit 1; fi
+[[ -d "$directory/data/.skillet-home-bootstrap" && ! -e "$directory/data/home" ]]
+mirror_case retry "$directory"
+key="$directory/data/home/core/.ssh/authorized_keys"
+[[ "$(cat "$key")" == bootstrap-key && "$(stat -c %a "$key")" == 600 ]]
+printf 'changed-key\n' > "$key"
+mirror_case repeat "$directory"
+[[ "$(cat "$key")" == changed-key ]]
+mkdir -p "$tmp/plain/data/home"
+if mirror_case plain "$tmp/plain"; then exit 1; fi
+yq -e '.systemd.units[] | select(.name == "var-home.mount") | .contents | (contains("RequiredBy=local-fs.target") and contains("After=var-lib-data.mount skillet-home-prepare.service"))' "$mirror" >/dev/null
+echo 'PASS mirrored home bootstrap'

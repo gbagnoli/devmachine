@@ -43,6 +43,12 @@ Subsequent boots select an available data member by partition label. This works
 when udev withholds the Btrfs filesystem label symlink on a degraded array.
 Skillet validates the separate mount before converging applications.
 
+The mirrored install also gives `/var/home` a dedicated subvolume on the
+data mirror. Ignition prepares account files in the original home. An early
+boot unit preserves their metadata in a staging subvolume, publishes it,
+and mounts it before normal userspace starts. Subsequent boots use the
+existing home subvolume and preserve changes made there.
+
 ## Native root encryption
 
 LUKS2 sits below Btrfs, preserving data layout and protecting persistent runtime

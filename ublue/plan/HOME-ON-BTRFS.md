@@ -8,15 +8,12 @@ subvolume provides separate management without adding free disk space.
 
 ## Fresh installations
 
-1. Extend both uCore storage profiles and the MicroOS Combustion profile.
-   Prepare the home subvolume and mount before any account or home consumer
-   writes to it. Preserve bootstrap SSH keys and ownership installed during
-   provisioning. Honour the platform's existing home mount and early boot
-   ordering, including MicroOS's stock home subvolume.
-   A Donbot reimage is a full wipe of both selected disks. Create a fresh
-   Btrfs mirror and home subvolume, and make the new home available to
-   account provisioning on the first boot. Verify that the bootstrap SSH
-   keys land in the mounted home and are usable on that first boot.
+1. The mirrored Donbot installer now seeds the Btrfs home from Ignition's
+   account files and requires the mount before normal userspace starts. Verify
+   that bootstrap SSH keys are usable on first boot. A Donbot reimage still
+   wipes both selected disks.
+   Extend the single-disk uCore and MicroOS Combustion profiles separately.
+   Honour the platform's existing home mount and early boot ordering.
 2. Verify a fresh Donbot-layout VM, a single-disk uCore VM, and a MicroOS
    VM. Boot twice and verify SSH, account ownership, SELinux, writes from
    Homebrew and rootless Podman, and persistence across OS updates.
