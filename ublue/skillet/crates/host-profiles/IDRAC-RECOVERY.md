@@ -17,8 +17,8 @@ connector. Configure the connector to reach those host loopback addresses.
 3. Create `/etc/skillet/idrac-recovery/web.env` as root with group
    `idrac-recovery` and mode `0640`. Set `RECOVERY_ORIGIN`, `CONSOLE_ORIGIN`,
    `ACCESS_ISSUER`, `ACCESS_AUDIENCE`, `ACCESS_EMAIL`, `SCALEWAY_ZONE`,
-   `SCALEWAY_SERVER_ID`, `BMC_IPV4`, and the explicitly tagged
-   `CONSOLE_IMAGE`. Provider credentials belong only in the Podman secret.
+   `SCALEWAY_SERVER_ID`, and `BMC_IPV4`. Provider credentials belong only in
+   the Podman secret.
 4. Run full apply again to load the policy, start the service, and enable its
    boot activation. Check both managers:
 
@@ -28,13 +28,13 @@ sudo systemctl --user --machine=idrac-recovery@.host status idrac-recovery.servi
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/
 ```
 
-For step 2, set `CONSOLE_IMAGE` to a tag such as `docker.io/domistyle/idrac6:latest` and
-`SCALEWAY_TOKEN_FILE` to a local file containing the scoped token.
+For step 2, set `SCALEWAY_TOKEN_FILE` to a local file containing the scoped
+token. Pull the built-in browser image as shown below.
 
 ```bash
 sudo loginctl enable-linger idrac-recovery
 recovery_uid=$(id -u idrac-recovery)
-sudo -Hu idrac-recovery env XDG_RUNTIME_DIR="/run/user/$recovery_uid" podman pull "$CONSOLE_IMAGE"
+sudo -Hu idrac-recovery env XDG_RUNTIME_DIR="/run/user/$recovery_uid" podman pull docker.io/domistyle/idrac6:latest
 sudo -Hu idrac-recovery env XDG_RUNTIME_DIR="/run/user/$recovery_uid" podman secret create --replace idrac-recovery-scaleway - < "$SCALEWAY_TOKEN_FILE"
 ```
 
