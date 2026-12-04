@@ -206,6 +206,22 @@ where
         .filter(|identity| identity.uid != 0)
         .ok_or_else(|| SystemError::Command("missing unprivileged recovery account".into()))?
         .uid;
+    // The global storage configuration points at the rootful store. All Podman
+    // clients for this account, including its user API service, need the same
+    // private storage configuration.
+    let account_config = Path::new("/home/idrac-recovery/.config");
+    let storage_directory = account_config.join("containers");
+    files.ensure_directory(account_config, Some(0o700), &account)?;
+    files.ensure_directory(&storage_directory, Some(0o700), &account)?;
+    files.ensure_file(
+        &storage_directory.join("storage.conf"),
+        format!(
+            "[storage]\ndriver = \"overlay\"\nrunroot = \"/run/user/{uid}/containers\"\ngraphroot = \"/home/idrac-recovery/.local/share/containers/storage\"\n"
+        )
+        .as_bytes(),
+        Some(0o600),
+        &account,
+    )?;
     let quadlet_directory = Path::new("/etc/containers/systemd/users").join(uid.to_string());
     files.ensure_directory(&quadlet_directory, Some(0o755), &root)?;
     let persistent = Path::new("/var/lib/idrac-recovery");

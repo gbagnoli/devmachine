@@ -5845,3 +5845,8 @@ credential only for the Podman secret import, before switching to the
 rootless account. A transient systemd test with a dummy credential confirmed
 that the preceding command starts and the importer reads the expected bytes.
 The corrected unit has yet to run on Clamps.
+
+The next live apply passed the credential redirection and reached rootless
+Podman. Podman inherited Clamps' rootful storage paths and refused access to
+`/run/containers/storage`. Skillet now gives the recovery account a private
+storage configuration shared by the importer, Quadlet, and Podman API.
