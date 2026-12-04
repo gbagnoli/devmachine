@@ -272,6 +272,7 @@ pub struct NetworkPolicy {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostProfile {
     pub id: HostId,
+    pub idrac_recovery: bool,
     pub public_et_zone: Option<&'static str>,
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
@@ -933,6 +934,7 @@ const REBOOT_SERVICE: HostService = HostService {
 fn clamps() -> HostProfile {
     HostProfile {
         id: HostId::known("clamps"),
+        idrac_recovery: true,
         public_et_zone: None,
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
@@ -1027,6 +1029,7 @@ fn clamps() -> HostProfile {
 fn joey() -> HostProfile {
     HostProfile {
         id: HostId::known("joey"),
+        idrac_recovery: false,
         public_et_zone: None,
         signed_image: Some("ghcr.io/gbagnoli/ucore-joey"),
         dual_access_services: &[],
@@ -1090,6 +1093,7 @@ fn joey() -> HostProfile {
 fn donbot() -> HostProfile {
     let mut profile = HostProfile {
         id: HostId::known("donbot"),
+        idrac_recovery: false,
         public_et_zone: Some("FedoraServer"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
         dual_access_services: &[
@@ -1392,6 +1396,7 @@ fn donbot_media_services() -> Vec<HostService> {
 fn agent_baseline() -> HostProfile {
     HostProfile {
         id: HostId::known("agent"),
+        idrac_recovery: false,
         public_et_zone: None,
         signed_image: None,
         dual_access_services: &[],

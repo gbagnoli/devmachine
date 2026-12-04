@@ -5802,3 +5802,22 @@ The same SSH key and a new home file survived reboot with the Btrfs home
 mounted. The successful repeat used scratch disks on Btrfs after RAID resync
 exceeded the tmpfs quota on the initial fixture.
 The physical reimage and uCore rebase remain separate checks.
+
+### 2026-12-04 — Clamps iDRAC recovery enablement
+
+The rootless Quadlet generator emitted the dedicated SELinux process type and
+loopback configuration. The rendered system service passed
+`systemd-analyze verify`. A disposable Fedora 45 policy store accepted
+`skillet-idrac-recovery` as a CIL module with the packaged container policy
+loaded. This validates compilation and module identity. Kernel enforcement
+of the mounted API socket, boot activation and access denial for other
+containers still require runtime acceptance. The local VM backend requires
+`/dev/kvm`, which was absent on the workstation.
+
+The standalone manual image publisher passed ShellCheck and a fixture test
+that selected an older Git commit, excluded later files, and used only the
+`:latest` destination. The fixture intercepted the registry push.
+
+Workspace formatting, strict Clippy, and all-target tests passed (747
+passed, 28 ignored). Joey/Fedora base integration passed both applies with
+no service starts or restarts on repeat apply.

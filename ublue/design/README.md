@@ -17,4 +17,4 @@ These documents describe decisions, rationale and constraints. Commands live in
   [DDNS](cloudflare-ddns.md)
 - Services: [monitoring](monitoring.md), [mail](email-delivery.md),
   [UniFi](unifi.md), [UPS](ups.md), [Home Assistant](home-assistant.md),
-  [linked Arr stack](media-stack.md)
+  [linked Arr stack](media-stack.md), [iDRAC recovery](idrac-recovery.md)

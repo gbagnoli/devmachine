@@ -23,6 +23,7 @@ Only unfinished implementation and acceptance belongs here. Commands live in
 | Joey | [MicroOS VM and Raspberry Pi 5 migration](JOEY-MIGRATION.md) |
 | Home directories | [Fleet Btrfs home mounts and live migration](HOME-ON-BTRFS.md) |
 | Donbot | [Production cutover status](DONBOT-MIGRATION.md), [source inventory](DONBOT-INVENTORY.md), [Usenet trial](DONBOT-USENET.md) |
+| Recovery console | [Donbot iDRAC via Clamps](DONBOT-IDRAC-CONSOLE.md) |
 | Media cache | [Jellyfin Caddy cache](JELLYFIN-CADDY-CACHE.md) |
 | Optional service | [Home Assistant](HOME-ASSISTANT.md), [home automation companions](HOME-AUTOMATION-INTEGRATIONS.md) |
 

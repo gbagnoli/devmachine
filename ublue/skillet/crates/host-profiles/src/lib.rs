@@ -11,6 +11,7 @@ use thiserror::Error;
 
 mod application_unit;
 mod apply_units;
+mod idrac_recovery;
 pub mod profile;
 pub mod tailscale;
 mod unifi_dependency;
@@ -123,6 +124,8 @@ pub fn boot_policy_for_host(hostname: &str) -> Option<HostBootPolicy> {
 pub enum ApplyError {
     #[error(transparent)]
     Kexec(#[from] skillet_kexec::service::Error),
+    #[error(transparent)]
+    Activation(#[from] skillet_core::activation::ActivationError),
     #[error("System error: {0}")]
     System(#[from] SystemError),
     #[error("File error: {0}")]
@@ -494,6 +497,9 @@ fn apply_profile(
     }
     if profile.requires_service_network() {
         skillet_podman::ensure_network(system, files, &profile.service_network())?;
+    }
+    if profile.idrac_recovery {
+        idrac_recovery::install(system, files)?;
     }
     unifi_dependency::install(system, files, profile)?;
     let mut unifi_applied = false;

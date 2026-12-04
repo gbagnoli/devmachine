@@ -1,0 +1,20 @@
+[Unit]
+Description=Activate the dedicated rootless iDRAC recovery Quadlet
+Wants=network-online.target
+Requires=user@@ACCOUNT_UID@.service
+After=network-online.target user@@ACCOUNT_UID@.service
+RequiresMountsFor=/home/idrac-recovery /var/lib/idrac-recovery
+ConditionPathExists=/etc/skillet/idrac-recovery/web.env
+AssertSecurity=selinux
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=5min
+ExecStartPre=/usr/bin/semodule -i /etc/skillet/idrac-recovery/skillet-idrac-recovery.cil
+ExecStart=/usr/bin/systemctl --user --machine=idrac-recovery@.host daemon-reload
+ExecStart=/usr/bin/systemctl --user --machine=idrac-recovery@.host start idrac-recovery.service
+ExecStop=/usr/bin/systemctl --user --machine=idrac-recovery@.host stop idrac-recovery.service
+
+[Install]
+WantedBy=multi-user.target

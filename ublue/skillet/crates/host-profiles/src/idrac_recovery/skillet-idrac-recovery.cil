@@ -1,0 +1,12 @@
+; Confine the control page separately from other containers. The dedicated
+; rootless runtime's socket still requires its owner's Unix credentials.
+(type skillet_idrac_recovery_t)
+(typeattributeset domain (skillet_idrac_recovery_t))
+(typeattributeset container_domain (skillet_idrac_recovery_t))
+(typeattributeset svirt_sandbox_domain (skillet_idrac_recovery_t))
+(typeattributeset mcs_constrained_type (skillet_idrac_recovery_t))
+(typeattributeset sandbox_net_domain (skillet_idrac_recovery_t))
+(roletype system_r skillet_idrac_recovery_t)
+(allow container_runtime_t skillet_idrac_recovery_t (key (create link read search setattr view write)))
+(allow skillet_idrac_recovery_t container_file_t (sock_file (getattr open write)))
+(allow skillet_idrac_recovery_t container_runtime_t (unix_stream_socket (connectto)))

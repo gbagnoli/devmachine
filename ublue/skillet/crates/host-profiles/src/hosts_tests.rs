@@ -795,6 +795,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
     let profile = HostProfile {
         public_et_zone: None,
         id: HostId::parse("remote-node").unwrap(),
+        idrac_recovery: false,
         signed_image: None,
         dual_access_services: &[],
         masked_units: &[],
@@ -844,6 +845,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
     let profile = HostProfile {
         public_et_zone: None,
         id: HostId::parse("pihole-node").unwrap(),
+        idrac_recovery: false,
         signed_image: None,
         dual_access_services: &[],
         masked_units: &[],
@@ -1810,4 +1812,35 @@ fn public_et_ingress_is_declared_only_by_donbot() {
             "{host}"
         );
     }
+}
+
+#[test]
+fn idrac_recovery_stages_only_on_selected_hosts_and_requires_operator_settings() {
+    use skillet_core::files::{FileMutationResource, FileReadResource, Ownership};
+    let system = MockSystem::new();
+    let files = skillet_core::test_utils::MockFiles::new();
+    let unit = "skillet-idrac-recovery.service";
+    let policy = Path::new("/etc/skillet/idrac-recovery/skillet-idrac-recovery.cil");
+    assert!(super::profile_for_name("clamps").unwrap().idrac_recovery);
+    for other in ["joey", "donbot"] {
+        assert!(!super::profile_for_name(other).unwrap().idrac_recovery);
+    }
+    super::idrac_recovery::install(&system, &files).unwrap();
+    assert!(files.read_file(policy).unwrap().is_some());
+    assert!(!system.services.lock().unwrap().contains_key(unit));
+
+    files
+        .ensure_file(
+            Path::new("/etc/skillet/idrac-recovery/web.env"),
+            b"RECOVERY_ORIGIN=https://control.example.test\n",
+            Some(0o640),
+            &Ownership::named(Some("root"), Some("idrac-recovery")),
+        )
+        .unwrap();
+    super::idrac_recovery::install(&system, &files).unwrap();
+    assert!(system.services.lock().unwrap().contains_key(unit));
+    assert!(files
+        .read_file(Path::new("/var/lib/skillet/idrac-recovery/applied"))
+        .unwrap()
+        .is_some());
 }

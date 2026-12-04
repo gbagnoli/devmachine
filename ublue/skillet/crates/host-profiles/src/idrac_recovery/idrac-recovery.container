@@ -1,0 +1,26 @@
+[Unit]
+Description=Donbot recovery control page
+BindsTo=podman.socket
+After=podman.socket
+
+[Container]
+Image=ghcr.io/gbagnoli/idrac-recovery:latest
+Pull=newer
+Network=host
+UserNS=keep-id:uid=65532,gid=65532
+EnvironmentFile=/etc/skillet/idrac-recovery/web.env
+Environment=RECOVERY_LISTEN=127.0.0.1:18080
+Environment=CONSOLE_PORT=15800
+Environment=PODMAN_SOCKET=/runtime/podman.sock
+Environment=RECOVERY_STATE_DIR=/state
+Environment=SCALEWAY_TOKEN_FILE=/run/secrets/scaleway-token
+Secret=idrac-recovery-scaleway,type=mount,target=scaleway-token,uid=65532,gid=65532,mode=0400
+Volume=%t/podman/podman.sock:/runtime/podman.sock:ro,z
+Volume=/var/lib/idrac-recovery/controller:/state:Z
+SecurityLabelType=skillet_idrac_recovery_t
+ReadOnly=true
+PodmanArgs=--init
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure

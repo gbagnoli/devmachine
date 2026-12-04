@@ -43,3 +43,5 @@ stay in the vault or private installation inputs.
 
 Design: [fleet ownership](../../../design/fleet-hosts.md).
 Migration trackers: [plans](../../../plan/README.md).
+
+[Donbot recovery console on Clamps](IDRAC-RECOVERY.md)
