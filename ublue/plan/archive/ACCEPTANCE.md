@@ -5850,3 +5850,9 @@ The next live apply passed the credential redirection and reached rootless
 Podman. Podman inherited Clamps' rootful storage paths and refused access to
 `/run/containers/storage`. Skillet now gives the recovery account a private
 storage configuration shared by the importer, Quadlet, and Podman API.
+
+After the GHCR package became public, Clamps pulled the image, started the
+controller and connector, and completed apply. Logind stopped the recovery
+account's user manager after the transient session ended, taking both services
+offline. The supervisor now enables lingering for the dedicated account.
+Recheck service survival after logout and reboot on Clamps.
