@@ -1,8 +1,7 @@
 # Donbot out-of-band recovery
 
 Host the control page on Clamps so failure of Donbot or Tailscale leaves the
-browser recovery path available. Cloudflare Access protects both the control
-hostname and the separate KVM hostname. The backend ports bind to loopback.
+browser recovery path available. One Cloudflare Access application protects the control and KVM hostnames. The backend ports bind to loopback.
 The temporary KVM client gets its own origin because it serves root-relative
 browser resources.
 

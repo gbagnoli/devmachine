@@ -89,6 +89,8 @@ enum FieldRule {
     #[default]
     Nonempty,
     Hostname,
+    Httpsorigin,
+    Positiveid,
     Port,
     Choice,
     Sender,
@@ -122,6 +124,10 @@ impl FieldRequirement {
             FieldRule::Hex32 => skillet_media::valid_key(value),
             FieldRule::Port => value.parse::<u16>().is_ok_and(|port| port != 0),
             FieldRule::Choice => self.values.iter().any(|allowed| allowed == value),
+            FieldRule::Httpsorigin => url::Url::parse(value).is_ok_and(|url| {
+                url.scheme() == "https" && url.origin().ascii_serialization() == value
+            }),
+            FieldRule::Positiveid => value.parse::<u64>().is_ok_and(|id| id != 0),
             FieldRule::Hostname => valid_hostname(value),
             FieldRule::Sender => skillet_smtp::valid_sender(value),
             FieldRule::Ipv4 => skillet_network::valid_ipv4(value),
@@ -316,6 +322,8 @@ fn selected_capability(service: &str, profile: &HostProfile) -> bool {
         profile
             .host_network_selection()
             .is_some_and(|selection| selection.wifi)
+    } else if service == "idrac-recovery" {
+        profile.idrac_recovery
     } else if service == "storage" {
         true
     } else if service == "dual-access-ui" {

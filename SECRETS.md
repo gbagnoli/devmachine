@@ -120,6 +120,14 @@ Optional network Zigbee coordinator and private MQTT broker. [Setup](ublue/skill
 
 Private static service dashboard generated from the host's declared UI services. No vault entries currently required. [Setup](ublue/skillet/crates/homer/README.md).
 
+## iDRAC Recovery
+
+Production Clamps recovery configuration. Skillet audits the entry; automated credential delivery is pending.
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/environments/prod/hosts/<host>/idrac-recovery` | Required | Password = Scaleway IAM application Secret key. Username optionally records the Access key. Set custom fields RECOVERY_ORIGIN and CONSOLE_ORIGIN to the HTTPS public origins, ACCESS_ISSUER to the HTTPS Cloudflare team origin, ACCESS_AUDIENCE to the shared Access app AUD, ACCESS_EMAIL to the allowed email, SCALEWAY_ZONE and SCALEWAY_SERVER_ID to the Dedibox zone and numeric ID, and BMC_IPV4 to the iDRAC address. [Setup](ublue/skillet/crates/host-profiles/IDRAC-RECOVERY.md). |
+
 ## Jellyfin
 
 No vault entries. Jellyfin keeps its native accounts in application state; complete setup before publishing its public HTTPS names. [Setup](ublue/skillet/crates/jellyfin/README.md).

@@ -3,9 +3,9 @@
 Full Clamps apply stages a dedicated `idrac-recovery` account, rootless Quadlet,
 systemd activation unit and scoped SELinux module. The service uses
 `ghcr.io/gbagnoli/idrac-recovery:latest`. The control and KVM listeners use
-`127.0.0.1:18080` and `127.0.0.1:15800`. Console traffic needs separate
-Cloudflare Access applications with MFA and token validation at the tunnel
-connector. Configure the connector to reach those host loopback addresses.
+`127.0.0.1:18080` and `127.0.0.1:15800`. Both hostnames can belong to one Cloudflare Access application with MFA.
+The shared application audience is used on both tunnel routes and in the
+controller. The connector must reach those host loopback addresses.
 
 1. Publish the application image at the configured registry. On Clamps, run
    full apply once to stage the dedicated account and files.

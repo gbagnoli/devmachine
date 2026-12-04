@@ -176,9 +176,11 @@ fn smtp_fields_are_required_validated_and_never_rendered() {
                     },
                 )
                 .unwrap();
-                assert_eq!(report.missing.len(), 1);
-                let failure = &report.missing[0];
-                assert_eq!(failure.path, "skillet/smtp");
+                let failure = report
+                    .missing
+                    .iter()
+                    .find(|entry| entry.path == "skillet/smtp")
+                    .unwrap();
                 assert!(failure.invalid);
                 assert!(failure.guide.contains(bad_field));
                 assert!(!failure.guide.contains("PRIVATE-"));
@@ -506,4 +508,55 @@ fn switch_inventory_audit_uses_custom_fields_and_requires_only_device_passwords(
         .unwrap();
     assert!(issue.guide.contains("fields: switches"));
     assert!(!issue.guide.contains("fields: Password"));
+}
+
+#[test]
+fn idrac_recovery_audit_checks_only_the_production_caller() {
+    let path = "skillet/environments/prod/hosts/clamps/idrac-recovery";
+    for (host, environment, expected) in [
+        ("clamps", Environment::Production, true),
+        ("clamps", Environment::Test, false),
+        ("donbot", Environment::Production, false),
+    ] {
+        let profile = skillet_hosts::profile_for_name(host).unwrap();
+        let report = check(&[profile], ProvisioningPolicy::new(environment), &|_, _| {
+            Ok(None)
+        })
+        .unwrap();
+        assert_eq!(
+            report.missing.iter().any(|entry| entry.path == path),
+            expected
+        );
+    }
+    let modules = catalog().unwrap();
+    let recovery = modules
+        .iter()
+        .find(|module| module.module == "iDRAC Recovery")
+        .unwrap();
+    let fields = &recovery.entries[0].fields;
+    for (name, valid, invalid) in [
+        (
+            "RECOVERY_ORIGIN",
+            "https://recovery.example.net",
+            "https://recovery.example.net/",
+        ),
+        (
+            "CONSOLE_ORIGIN",
+            "https://console.example.net",
+            "http://console.example.net",
+        ),
+        (
+            "ACCESS_ISSUER",
+            "https://team.example.net",
+            "https://team.example.net/path",
+        ),
+        ("ACCESS_EMAIL", "operator@example.net", "missing-domain"),
+        ("SCALEWAY_ZONE", "fr-par-1", "DC2"),
+        ("SCALEWAY_SERVER_ID", "123", "0"),
+        ("BMC_IPV4", "192.0.2.10", "2001:db8::1"),
+    ] {
+        let field = fields.iter().find(|field| field.name == name).unwrap();
+        assert!(field.valid(valid));
+        assert!(!field.valid(invalid));
+    }
 }
