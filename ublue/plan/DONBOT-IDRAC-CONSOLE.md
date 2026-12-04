@@ -12,8 +12,7 @@ available if Clamps or its internet connection is down.
   credentials, readiness states, expiry, and how to identify an existing session
   without taking it over. Start takes Clamps’ current public egress IPv4.
 - Verify that the configured iDRAC6 image serves display and keyboard through
-  the browser, including WebSocket upgrades through Cloudflare. Review and pin
-  the image digest. Confirm which outbound BMC ports it needs and whether its
+  the browser, including WebSocket upgrades through Cloudflare. Review the selected image tag. Confirm which outbound BMC ports it needs and whether its
   entrypoint accepts credentials from files. Record any adapter needed to keep
   credentials out of Podman inspect, command arguments, logs and receipts.
 

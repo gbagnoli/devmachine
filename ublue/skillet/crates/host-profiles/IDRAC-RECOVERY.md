@@ -11,13 +11,13 @@ connector. Configure the connector to reach those host loopback addresses.
    full apply once to stage the dedicated account and files.
 2. Enable lingering for the account so its private rootless Podman store can be
    provisioned. Use the UID returned by `id -u idrac-recovery` in
-   `XDG_RUNTIME_DIR=/run/user/<uid>`. Pull the pinned browser image as that
+   `XDG_RUNTIME_DIR=/run/user/<uid>`. Pull the tagged browser image as that
    account and create the `idrac-recovery-scaleway` Podman secret from stdin.
    Keep the account separate from administrator and fleet containers.
 3. Create `/etc/skillet/idrac-recovery/web.env` as root with group
    `idrac-recovery` and mode `0640`. Set `RECOVERY_ORIGIN`, `CONSOLE_ORIGIN`,
    `ACCESS_ISSUER`, `ACCESS_AUDIENCE`, `ACCESS_EMAIL`, `SCALEWAY_ZONE`,
-   `SCALEWAY_SERVER_ID`, `BMC_IPV4`, and the digest-qualified
+   `SCALEWAY_SERVER_ID`, `BMC_IPV4`, and the explicitly tagged
    `CONSOLE_IMAGE`. Provider credentials belong only in the Podman secret.
 4. Run full apply again to load the policy, start the service, and enable its
    boot activation. Check both managers:
@@ -28,7 +28,7 @@ sudo systemctl --user --machine=idrac-recovery@.host status idrac-recovery.servi
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/
 ```
 
-For step 2, set `CONSOLE_IMAGE` to the reviewed digest reference and
+For step 2, set `CONSOLE_IMAGE` to a tag such as `docker.io/domistyle/idrac6:latest` and
 `SCALEWAY_TOKEN_FILE` to a local file containing the scoped token.
 
 ```bash
