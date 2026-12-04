@@ -12,6 +12,10 @@ socket. The per-user socket's Unix permissions provide the account boundary.
 The KVM container has neither the API socket nor the Scaleway API credential.
 Persistent state holds session ownership and supports cleanup after a restart.
 
-Clamps declares the capability. Full apply stages the assets and activates them
-when the operator provisions local settings. The Scaleway API credential is
-currently seeded into the dedicated Podman store. [Operation](../skillet/crates/host-profiles/IDRAC-RECOVERY.md).
+Clamps declares the capability. Production apply verifies the configured shared
+Access app and persists tunnel ownership before provider mutations. The
+Cloudflare management token stays on the workstation. The host receives only
+the connector and Scaleway credentials over encrypted delivery. The host
+installs the delegate's rootless secret from a systemd credential stream and
+uses a host-network cloudflared Quadlet to reach loopback.
+[Operation](../skillet/crates/host-profiles/IDRAC-RECOVERY.md).

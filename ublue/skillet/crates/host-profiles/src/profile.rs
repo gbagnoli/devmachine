@@ -619,6 +619,18 @@ impl HostProfile {
             .iter()
             .flat_map(HostService::credential_consumers)
             .collect::<Vec<_>>();
+        if self.idrac_recovery {
+            consumers.extend([
+                CredentialConsumer {
+                    credential: super::idrac_recovery::CONFIG_CREDENTIAL,
+                    unit: super::idrac_recovery::APPLY_UNIT,
+                },
+                CredentialConsumer {
+                    credential: super::idrac_recovery::SCALEWAY_CREDENTIAL,
+                    unit: super::idrac_recovery::APPLY_UNIT,
+                },
+            ]);
+        }
         if self.services.iter().any(|service| service.ui.is_some()) {
             consumers.extend([
                 CredentialConsumer {

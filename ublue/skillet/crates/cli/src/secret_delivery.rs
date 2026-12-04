@@ -138,6 +138,14 @@ pub(super) fn deliver_with_vault(
         "airtrail" => deliver_airtrail_from_vault(args, vault, transport, activation)?,
         "media" => deliver_media_from_vault(args, vault, transport, activation)?,
         "caddy" => deliver_caddy_from_vault(args, vault, transport, activation)?,
+        "idrac-recovery" => skillet_workstation::idrac_recovery::deliver(
+            &args.hostname,
+            args.environment.policy(),
+            vault,
+            args.key_file.as_deref(),
+            transport,
+            activation,
+        )?,
         "ddns" => deliver_ddns_from_vault(args, vault, transport, activation)?,
         "network" => {
             let policy = args.environment.policy();
@@ -264,6 +272,9 @@ fn deliver_joplin_from_vault(
 fn validate_delivery_service(hostname: &str, service: &str) -> Result<skillet_hosts::HostProfile> {
     let profile = skillet_hosts::profile_for_name(hostname)
         .ok_or_else(|| anyhow!("unknown host profile: {hostname}"))?;
+    if service == "idrac-recovery" && profile.idrac_recovery {
+        return Ok(profile);
+    }
     if service == "pihole-dns" && profile.supports_service("pihole") {
         return Ok(profile);
     }

@@ -17,6 +17,7 @@ use thiserror::Error;
 
 const API_BASE: &str = "https://api.cloudflare.com/client/v4/";
 const RECORD_TTL: u32 = 120;
+pub(crate) mod recovery_tunnel;
 
 #[cfg(test)]
 #[path = "tests.rs"]

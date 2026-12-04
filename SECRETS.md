@@ -42,7 +42,7 @@ Shared zone inputs for Caddy, DDNS, private Pi-hole records and the authoritativ
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/cloudflare/token-creator` | Required | Create an account-owned Cloudflare API token with Account API Tokens Write and Zone Read, restricted to the selected zones. [Permissions guide](ublue/skillet/crates/workstation/docs/cloudflare.md). |
+| `skillet/cloudflare/token-creator` | Required | Create an account-owned Cloudflare API token with Account API Tokens Write and Zone Read, restricted to the selected zones. For iDRAC recovery, also grant Account Cloudflare Tunnel Write and Access Apps Read, plus Zone DNS Edit on the production zone. [Permissions guide](ublue/skillet/crates/workstation/docs/cloudflare.md). |
 | `skillet/environments/<environment>/dns/cloudflare-zone-id` | Required | Copy the Zone ID from the selected zone's Cloudflare Overview page. |
 | `skillet/environments/<environment>/dns/ui-domain` | Optional | Choose a relative UI prefix, such as ui; absent defaults to ui. Skillet appends the zone domain. Do not enter a full domain. |
 
@@ -122,11 +122,12 @@ Private static service dashboard generated from the host's declared UI services.
 
 ## iDRAC Recovery
 
-Production Clamps recovery configuration. Skillet audits the entry; automated credential delivery is pending.
+Production Clamps recovery configuration. Skillet uses the entry to configure the controller and protect both routes.
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
 | `skillet/environments/prod/hosts/<host>/idrac-recovery` | Required | Password = Scaleway IAM application Secret key. Username optionally records the Access key. Set custom fields RECOVERY_ORIGIN and CONSOLE_ORIGIN to the HTTPS public origins, ACCESS_ISSUER to the HTTPS Cloudflare team origin, ACCESS_AUDIENCE to the shared Access app AUD, ACCESS_EMAIL to the allowed email, SCALEWAY_ZONE and SCALEWAY_SERVER_ID to the Dedibox zone and numeric ID, and BMC_IPV4 to the iDRAC address. [Setup](ublue/skillet/crates/host-profiles/IDRAC-RECOVERY.md). |
+| `skillet/environments/prod/hosts/<host>/idrac-recovery-tunnel-owner` | Generated | Skillet persists a recovery tunnel ownership receipt before contacting Cloudflare. Do not edit or remove it while the tunnel or its DNS records exist. |
 
 ## Jellyfin
 

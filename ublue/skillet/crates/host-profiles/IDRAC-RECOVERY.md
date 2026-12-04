@@ -1,52 +1,38 @@
 # Donbot recovery console on Clamps
 
-Full Clamps apply stages a dedicated `idrac-recovery` account, rootless Quadlet,
-systemd activation unit and scoped SELinux module. The service uses
-`ghcr.io/gbagnoli/idrac-recovery:latest`. The control and KVM listeners use
-`127.0.0.1:18080` and `127.0.0.1:15800`. Both hostnames can belong to one Cloudflare Access application with MFA.
-The shared application audience is used on both tunnel routes and in the
-controller. The connector must reach those host loopback addresses.
+Full production apply stages a dedicated `idrac-recovery` account, rootless
+controller Quadlet, and scoped SELinux module. The controller image is
+`ghcr.io/gbagnoli/idrac-recovery:latest`. The control and KVM listeners bind to
+`127.0.0.1:18080` and `127.0.0.1:15800`.
 
-1. Publish the application image at the configured registry. On Clamps, run
-   full apply once to stage the dedicated account and files.
-2. Enable lingering for the account so its private rootless Podman store can be
-   provisioned. Use the UID returned by `id -u idrac-recovery` in
-   `XDG_RUNTIME_DIR=/run/user/<uid>`. Pull the tagged browser image as that
-   account and create the `idrac-recovery-scaleway` Podman secret from stdin.
-   Keep the account separate from administrator and fleet containers.
-3. Create `/etc/skillet/idrac-recovery/web.env` as root with group
-   `idrac-recovery` and mode `0640`. Set `RECOVERY_ORIGIN`, `CONSOLE_ORIGIN`,
-   `ACCESS_ISSUER`, `ACCESS_AUDIENCE`, `ACCESS_EMAIL`, `SCALEWAY_ZONE`,
-   `SCALEWAY_SERVER_ID`, and `BMC_IPV4`. Provider credentials belong only in
-   the Podman secret.
-4. Run full apply again to load the policy, start the service, and enable its
-   boot activation. Check both managers:
+1. Publish the controller image from the application repository.
+2. In Cloudflare, create one self-hosted Access application with both public
+   hostnames. Allow your email with MFA. Copy its shared audience tag.
+3. Populate `skillet/environments/prod/hosts/clamps/idrac-recovery` and extend
+   `skillet/cloudflare/token-creator` with the tunnel and Access permissions
+   listed in the [vault checklist](../../../../SECRETS.md). Zone-scoped DNS
+   Edit is required for the proxied CNAME records. Account DNS Settings Write
+   does not grant record editing.
+4. Run `skillet secrets check --host clamps`, then `skillet apply clamps`.
+   Skillet verifies the Access application, reconciles the dedicated tunnel
+   and its DNS, and delivers the recovery configuration and credentials.
+   The host loads the policy, seeds the dedicated rootless Podman secret,
+   pulls the built-in browser image when missing, and starts the controller
+   and host-network cloudflared Quadlets.
+
+Check both managers and the tunnel:
 
 ```bash
-sudo systemctl status skillet-idrac-recovery.service
+sudo systemctl status skillet-idrac-recovery.service skillet-idrac-cloudflared.service
 sudo systemctl --user --machine=idrac-recovery@.host status idrac-recovery.service
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18080/
+curl -fsS http://127.0.0.1:18081/ready
 ```
 
-For step 2, set `SCALEWAY_TOKEN_FILE` to a local file containing the scoped
-token. Pull the built-in browser image as shown below.
-
-```bash
-sudo loginctl enable-linger idrac-recovery
-recovery_uid=$(id -u idrac-recovery)
-sudo -Hu idrac-recovery env XDG_RUNTIME_DIR="/run/user/$recovery_uid" podman pull docker.io/domistyle/idrac6:latest
-sudo -Hu idrac-recovery env XDG_RUNTIME_DIR="/run/user/$recovery_uid" podman secret create --replace idrac-recovery-scaleway - < "$SCALEWAY_TOKEN_FILE"
-```
-
-The service checks `:latest` when its Quadlet starts. After publishing a new
-image or changing local settings, restart `skillet-idrac-recovery.service`
-when the recovery console is idle.
-
-The unauthenticated loopback request should return `403`. Verify that the
-service can connect to its rootless API socket with SELinux enforcing and
-that an ordinary container cannot. To disable the service, stop and disable
-`skillet-idrac-recovery.service` and move the environment file out of its
-configured location before the next apply.
+The unauthenticated control request should return `403`. The KVM backend is
+available only during a console session. After publishing a new controller
+image, restart `skillet-idrac-recovery.service` when the recovery console is
+idle. Keep the generated tunnel ownership receipt in KeePassXC.
 
 See the [acceptance plan](../../../plan/DONBOT-IDRAC-CONSOLE.md) for the live
 browser and reboot checks.

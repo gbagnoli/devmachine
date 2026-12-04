@@ -11,7 +11,7 @@ use thiserror::Error;
 
 mod application_unit;
 mod apply_units;
-mod idrac_recovery;
+pub mod idrac_recovery;
 pub mod profile;
 pub mod tailscale;
 mod unifi_dependency;
@@ -36,6 +36,7 @@ pub enum HostApplyPhase {
     Media,
     Plex,
     Gokapi,
+    IdracRecovery,
 }
 
 pub fn credentials_for_phase(
@@ -72,6 +73,7 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
                     | "skillet-airtrail-apply.service"
                     | skillet_media::APPLY_UNIT
                     | skillet_gokapi::APPLY_UNIT
+                    | idrac_recovery::APPLY_UNIT
             ),
             HostApplyPhase::Caddy => consumer.unit == "caddy.service",
             HostApplyPhase::Ddns => consumer.unit == "cloudflare-ddns.service",
@@ -98,6 +100,7 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
                     || consumer.credential == CADDY_SITES_CREDENTIAL
             }
             HostApplyPhase::Plex => consumer.credential == CADDY_SITES_CREDENTIAL,
+            HostApplyPhase::IdracRecovery => consumer.unit == idrac_recovery::APPLY_UNIT,
             HostApplyPhase::Base => false,
         })
         .map(|consumer| consumer.credential)
@@ -618,6 +621,14 @@ pub fn apply_host_phase(
             install_syncthing_initializers(system, files, &profile)?;
             application_unit::install(system, files, &profile)?;
             install_pihole_dns_unit(system, files, &profile)
+        }
+        HostApplyPhase::IdracRecovery => {
+            profile_for_name(hostname)
+                .filter(|profile| profile.idrac_recovery)
+                .ok_or_else(|| {
+                    ApplyError::FixtureInput("host does not declare iDRAC recovery".into())
+                })?;
+            idrac_recovery::apply(system, files, credentials)
         }
         HostApplyPhase::Full => apply_host(hostname, system, files, credentials),
         HostApplyPhase::Caddy => apply_caddy_host(hostname, system, files, credentials),

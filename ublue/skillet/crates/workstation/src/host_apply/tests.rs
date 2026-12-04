@@ -48,6 +48,20 @@ fn related_credentials_stage_before_full_apply_and_monitoring_is_last() {
             .iter()
             .position(|step| *step == Step::Activate("skillet-full-apply.service"))
             .unwrap();
+        let stage = actions
+            .events
+            .iter()
+            .position(|step| *step == Step::Stage("idrac-recovery"));
+        let activate = actions
+            .events
+            .iter()
+            .position(|step| *step == Step::Activate(skillet_hosts::idrac_recovery::APPLY_UNIT));
+        if host == "clamps" {
+            assert!(baseline < stage.unwrap());
+            assert!(stage.unwrap() < activate.unwrap());
+        } else {
+            assert_eq!((stage, activate), (None, None));
+        }
         assert!(!actions.events.contains(&Step::Stage("pihole")));
         for service in ["tailscale", "syncthing"] {
             assert!(
@@ -77,6 +91,7 @@ fn related_credentials_stage_before_full_apply_and_monitoring_is_last() {
 #[test]
 fn optional_phases_follow_only_canonical_host_capabilities() {
     let mut profile = skillet_hosts::profile_for_name("clamps").unwrap();
+    profile.idrac_recovery = false;
     profile.services.retain(|service| {
         !matches!(
             service.config,

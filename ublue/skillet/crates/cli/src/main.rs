@@ -1674,6 +1674,7 @@ fn run_twice_and_check(name: &str, phase: ApplyPhase, inspect: bool) -> Result<(
         ApplyPhase::Media => "media",
         ApplyPhase::Plex => "plex",
         ApplyPhase::Gokapi => "gokapi",
+        ApplyPhase::IdracRecovery => "idrac-recovery",
     };
     for round in ["first", "second"] {
         let status = Command::new("podman")

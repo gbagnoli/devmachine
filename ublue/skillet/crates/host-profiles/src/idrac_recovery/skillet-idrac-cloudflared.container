@@ -1,0 +1,21 @@
+[Unit]
+Description=Cloudflare Tunnel for the iDRAC recovery console
+Wants=network-online.target
+After=network-online.target skillet-idrac-recovery.service
+Requires=skillet-idrac-recovery.service
+PartOf=skillet-idrac-recovery.service
+
+[Container]
+Image=docker.io/cloudflare/cloudflared:latest
+Network=host
+User=65532:65532
+Secret=idrac-recovery-tunnel,type=mount,target=tunnel-token,uid=65532,gid=65532,mode=0400
+Exec=tunnel --no-autoupdate --metrics 127.0.0.1:18081 run --token-file /run/secrets/tunnel-token
+ReadOnly=true
+NoNewPrivileges=true
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -5821,3 +5821,20 @@ that selected an older Git commit, excluded later files, and used only the
 Workspace formatting, strict Clippy, and all-target tests passed (747
 passed, 28 ignored). Joey/Fedora base integration passed both applies with
 no service starts or restarts on repeat apply.
+
+### 2026-12-04 — iDRAC recovery tunnel reconciliation
+
+Workspace formatting and strict Clippy passed. All-target tests passed (750
+passed, 28 ignored), including fixture transport checks for both protected
+routes, the fallback ingress, and conflicts on either DNS name. Joey/Fedora
+base integration passed both applies. The Clamps vault audit reported 31
+checked, zero missing or invalid, and zero unused. The Podman Quadlet generator
+emitted the connector token-file argument, which the actual cloudflared image
+recognizes. The manual recovery image build passed locally, but GHCR rejected
+the push with HTTP 403. Production tunnel reconciliation, enforcing SELinux
+socket access and browser console operation remain unverified.
+
+Disposable `clamps/idrac-tunnel-acceptance` reached SSH and booted the signed
+uCore image. Base readiness stopped at `dotfiles-install.service` because
+Homebrew ran out of guest disk space extracting Zig. The full VM smoke remains
+unverified. Production recovery credentials were never delivered to the VM.

@@ -299,6 +299,7 @@ where
 {
     let phase = match phase {
         ApplyPhase::Base => skillet_hosts::HostApplyPhase::Base,
+        ApplyPhase::IdracRecovery => skillet_hosts::HostApplyPhase::IdracRecovery,
         ApplyPhase::Full => skillet_hosts::HostApplyPhase::Full,
         ApplyPhase::Caddy => skillet_hosts::HostApplyPhase::Caddy,
         ApplyPhase::Ddns => skillet_hosts::HostApplyPhase::Ddns,

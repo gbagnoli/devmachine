@@ -71,6 +71,13 @@ pub fn temporary_arguments(unit: &str) -> Option<&'static [&'static str]> {
         "skillet-network-prepare.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "network"])
         }
+        skillet_hosts::idrac_recovery::APPLY_UNIT => Some(&[
+            "apply",
+            "--host-file",
+            HOST_FILE,
+            "--phase",
+            "idrac-recovery",
+        ]),
         "skillet-datadog-apply.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "datadog"])
         }
@@ -197,6 +204,17 @@ pub fn steps(profile: &HostProfile) -> Result<Vec<Step>, PlanError> {
         });
     }
 
+    if profile.idrac_recovery {
+        let stage = Step::Stage("idrac-recovery");
+        nodes.push(Node {
+            step: stage,
+            requires: vec![FULL],
+        });
+        nodes.push(Node {
+            step: Step::Activate(skillet_hosts::idrac_recovery::APPLY_UNIT),
+            requires: vec![stage],
+        });
+    }
     add_service_nodes(profile, &mut nodes, has_caddy);
     schedule(nodes)
 }

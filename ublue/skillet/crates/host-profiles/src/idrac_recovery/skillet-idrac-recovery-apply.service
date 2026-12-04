@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply the iDRAC recovery service and connector
+After=skillet-apply.service
+ConditionPathExists=/etc/credstore.encrypted/skillet/idrac_recovery_input.cred
+ConditionPathExists=/etc/credstore.encrypted/skillet/idrac_scaleway_key.cred
+
+[Service]
+Type=oneshot
+LoadCredentialEncrypted=idrac_recovery_input:/etc/credstore.encrypted/skillet/idrac_recovery_input.cred
+LoadCredentialEncrypted=idrac_scaleway_key:/etc/credstore.encrypted/skillet/idrac_scaleway_key.cred
+ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase idrac-recovery

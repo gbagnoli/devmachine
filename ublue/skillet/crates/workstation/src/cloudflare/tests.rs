@@ -887,3 +887,114 @@ fn jellyfin_video_alias_can_cut_over_without_publishing_media() {
     )
     .unwrap();
 }
+
+#[test]
+fn recovery_configures_both_origins_with_the_same_access_application() {
+    use recovery_tunnel::RecoveryRoute;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = read_request(&mut stream);
+        assert!(request.starts_with("GET /client/v4/accounts/account/access/apps?aud=fixture-aud"));
+        send_json(
+            &mut stream,
+            200,
+            &json!({"result":[{
+                "type":"self_hosted", "aud":"fixture-aud",
+                "self_hosted_domains":["control.example.test","kvm.example.test"],
+            }]}),
+        );
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = read_request(&mut stream);
+        assert!(request.starts_with("PUT /client/v4/accounts/account/cfd_tunnel/"));
+        let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
+        let ingress = body["config"]["ingress"].as_array().unwrap();
+        assert_eq!(ingress.len(), 3);
+        for (rule, port) in ingress.iter().zip([18080, 15800]) {
+            assert_eq!(rule["service"], format!("http://127.0.0.1:{port}"));
+            assert_eq!(
+                rule["originRequest"]["access"],
+                json!({
+                    "required": true, "teamName": "fixture-team", "audTag":["fixture-aud"],
+                })
+            );
+        }
+        assert_eq!(ingress[2], json!({"service":"http_status:404"}));
+        send_json(&mut stream, 200, &json!({"result":{}}));
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = read_request(&mut stream);
+        assert!(request.lines().next().unwrap().contains("/token HTTP/"));
+        send_json(
+            &mut stream,
+            200,
+            &json!({"result":"fixture-connector-token"}),
+        );
+    });
+    let routes = [
+        RecoveryRoute {
+            hostname: "control.example.test",
+            port: 18080,
+        },
+        RecoveryRoute {
+            hostname: "kvm.example.test",
+            port: 15800,
+        },
+    ];
+    let api = Cloudflare::with_base(&format!("http://{address}/client/v4/"));
+    api.verify_recovery_access("management", "account", "fixture-aud", &routes)
+        .unwrap();
+    let token = api
+        .configure_recovery_tunnel(
+            "management",
+            "account",
+            uuid::Uuid::nil(),
+            "fixture-team",
+            "fixture-aud",
+            &routes,
+        )
+        .unwrap();
+    assert_eq!(token, "fixture-connector-token");
+    server.join().unwrap();
+}
+
+#[test]
+fn recovery_dns_refuses_unowned_records_before_publishing_either_hostname() {
+    use recovery_tunnel::RecoveryRoute;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        assert!(read_request(&mut stream).starts_with("GET /client/v4/zones/"));
+        send_json(
+            &mut stream,
+            200,
+            &json!({"result":[{
+                "name":"kvm.example.test", "id":"11111111111111111111111111111111",
+                "type":"A", "content":"192.0.2.10"
+            }]}),
+        );
+    });
+    let routes = [
+        RecoveryRoute {
+            hostname: "control.example.test",
+            port: 18080,
+        },
+        RecoveryRoute {
+            hostname: "kvm.example.test",
+            port: 15800,
+        },
+    ];
+    let api = Cloudflare::with_base(&format!("http://{address}/client/v4/"));
+    let error = api
+        .publish_recovery_dns(
+            "management",
+            "0123456789abcdef0123456789abcdef",
+            uuid::Uuid::nil(),
+            "owned-by-fixture",
+            &routes,
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("refusing to overwrite"));
+    server.join().unwrap();
+}

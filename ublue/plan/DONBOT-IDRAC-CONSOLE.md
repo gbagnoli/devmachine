@@ -24,30 +24,19 @@ available if Clamps or its internet connection is down.
 - Use one Cloudflare Access application with the control and KVM hostnames.
   Require the operator's identity and MFA, validate tokens at the connector
   and confirm WebSocket upgrades follow the console application's policy.
-- Add workstation reconciliation for a dedicated remotely managed tunnel.
-  Verify both hostnames belong to the existing Access application and use its
-  shared AUD to require token validation on both ingress rules. Set an
-  HTTP 404 fallback, publish proxied DNS only after protection is configured,
-  and preserve provider ownership across retries. The workstation token needs
-  account tunnel write, zone DNS edit, and Access application read.
-- Deliver only the connector token to Clamps through encrypted credentials.
-  Run a host-network cloudflared Quadlet with a mounted token file and no
-  public port bindings. Verify the connector becomes healthy, then test both
-  protected HTTP routes and KVM WebSockets. Production controls and credentials
-  must stay outside disposable VM provisioning.
-- Publish the standalone app repository's image. Its Axum daemon owns the
-  Scaleway and temporary iDRAC Podman lifecycle. The controller has a 30-minute
-  deadline and retains a receipt for restart cleanup.
-- Skillet stages a Clamps-only rootless Quadlet and scoped SELinux module.
-  Seed the local settings and Podman API credential as described in the
-  [host guide](../skillet/crates/host-profiles/IDRAC-RECOVERY.md).
+- Validate the implemented workstation reconciliation with the dedicated
+  remotely managed tunnel. Confirm both ingress rules enforce the shared
+  Access audience and the unmatched-host rule returns HTTP 404. Confirm
+  owned proxied DNS survives a repeat apply.
+- Validate the encrypted Scaleway and connector deliveries and both Quadlets
+  on Clamps. The application repo's daemon owns the Scaleway and temporary
+  iDRAC lifecycle. Production controls and credentials stay outside disposable
+  VM provisioning. [Host guide](../skillet/crates/host-profiles/IDRAC-RECOVERY.md).
 - Verify with enforcing SELinux that the selected Quadlet can connect to its
   rootless socket and an ordinary container cannot. Verify activation after
   reboot and socket replacement. The image build and native Podman adapter
   were verified independently; they do not prove this SELinux connection.
-- Follow the [design](../design/idrac-recovery.md). If workstation-managed
-  delivery is added later, wire the encrypted delivery and secrets audit
-  together.
+- Follow the [design](../design/idrac-recovery.md).
 
 ## Acceptance
 
