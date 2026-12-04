@@ -5838,3 +5838,10 @@ Disposable `clamps/idrac-tunnel-acceptance` reached SSH and booted the signed
 uCore image. Base readiness stopped at `dotfiles-install.service` because
 Homebrew ran out of guest disk space extracting Zig. The full VM smoke remains
 unverified. Production recovery credentials were never delivered to the VM.
+
+Clamps reached the iDRAC apply phase, where the controller unit failed at
+`208/STDIN` before running `semodule`. The unit now opens the decrypted
+credential only for the Podman secret import, before switching to the
+rootless account. A transient systemd test with a dummy credential confirmed
+that the preceding command starts and the importer reads the expected bytes.
+The corrected unit has yet to run on Clamps.
