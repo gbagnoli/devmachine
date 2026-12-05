@@ -1,5 +1,8 @@
 # Jellyfin caching through Caddy
 
+Parked on 2026-12-05. The operator confirmed current Donbot playback is
+satisfactory. The remaining cache work below is optional.
+
 Status: anonymous static asset slice implemented, 2026-10-28. Pinned Caddy
 2.11.4, cache-handler 0.17.0, Cloudflare 0.2.4 and Simplefs commit
 81250fe6fc63358ff9f12faa72b01f36e48ed60c build in an isolated container. CI runs

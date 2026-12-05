@@ -22,9 +22,9 @@ Only unfinished implementation and acceptance belongs here. Commands live in
 | Dependencies | [Upstream maintenance warnings](DEPENDENCY-MAINTENANCE.md) |
 | Joey | [MicroOS VM and Raspberry Pi 5 migration](JOEY-MIGRATION.md) |
 | Home directories | [Fleet Btrfs home mounts and live migration](HOME-ON-BTRFS.md) |
-| Donbot | [Production cutover status](DONBOT-MIGRATION.md), [source inventory](DONBOT-INVENTORY.md), [Usenet trial](DONBOT-USENET.md) |
-| Recovery console | [Donbot iDRAC via Clamps](DONBOT-IDRAC-CONSOLE.md) |
-| Media cache | [Jellyfin Caddy cache](JELLYFIN-CADDY-CACHE.md) |
+| Donbot | [Magiusstaff cutover first](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then [Usenet trial](DONBOT-USENET.md). [Source inventory](DONBOT-INVENTORY.md) |
+| Recovery console | [Donbot iDRAC operational verification](DONBOT-IDRAC-CONSOLE.md), deferred |
+| Media cache | [Advanced Jellyfin Caddy cache](JELLYFIN-CADDY-CACHE.md), parked |
 | Optional service | [Home Assistant](HOME-ASSISTANT.md), [home automation companions](HOME-AUTOMATION-INTEGRATIONS.md) |
 
 Completed refactor slices, baseline audit, snapshots and storage/credential

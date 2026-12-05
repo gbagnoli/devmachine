@@ -1,14 +1,17 @@
 # Donbot fresh installation
 
-## Production status — 2026-11-30
+## Production status — 2026-12-05
 
 The operator confirmed AirTrail migration, Joplin sync, Jellyfin playback and
 client reconfiguration, Gokapi, and the fully working Arr stack. Eternal
 Terminal is reachable, sudo access has been finalized, and reboot succeeded.
 
-The remaining Donbot work is the [SABnzbd provider/indexer trial](DONBOT-USENET.md)
-and [advanced Jellyfin caching](JELLYFIN-CADDY-CACHE.md). The steps below record the
-earlier implementation and cutover sequence.
+The operator confirmed the production private UIs work. Next, complete the
+[Magiusstaff cutover](#magiusstaff-syncthing-cutover), including the files and
+Syncthing identity, legacy DNS, Google sign-in, and peer transfer. Then run the
+[SABnzbd provider/indexer trial](DONBOT-USENET.md). Existing Jellyfin playback is
+satisfactory, so [advanced caching](JELLYFIN-CADDY-CACHE.md) is parked.
+The operator will verify [iDRAC recovery](DONBOT-IDRAC-CONSOLE.md) over time.
 
 ## Historical work order — 2026-11-16
 

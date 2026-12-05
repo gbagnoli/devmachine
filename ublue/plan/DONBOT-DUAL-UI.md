@@ -43,12 +43,10 @@ Tailscale disabled and resolver failover before adding more services.
 The production pilot is live. The short Files name redirects to the canonical
 UI, and normal apply preserves the published DNS using the vault's
 `public-addresses` field. Donbot answers restricted DNS over the tailnet.
-Remaining acceptance is a post-cutover browser sign-in without a hosts
-override, a repeat normal apply from the updated release, and the optional
-Clamps tailnet-only resolver for failover.
+A repeat normal apply from the updated image and the optional Clamps tailnet-only
+resolver for failover remain separate checks.
 
 On 2026-11-29 the production policy expanded from Homer and Files to every
 Donbot tailnet-identity UI under the Donbot UI suffix. Live probes verified
 public Google login redirects, the Pi-hole and Gokapi native landing paths,
-and dual-stack split DNS for all twelve UIs. Browser acceptance for the
-expanded set remains pending. Putioarr's RPC has no UI route.
+and dual-stack split DNS for all twelve UIs. The operator confirmed Donbot's production private UI acceptance on 2026-12-05. Putioarr's RPC has no UI route.

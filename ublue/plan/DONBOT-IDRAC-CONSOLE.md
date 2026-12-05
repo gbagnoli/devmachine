@@ -52,5 +52,6 @@ available if Clamps or its internet connection is down.
   access in Scaleway. Verify no temporary BMC credentials remain after cleanup.
   Record live evidence separately from CI results.
 
-Live deployment and acceptance remain open. No provider, DNS or Clamps
-changes have been applied.
+The production deployment is live. On 2026-12-05 the operator confirmed
+browser access to the Donbot login and successful Stop. Further operational
+verification is deferred to the operator over time.

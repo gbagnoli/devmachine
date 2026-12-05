@@ -5856,3 +5856,10 @@ controller and connector, and completed apply. Logind stopped the recovery
 account's user manager after the transient session ended, taking both services
 offline. The supervisor now enables lingering for the dedicated account.
 Recheck service survival after logout and reboot on Clamps.
+
+### 2026-12-05 — Donbot operator acceptance
+
+The operator confirmed Donbot's production private UIs work. The operator
+also reached the Donbot login in the iDRAC browser console and confirmed Stop
+worked. Further iDRAC operational verification is deferred. Current Jellyfin
+playback meets the operator's needs and advanced caching is parked.
