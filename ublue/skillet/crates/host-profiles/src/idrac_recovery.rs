@@ -91,6 +91,35 @@ fn stage_unit<S: ServiceResource + ?Sized, F: FileMutationResource + ?Sized>(
     Ok(())
 }
 
+pub(super) fn dashboard_link(
+    files: &dyn FileReadResource,
+) -> Result<Option<skillet_homer::Link>, ApplyError> {
+    let Some(settings) =
+        files.read_regular_file(Path::new("/etc/skillet/idrac-recovery/web.env"))?
+    else {
+        return Ok(None);
+    };
+    let settings = std::str::from_utf8(&settings)
+        .map_err(|_| ApplyError::FixtureInput("invalid iDRAC recovery settings encoding".into()))?;
+    let hostname = settings
+        .lines()
+        .find_map(|line| line.strip_prefix("RECOVERY_ORIGIN=https://"))
+        .filter(|hostname| !hostname.is_empty())
+        .ok_or_else(|| ApplyError::FixtureInput("missing iDRAC recovery HTTPS origin".into()))?;
+    Ok(Some(skillet_homer::Link {
+        group: skillet_homer::HOME_INFRA,
+        name: "Donbot Recovery".into(),
+        hostname: hostname.into(),
+        path: None,
+        endpoint: None,
+        service_type: None,
+        icon: Some("fas fa-tools"),
+        logo: None,
+        api_version: None,
+        api_key: None,
+    }))
+}
+
 pub(super) fn apply(
     system: &dyn skillet_core::system::SystemResource,
     files: &dyn skillet_core::files::FileResource,

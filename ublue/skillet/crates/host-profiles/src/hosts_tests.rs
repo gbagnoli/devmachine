@@ -1828,6 +1828,9 @@ fn idrac_recovery_stages_only_on_selected_hosts_and_requires_operator_settings()
     super::idrac_recovery::install(&system, &files).unwrap();
     assert!(files.read_file(policy).unwrap().is_some());
     assert!(!system.services.lock().unwrap().contains_key(unit));
+    assert!(super::idrac_recovery::dashboard_link(&files)
+        .unwrap()
+        .is_none());
 
     files
         .ensure_file(
@@ -1838,6 +1841,12 @@ fn idrac_recovery_stages_only_on_selected_hosts_and_requires_operator_settings()
         )
         .unwrap();
     super::idrac_recovery::install(&system, &files).unwrap();
+    let link = super::idrac_recovery::dashboard_link(&files)
+        .unwrap()
+        .unwrap();
+    assert_eq!(link.name, "Donbot Recovery");
+    assert_eq!(link.group, skillet_homer::HOME_INFRA);
+    assert_eq!(link.hostname, "control.example.test");
     assert!(system.services.lock().unwrap().contains_key(unit));
     assert!(files
         .read_file(Path::new("/var/lib/skillet/idrac-recovery/applied"))

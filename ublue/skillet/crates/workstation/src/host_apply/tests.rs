@@ -59,6 +59,14 @@ fn related_credentials_stage_before_full_apply_and_monitoring_is_last() {
         if host == "clamps" {
             assert!(baseline < stage.unwrap());
             assert!(stage.unwrap() < activate.unwrap());
+            assert!(
+                activate.unwrap()
+                    < actions
+                        .events
+                        .iter()
+                        .position(|step| *step == CADDY)
+                        .unwrap()
+            );
         } else {
             assert_eq!((stage, activate), (None, None));
         }

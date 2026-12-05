@@ -198,9 +198,13 @@ pub fn steps(profile: &HostProfile) -> Result<Vec<Step>, PlanError> {
             step: stage,
             requires: vec![readiness],
         });
+        let mut requires = vec![stage];
+        if profile.idrac_recovery {
+            requires.push(Step::Activate(skillet_hosts::idrac_recovery::APPLY_UNIT));
+        }
         nodes.push(Node {
             step: CADDY,
-            requires: vec![stage],
+            requires,
         });
     }
 

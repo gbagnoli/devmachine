@@ -1012,7 +1012,10 @@ fn apply_caddy_host(
     if profile.supports_service("homer") {
         let network = skillet_caddy::private_network(hostname, "homer");
         skillet_podman::ensure_network(system, files, &network)?;
-        let links = dashboard_links(&profile, &sites)?;
+        let mut links = dashboard_links(&profile, &sites)?;
+        if profile.idrac_recovery {
+            links.extend(idrac_recovery::dashboard_link(files)?);
+        }
         skillet_homer::apply(system, files, hostname, &network.unit_name, &links)?;
     }
     if let Some(google) = &sites.google_oauth {

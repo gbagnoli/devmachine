@@ -19,3 +19,7 @@ the connector and Scaleway credentials over encrypted delivery. The host
 installs the delegate's rootless secret from a systemd credential stream and
 uses a host-network cloudflared Quadlet to reach loopback.
 [Operation](../skillet/crates/host-profiles/IDRAC-RECOVERY.md).
+
+Clamps' Homer dashboard links to the configured control origin under Home &
+Infra. It reads the hostname from the generated recovery settings, so the
+link follows production configuration and requires no separate vault entry.
