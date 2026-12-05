@@ -5863,3 +5863,14 @@ The operator confirmed Donbot's production private UIs work. The operator
 also reached the Donbot login in the iDRAC browser console and confirmed Stop
 worked. Further iDRAC operational verification is deferred. Current Jellyfin
 playback meets the operator's needs and advanced caching is parked.
+
+### 2026-12-05 — Joey Raspberry Pi media preparation
+
+Skillet downloaded the official Raspberry Pi Container Host image, verified
+the published SHA-256, and built a Combustion bundle from the published
+`skillet-v0.4.0` ARM64 archive. Both packaged binaries were static AArch64
+ELFs and matched the generated seed checksums. The seed copy fixture verified
+all files and refusal of a wrong label or existing destination. Flash
+refused noninteractive execution. No physical disk was flashed and no Pi was
+booted. Formatting, strict Clippy, workspace tests, ShellCheck and the Joey
+Fedora base repeat-apply check passed.

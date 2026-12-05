@@ -14,6 +14,7 @@ use std::{
 };
 use yaml_serde::Value;
 
+pub mod microos;
 pub mod tpm;
 
 #[derive(Debug, thiserror::Error)]

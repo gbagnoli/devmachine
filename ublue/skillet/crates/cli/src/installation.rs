@@ -7,6 +7,29 @@ use std::path::PathBuf;
 pub(super) enum Commands {
     /// Build a USB-ready live ISO; installation requires confirmation on the server
     Prepare(PrepareArgs),
+    /// Download the stock Joey image and assemble a private Combustion bundle
+    PrepareJoey {
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        ssh_public_key: PathBuf,
+        #[arg(long)]
+        release: String,
+    },
+    /// Copy prepared Combustion inputs to the mounted seed USB
+    CopyCombustion {
+        #[arg(long)]
+        bundle: PathBuf,
+        #[arg(long)]
+        mount: PathBuf,
+    },
+    /// Write a verified Joey image to an explicitly confirmed whole disk
+    FlashJoey {
+        #[arg(long)]
+        bundle: PathBuf,
+        #[arg(long)]
+        disk: PathBuf,
+    },
     /// Enroll the approved signing-authority transition on a fresh installed root
     TpmBootstrap {
         #[arg(long)]
@@ -44,7 +67,30 @@ pub(super) struct PrepareArgs {
     mok_certificate: Option<PathBuf>,
 }
 pub(super) fn dispatch(command: Commands) -> Result<()> {
+    use skillet_workstation::installation::microos;
     match command {
+        Commands::PrepareJoey {
+            output,
+            ssh_public_key,
+            release,
+        } => {
+            let source = super::workspace_root()?.join("../microos");
+            microos::prepare(
+                &source,
+                &std::path::absolute(output)?,
+                &ssh_public_key,
+                &release,
+            )?;
+            Ok(())
+        }
+        Commands::CopyCombustion { bundle, mount } => {
+            microos::copy_combustion(&bundle.join("media"), &mount)?;
+            Ok(())
+        }
+        Commands::FlashJoey { bundle, disk } => {
+            microos::flash(&bundle.join("media"), &disk)?;
+            Ok(())
+        }
         Commands::Prepare(args) => prepare(&args),
         Commands::TpmBootstrap { certificate } => {
             let verified = skillet_workstation::installation::tpm::bootstrap(&certificate)?;

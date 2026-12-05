@@ -98,8 +98,9 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    - Owned DNS/token/node cleanup passes. Keep the VM for iteration if useful,
      then recreate once to prove fresh provisioning; record unavailable checks honestly.
 
-5. **Raspberry Pi 5 rehearsal:** boot the official aarch64 image from spare
-   media with the production NVMe preserved. Check EEPROM/PCIe/NVMe boot, wired
+5. **Raspberry Pi 5 rehearsal:** use the [Joey media commands](../microos/README.md#prepare-and-flash-raspberry-pi-media-with-skillet) to download and verify
+   the official aarch64 image, populate the seed USB, and flash a confirmed
+   spare boot disk. Boot with the production NVMe preserved. Check EEPROM/PCIe/NVMe boot, wired
    Ethernet, storage layout and service image pulls on ARM64. Keep the VM and
    physical disk selections separate. Confirm Syncthing folders/ACLs, Pi-hole
    settings, private monitoring/UI needs, account mapping, snapshot retention,
