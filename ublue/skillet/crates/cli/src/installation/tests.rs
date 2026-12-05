@@ -44,3 +44,29 @@ fn physical_and_vm_help_remain_available() {
         );
     }
 }
+
+#[test]
+fn combustion_copy_requires_exactly_one_target() {
+    let base = [
+        "skillet",
+        "install",
+        "copy-combustion",
+        "--bundle",
+        "/bundle",
+    ];
+    assert!(Args::try_parse_from(base).is_err());
+    for (flag, path) in [
+        ("--mount", "/mnt/seed"),
+        ("--disk", "/dev/sda"),
+        ("--disk", "/dev/disk/by-label/SEED"),
+    ] {
+        assert!(Args::try_parse_from(base.into_iter().chain([flag, path])).is_ok());
+    }
+    assert!(Args::try_parse_from(base.into_iter().chain([
+        "--mount",
+        "/mnt/seed",
+        "--disk",
+        "/dev/sda"
+    ]))
+    .is_err());
+}

@@ -5874,3 +5874,9 @@ all files and refusal of a wrong label or existing destination. Flash
 refused noninteractive execution. No physical disk was flashed and no Pi was
 booted. Formatting, strict Clippy, workspace tests, ShellCheck and the Joey
 Fedora base repeat-apply check passed.
+
+The Combustion copy command also accepts a confirmed block device for ext4
+formatting, temporary mount, copy and unmount. CLI tests covered both target
+modes and rejected missing or conflicting target flags. Formatting, strict
+Clippy, all-target workspace tests and Joey/Fedora base integration passed.
+The format-and-mount sequence remains unverified on physical media.

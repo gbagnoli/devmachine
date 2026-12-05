@@ -134,6 +134,10 @@ pub fn copy_combustion(media: &Path, mount: &Path) -> Result<()> {
             "target must be the mountpoint of a filesystem labelled combustion",
         ));
     }
+    copy_seed(media, &mount)
+}
+
+fn copy_seed(media: &Path, mount: &Path) -> Result<()> {
     let destination = mount.join("combustion");
     fs::create_dir(&destination)?;
     for name in INPUTS.into_iter().chain(["SHA256SUMS"]) {
@@ -145,18 +149,86 @@ pub fn copy_combustion(media: &Path, mount: &Path) -> Result<()> {
         output.sync_all()?;
     }
     File::open(&destination)?.sync_all()?;
-    File::open(&mount)?.sync_all()?;
+    File::open(mount)?.sync_all()?;
     Ok(())
 }
 
-pub fn flash(media: &Path, disk: &Path) -> Result<()> {
-    if !io::stdin().is_terminal() {
-        return Err(invalid("flashing requires interactive disk confirmation"));
+pub fn format_combustion(media: &Path, disk: &Path) -> Result<()> {
+    if !matches!(
+        disk.parent().and_then(Path::to_str),
+        Some("/dev" | "/dev/disk/by-id" | "/dev/disk/by-label")
+    ) {
+        return Err(invalid(
+            "select a device under /dev, /dev/disk/by-id or /dev/disk/by-label",
+        ));
     }
+    let seed = media.join("combustion");
+    for name in INPUTS.into_iter().chain(["SHA256SUMS"]) {
+        if !fs::symlink_metadata(seed.join(name))?.is_file() {
+            return Err(invalid(format!(
+                "Combustion input is not a regular file: {name}"
+            )));
+        }
+    }
+    let mut verify = Command::new("sha256sum");
+    verify
+        .current_dir(&seed)
+        .args(["--strict", "--check", "SHA256SUMS"]);
+    run(verify, "verify Combustion binary checksums")?;
+
+    let (device, target) = confirm_device(disk, &["disk", "part"])?;
+    let mount = tempfile::tempdir()?;
+    // mke2fs performs its own in-use check. Release our preflight claim so
+    // it can open the same device, and never override its mounted-device guard.
+    drop(target);
+    let mut format = Command::new("mkfs.ext4");
+    format
+        .args(["-F", "-L", "combustion"])
+        .arg(&device)
+        .stdin(Stdio::null());
+    run(format, "format Combustion USB")?;
+    let mut attach = Command::new("mount");
+    attach
+        .args(["-t", "ext4", "-o", "nosuid,nodev,noexec"])
+        .arg(&device)
+        .arg(mount.path());
+    run(attach, "mount Combustion USB")?;
+    let copied = copy_seed(media, mount.path());
+    let mut detach = Command::new("umount");
+    detach.arg(mount.path());
+    if let Err(error) = run(detach, "unmount Combustion USB") {
+        let path = mount.keep();
+        return Err(invalid(format!(
+            "USB is still mounted at {}: {error}",
+            path.display()
+        )));
+    }
+    copied
+}
+
+pub fn flash(media: &Path, disk: &Path) -> Result<()> {
     if disk.parent() != Some(Path::new("/dev/disk/by-id")) {
         return Err(invalid(
             "select a whole disk using its /dev/disk/by-id path",
         ));
+    }
+    let image = checked_image(media)?;
+    let (_, target) = confirm_device(disk, &["disk"])?;
+    let status = Command::new("xz")
+        .args(["-dc"])
+        .stdin(Stdio::from(image))
+        .stdout(Stdio::from(target.try_clone()?))
+        .status()?;
+    if !status.success() {
+        return Err(invalid("image write failed; the target may be incomplete"));
+    }
+    target.sync_all()?;
+    Ok(())
+}
+
+fn confirm_device(disk: &Path, allowed_types: &[&str]) -> Result<(std::path::PathBuf, File)> {
+    if !io::stdin().is_terminal() {
+        return Err(invalid("writing a disk requires interactive confirmation"));
     }
     let device = fs::canonicalize(disk)?;
     let metadata = fs::metadata(&device)?;
@@ -167,8 +239,12 @@ pub fn flash(media: &Path, disk: &Path) -> Result<()> {
         .args(["--nodeps", "--noheadings", "--output", "TYPE"])
         .arg(&device)
         .output()?;
-    if !details.status.success() || String::from_utf8_lossy(&details.stdout).trim() != "disk" {
-        return Err(invalid("selected path is not a whole disk"));
+    if !details.status.success()
+        || !allowed_types.contains(&String::from_utf8_lossy(&details.stdout).trim())
+    {
+        return Err(invalid(
+            "selected device type is not supported for this operation",
+        ));
     }
     let mut details = Command::new("lsblk");
     details
@@ -177,7 +253,6 @@ pub fn flash(media: &Path, disk: &Path) -> Result<()> {
     if !details.status()?.success() {
         return Err(invalid("could not display the target disk"));
     }
-    let image = checked_image(media)?;
     let name = device
         .file_name()
         .and_then(|value| value.to_str())
@@ -204,14 +279,5 @@ pub fn flash(media: &Path, disk: &Path) -> Result<()> {
     if !opened.file_type().is_block_device() || opened.rdev() != metadata.rdev() {
         return Err(invalid("the selected disk changed before opening it"));
     }
-    let status = Command::new("xz")
-        .args(["-dc"])
-        .stdin(Stdio::from(image))
-        .stdout(Stdio::from(target.try_clone()?))
-        .status()?;
-    if !status.success() {
-        return Err(invalid("image write failed; the target may be incomplete"));
-    }
-    target.sync_all()?;
-    Ok(())
+    Ok((device, target))
 }

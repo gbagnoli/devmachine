@@ -76,3 +76,14 @@ The flash takes the disk exclusively and verifies the image checksum again.
 The workstation commands need `ssh-keygen`, `tar`, `findmnt`, `lsblk` and
 `xz` as applicable. Connect the two prepared media and wired Ethernet to
 the Pi and follow the base checks above.
+
+To create the seed filesystem and populate it in one step, use `--disk`
+instead of `--mount`. This **erases** the confirmed device. Unmount existing
+partitions first. Use a whole-disk path such as `/dev/sda`, or a path under
+`/dev/disk/by-label/` or `/dev/disk/by-id/`. A path to an existing partition
+formats that partition. Skillet mounts the new ext4 filesystem temporarily
+and unmounts it after copying.
+
+```bash
+sudo target/x86_64-unknown-linux-musl/release/skillet install copy-combustion --bundle "$bundle" --disk /dev/sda
+```

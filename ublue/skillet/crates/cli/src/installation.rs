@@ -16,12 +16,14 @@ pub(super) enum Commands {
         #[arg(long)]
         release: String,
     },
-    /// Copy prepared Combustion inputs to the mounted seed USB
+    /// Copy Combustion inputs to a mounted USB or format and populate a selected device
     CopyCombustion {
         #[arg(long)]
         bundle: PathBuf,
-        #[arg(long)]
-        mount: PathBuf,
+        #[arg(long, required_unless_present = "disk", conflicts_with = "disk")]
+        mount: Option<PathBuf>,
+        #[arg(long, required_unless_present = "mount", conflicts_with = "mount")]
+        disk: Option<PathBuf>,
     },
     /// Write a verified Joey image to an explicitly confirmed whole disk
     FlashJoey {
@@ -83,8 +85,17 @@ pub(super) fn dispatch(command: Commands) -> Result<()> {
             )?;
             Ok(())
         }
-        Commands::CopyCombustion { bundle, mount } => {
-            microos::copy_combustion(&bundle.join("media"), &mount)?;
+        Commands::CopyCombustion {
+            bundle,
+            mount,
+            disk,
+        } => {
+            let media = bundle.join("media");
+            if let Some(disk) = disk {
+                microos::format_combustion(&media, &disk)?;
+            } else if let Some(mount) = mount {
+                microos::copy_combustion(&media, &mount)?;
+            }
             Ok(())
         }
         Commands::FlashJoey { bundle, disk } => {
