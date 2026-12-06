@@ -1,11 +1,24 @@
-# Joey: Raspberry Pi 5 and MicroOS rehearsal
+# Joey Raspberry Pi 5 migration
 
-Status (2026-12-02). Reuse Boxy's Raspberry Pi 5 with its NVMe HAT. Rehearse
-Joey on stock openSUSE MicroOS with Skillet on top, while Boxy stays in
-production. Combustion successfully prepared Joey's base configuration on stock
+The current hardware rehearsal uses Fedora CoreOS on the spare NVMe. Fedora
+Server has booted on this Pi with working USB and Ethernet. The first CoreOS
+boot reached login, but RP1 could not bind with the supplied device tree.
+The spare NVMe now has the Pi 5 DTBs for its installed kernel.
+
+1. Boot the spare NVMe and verify RP1 binding, USB input, wired DHCP and SSH.
+   Keep the Fedora Server microSD as recovery media and preserve Boxy's disk.
+2. If the handoff works, keep the selected Pi DTB with its matching OSTree
+   deployment. Prove a boot into a different kernel and a rollback before
+   enabling unattended updates. Then test the full Joey Ignition and Skillet
+   configuration on spare media.
+
+## MicroOS rehearsal
+
+The MicroOS steps below are parked during the CoreOS hardware test.
+Combustion successfully prepared Joey's base configuration on stock
 MicroOS in QEMU on x86_64 and aarch64. The x86_64 VM also passed the Pi-hole DNS
-and reboot checks. Full Joey provisioning and the physical aarch64 boot remain
-pending.
+and reboot checks. On the Pi, MicroOS booted from microSD without applying the
+Combustion seed. The stock NVMe boot stalled.
 
 The Joey host profile and binary exist. The existing uCore image and Butane
 describe the earlier Fedora VM path. Boxy's live inventory confirms NVMe boot,

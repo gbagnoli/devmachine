@@ -5880,3 +5880,19 @@ formatting, temporary mount, copy and unmount. CLI tests covered both target
 modes and rejected missing or conflicting target flags. Formatting, strict
 Clippy, all-target workspace tests and Joey/Fedora base integration passed.
 The format-and-mount sequence remains unverified on physical media.
+
+### 2026-12-06 — Joey CoreOS device-tree handoff preparation
+
+Fedora Server on the rescue microSD recognized the Raspberry Pi 5 RP1 PCI
+device and brought up the wired interface. The spare NVMe's Fedora CoreOS
+45.20261118.3.1 reached login on kernel `7.3.4-300.fc45.aarch64` but logged
+`Missing of_node for device` from the RP1 driver. Neither USB nor wired
+Ethernet was usable in that boot.
+
+The signed Fedora kernel RPM supplied two Pi 5 DTBs with the RP1 PCI endpoint
+node absent from the firmware trees used in the initial setup. From the
+rescue boot, the staging helper checked the installed BLS kernel and copied
+both DTBs to the spare NVMe ESP's `dtb/broadcom/` directory. Byte comparison
+and repeat staging passed, and the spare disk's partitions were unmounted.
+The post-change hardware boot, fresh installation and deployment-specific
+update/rollback checks are pending.
