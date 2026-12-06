@@ -6,13 +6,13 @@ boot reached login, but RP1 could not bind with the supplied device tree.
 With the Pi 5 DTBs for the installed kernel, the operator confirmed a CoreOS
 boot with working wired SSH and USB keyboard input.
 
-1. Build the ARM64 `ucore-joey-pi5` image. Its recipe restores both Pi 5 DTBs
-   from the signed RPM matching the image kernel. Inspect the Pi's live
-   device-tree compatibility to select its board variant. Fedora GRUB
-   reads the per-entry `devicetree` field, so select a single DTB through
-   OSTree's kernel-adjacent `devicetree` file for the hardware image.
-   Prove wired SSH and USB keyboard input after booting a different kernel
-   and again after rollback, before enabling unattended updates.
+1. Publish the ARM64 `ucore-joey-pi5` image and verify its signature and
+   kernel-adjacent `devicetree` file. The build selects Joey's confirmed
+   `raspberrypi,5-model-b` board from the signed RPM matching the image kernel.
+   Verify that OSTree writes the corresponding `devicetree` field and GRUB
+   loads it. On the spare NVMe, prove wired SSH and USB input after
+   booting a different kernel and again after rollback. Use the rescue
+   microSD to recover if the per-deployment handoff fails.
 2. Test the full Joey Ignition and Skillet configuration on spare media.
    Keep the Fedora Server microSD as recovery media and preserve Boxy's disk.
 

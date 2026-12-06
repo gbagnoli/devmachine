@@ -5901,10 +5901,12 @@ operator retried. Both staged DTBs declare both RP1 USB controllers enabled
 in host mode. The fresh installation and deployment-specific update and
 rollback checks remain pending.
 
-The `ucore-joey-pi5` recipe adds an ARM64 CI build and restores both Pi 5
-DTBs for its exact kernel. The upstream stable image provides ARM64. Local
-YAML parsing, actionlint, Bash syntax and ShellCheck passed. Reviewing the
-GRUB source RPM for the installed CoreOS release confirmed that `blscfg`
-reads `devicetree`; OSTree emits `fdtdir` when given an entire DTB directory.
-The image build in hosted CI and per-entry DTB handoff on Joey remain
-unverified.
+The `ucore-joey-pi5` recipe adds an ARM64 CI build. The operator confirmed
+`raspberrypi,5-model-b` on Joey. An extraction fixture used the signed Fedora
+Koji kernel RPM and produced the same device tree as the working spare NVMe.
+The GRUB source RPM for the installed CoreOS release confirmed that `blscfg`
+reads `devicetree`. A temporary OSTree sysroot generated per-entry paths for
+two kernels and preserved each pairing after reordering the deployments.
+YAML parsing, pinned-container actionlint, Bash syntax and ShellCheck passed.
+Hosted image publication and the GRUB handoff, update and rollback on Joey
+remain pending.
