@@ -5894,5 +5894,9 @@ node absent from the firmware trees used in the initial setup. From the
 rescue boot, the staging helper checked the installed BLS kernel and copied
 both DTBs to the spare NVMe ESP's `dtb/broadcom/` directory. Byte comparison
 and repeat staging passed, and the spare disk's partitions were unmounted.
-The post-change hardware boot, fresh installation and deployment-specific
-update/rollback checks are pending.
+
+The operator then booted the spare NVMe and logged in as `core` over wired
+SSH. The USB keyboard remained unresponsive. Both staged DTBs declare both
+RP1 USB controllers enabled in host mode. Direct inspection of controller
+binding and keyboard enumeration, fresh installation, and deployment-specific
+update/rollback remain pending.

@@ -3,10 +3,13 @@
 The current hardware rehearsal uses Fedora CoreOS on the spare NVMe. Fedora
 Server has booted on this Pi with working USB and Ethernet. The first CoreOS
 boot reached login, but RP1 could not bind with the supplied device tree.
-The spare NVMe now has the Pi 5 DTBs for its installed kernel.
+With the Pi 5 DTBs for the installed kernel, CoreOS boots and SSH works over
+wired Ethernet. The USB keyboard still needs investigation.
 
-1. Boot the spare NVMe and verify RP1 binding, USB input, wired DHCP and SSH.
-   Keep the Fedora Server microSD as recovery media and preserve Boxy's disk.
+1. Verify RP1 binding and wired DHCP in the running deployment. Determine
+   whether the USB controllers and keyboard enumerate, then verify console
+   input. Keep the Fedora Server microSD as recovery media and preserve Boxy's
+   disk.
 2. If the handoff works, keep the selected Pi DTB with its matching OSTree
    deployment. Prove a boot into a different kernel and a rollback before
    enabling unattended updates. Then test the full Joey Ignition and Skillet
