@@ -5900,3 +5900,11 @@ SSH. The keyboard appeared unresponsive initially and worked when the
 operator retried. Both staged DTBs declare both RP1 USB controllers enabled
 in host mode. The fresh installation and deployment-specific update and
 rollback checks remain pending.
+
+The `ucore-joey-pi5` recipe adds an ARM64 CI build and restores both Pi 5
+DTBs for its exact kernel. The upstream stable image provides ARM64. Local
+YAML parsing, actionlint, Bash syntax and ShellCheck passed. Reviewing the
+GRUB source RPM for the installed CoreOS release confirmed that `blscfg`
+reads `devicetree`; OSTree emits `fdtdir` when given an entire DTB directory.
+The image build in hosted CI and per-entry DTB handoff on Joey remain
+unverified.
