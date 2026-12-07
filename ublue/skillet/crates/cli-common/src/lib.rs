@@ -15,6 +15,7 @@ pub mod hosts;
 pub mod unifi_runtime;
 pub use skillet_kexec as kexec;
 mod metrics;
+pub mod promotion;
 pub mod version;
 pub use metrics::{run_metrics, MetricsCommands};
 pub mod airtrail_runtime;
@@ -199,6 +200,7 @@ where
         &CredentialInputs,
     ) -> Result<(), String>,
 {
+    promotion::exec_selected(&format!("skillet-{hostname}"))?;
     let matches = host_command(hostname).get_matches();
     let args = HostArgs::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
 

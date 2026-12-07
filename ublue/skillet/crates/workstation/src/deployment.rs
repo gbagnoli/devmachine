@@ -1,4 +1,5 @@
 //! Verified host identity, authoritative image versions and temporary remote apply.
+use skillet_cli_common::promotion::{self, BIN_DIR, IMAGE_ANCESTRY, SELECTION, STATE_DIR};
 use skillet_vm::{
     artifacts,
     transport::{GuestCommand, GuestTransport},
@@ -288,6 +289,7 @@ pub struct TemporaryRunner {
     upload: String,
     token: String,
     generic_version: String,
+    promotion: Option<Promotion>,
 }
 
 impl TemporaryRunner {
@@ -316,49 +318,88 @@ pub fn stage_temporary_runner(
     guest: &impl GuestTransport,
     force: bool,
 ) -> Result<TemporaryRunner> {
+    stage_apply_runner(host, workspace, guest, force, false)
+}
+
+pub fn stage_apply_runner(
+    host: &str,
+    workspace: &Path,
+    guest: &impl GuestTransport,
+    force: bool,
+    promote: bool,
+) -> Result<TemporaryRunner> {
     verify_host(host, guest)?;
+    let target = match run_checked(guest, "uname", &["-m"], None)?.as_slice() {
+        b"x86_64\n" => "x86_64-unknown-linux-musl",
+        b"aarch64\n" => "aarch64-unknown-linux-musl",
+        _ => return Err(VmError::Invalid("unsupported Skillet guest architecture".into()).into()),
+    };
+    let revision = if promote {
+        promotion_revision(workspace, guest)?
+    } else {
+        None
+    };
+    let caller = format!("skillet-{host}");
+    let mut packages = vec!["skillet"];
+    if revision.is_some() {
+        packages.push(&caller);
+    }
     let built = artifacts::build(&artifacts::BuildRequest {
         workspace,
-        packages: &["skillet"],
-        target: "x86_64-unknown-linux-musl",
+        packages: &packages,
+        target,
         profile: "release",
     })?;
     let binary = built
         .get("skillet")
         .ok_or_else(|| VmError::Invalid("missing generic apply artifact".into()))?;
-    let generic_version = artifacts::binary_version(binary)?;
-    let token = uuid::Uuid::new_v4().simple().to_string();
-    let path = format!("/var/usrlocal/bin/.skillet-remote-apply-{token}");
-    let upload = format!("/var/tmp/skillet-remote-apply-{token}.upload");
-    acquire_apply_lock(guest, force)?;
-    let staged = cleanup_orphaned_overrides(guest)
-        .and_then(|()| stage_one(guest, binary, &upload, &path))
-        .and_then(|()| verify_staged(guest, binary, &path, &generic_version))
-        .and_then(|()| publish_runner_motd(guest, &generic_version));
-    match staged {
-        Ok(()) => Ok(TemporaryRunner {
-            host: host.into(),
-            path,
-            upload,
-            token,
-            generic_version,
-        }),
-        Err(error) => {
-            let cleanup = run_sudo(guest, &["rm", "-f", &path, &upload], None);
-            if let Err(cleanup_error) = cleanup {
-                return Err(VmError::Invalid(format!(
-                    "temporary runner staging failed ({error}); cleanup also failed ({cleanup_error}), leaving the remote apply lock in place"
-                ))
-                .into());
-            }
-            release_apply_lock(guest).map_err(|cleanup_error| {
-                VmError::Invalid(format!(
-                    "temporary runner staging failed ({error}); could not release the remote apply lock ({cleanup_error})"
-                ))
-            })?;
-            Err(error)
+    if let Some(revision) = &revision {
+        if clean_revision(workspace)? != *revision {
+            return Err(VmError::Invalid(
+                "workstation source changed during the promotion build".into(),
+            )
+            .into());
         }
     }
+    let token = uuid::Uuid::new_v4().simple().to_string();
+    let mut runner = TemporaryRunner {
+        host: host.into(),
+        path: format!("/var/usrlocal/bin/.skillet-remote-apply-{token}"),
+        upload: format!("/var/tmp/skillet-remote-apply-{token}.upload"),
+        token,
+        generic_version: String::new(),
+        promotion: None,
+    };
+    acquire_apply_lock(guest, force)?;
+    let staged = (|| {
+        cleanup_orphaned_overrides(guest)?;
+        stage_one(guest, binary, &runner.upload, &runner.path)?;
+        runner.generic_version = staged_version(guest, binary, &runner.path)?;
+        if let Some(revision) = revision {
+            let caller_binary = built
+                .get(&caller)
+                .ok_or_else(|| VmError::Invalid("missing host promotion artifact".into()))?;
+            stage_promotion(guest, &mut runner, binary, caller_binary, revision)?;
+        }
+        publish_runner_motd(guest, &runner.generic_version)
+    })();
+    if let Err(error) = staged {
+        let cleanup = (|| {
+            if let Some(promotion) = &runner.promotion {
+                discard_promotion(guest, host, &promotion.generation)?;
+            }
+            run_sudo(guest, &["rm", "-f", &runner.path, &runner.upload], None)?;
+            release_apply_lock(guest)
+        })();
+        if let Err(cleanup_error) = cleanup {
+            return Err(VmError::Invalid(format!(
+                "temporary runner staging failed ({error}); cleanup also failed ({cleanup_error})"
+            ))
+            .into());
+        }
+        return Err(error);
+    }
+    Ok(runner)
 }
 
 fn override_unit(path: &str) -> Option<&str> {
@@ -444,6 +485,235 @@ fn cleanup_orphaned_overrides(guest: &impl GuestTransport) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug)]
+struct Promotion {
+    revision: String,
+    generation: String,
+}
+impl Promotion {
+    fn directory(&self) -> String {
+        format!("{BIN_DIR}/.skillet-promotion-{}", self.generation)
+    }
+}
+
+fn stage_promotion(
+    guest: &impl GuestTransport,
+    runner: &mut TemporaryRunner,
+    binary: &Path,
+    caller_binary: &Path,
+    revision: String,
+) -> Result<()> {
+    let caller = format!("skillet-{}", runner.host);
+    let version = runner
+        .generic_version
+        .strip_prefix("skillet ")
+        .filter(|version| version.ends_with(&format!("+git.{}", &revision[..12])))
+        .ok_or_else(|| {
+            VmError::Invalid(
+                "promotion needs a matching clean build; use --no-promote for a temporary apply"
+                    .into(),
+            )
+        })?;
+    let caller_version = format!("{caller} {version}");
+    let ancestry = run_sudo(guest, &[&runner.path, "--image-build-ancestry"], None)?;
+    if ancestry.split(|&byte| byte == b'\n').next() != Some(revision.as_bytes()) {
+        return Err(
+            VmError::Invalid("staged binary reports an unexpected full revision".into()).into(),
+        );
+    }
+    let promotion = Promotion {
+        revision,
+        generation: runner.token.clone(),
+    };
+    let directory = promotion.directory();
+    run_sudo(
+        guest,
+        &[
+            "install", "-d", "-o", "0", "-g", "0", "-m", "0755", STATE_DIR,
+        ],
+        None,
+    )?;
+    run_sudo(guest, &["mkdir", "-m", "0755", &directory], None)?;
+    runner.promotion = Some(promotion);
+    let generic_path = format!("{directory}/skillet");
+    let caller_path = format!("{directory}/{caller}");
+    run_sudo(
+        guest,
+        &[
+            "install",
+            "-o",
+            "0",
+            "-g",
+            "0",
+            "-m",
+            "0755",
+            &runner.path,
+            &generic_path,
+        ],
+        None,
+    )?;
+    stage_one(guest, caller_binary, &runner.upload, &caller_path)?;
+    run_sudo(guest, &["chmod", "0755", &caller_path], None)?;
+    run_sudo(guest, &["restorecon", "-RF", &directory], None)?;
+    verify_staged(guest, binary, &generic_path, &runner.generic_version)?;
+    verify_staged(guest, caller_binary, &caller_path, &caller_version)?;
+    run_sudo(
+        guest,
+        &["sync", &generic_path, &caller_path, &directory, BIN_DIR],
+        None,
+    )?;
+    Ok(())
+}
+
+fn clean_revision(workspace: &Path) -> Result<String> {
+    let git = |args: &[&str]| -> Result<String> {
+        let output = std::process::Command::new("git")
+            .current_dir(workspace)
+            .args(args)
+            .output()
+            .map_err(VmError::from)?;
+        if !output.status.success() {
+            return Err(VmError::Invalid("could not read promotion source revision".into()).into());
+        }
+        String::from_utf8(output.stdout)
+            .map_err(|_| VmError::Invalid("invalid Git output".into()).into())
+    };
+    if !git(&["status", "--porcelain", "--untracked-files=normal"])?.is_empty() {
+        return Err(VmError::Invalid(
+            "promotion requires a clean checkout; use --no-promote for a temporary apply".into(),
+        )
+        .into());
+    }
+    let revision = git(&["rev-parse", "HEAD"])?.trim().to_owned();
+    if !promotion::valid_hex(&revision, 40) {
+        return Err(VmError::Invalid("promotion requires a full Git commit".into()).into());
+    }
+    Ok(revision)
+}
+
+fn promotion_revision(workspace: &Path, guest: &impl GuestTransport) -> Result<Option<String>> {
+    let output = guest.execute(
+        &GuestCommand {
+            program: "test",
+            arguments: &["-f", IMAGE_ANCESTRY],
+        },
+        None,
+    )?;
+    match output.status.code() {
+        Some(1) => {
+            eprintln!("This image does not support persistent promotion yet; applying with a temporary runner.");
+            return Ok(None);
+        }
+        Some(0) => {}
+        _ => return Err(VmError::Invalid("could not check image promotion support".into()).into()),
+    }
+    let ancestry = run_checked(guest, "cat", &[IMAGE_ANCESTRY], None)?;
+    let ancestry = std::str::from_utf8(&ancestry)
+        .map_err(|_| VmError::Invalid("invalid image ancestry".into()))?;
+    if ancestry
+        .lines()
+        .next()
+        .is_none_or(|commit| !promotion::valid_hex(commit, 40))
+    {
+        return Err(VmError::Invalid("invalid image ancestry".into()).into());
+    }
+    let revision = clean_revision(workspace)?;
+    if promotion::contains_revision(ancestry, &revision) {
+        println!("The booted image already contains this workstation commit");
+        return Ok(None);
+    }
+    Ok(Some(revision))
+}
+
+fn discard_promotion(guest: &impl GuestTransport, host: &str, generation: &str) -> Result<()> {
+    run_sudo(
+        guest,
+        &[
+            "rm",
+            "-f",
+            "--",
+            &format!("{STATE_DIR}/pending-{generation}"),
+        ],
+        None,
+    )?;
+    let directory = format!("{BIN_DIR}/.skillet-promotion-{generation}");
+    run_sudo(
+        guest,
+        &[
+            "rm",
+            "-f",
+            "--",
+            &format!("{directory}/skillet"),
+            &format!("{directory}/skillet-{host}"),
+        ],
+        None,
+    )?;
+    run_sudo(guest, &["rmdir", "--", &directory], None)?;
+    Ok(())
+}
+
+fn selected_generation(guest: &impl GuestTransport) -> Result<Option<String>> {
+    let exists = privileged_output(guest, &["test", "-f", SELECTION])?;
+    if exists.status.code() == Some(1) {
+        return Ok(None);
+    }
+    if !exists.status.success() {
+        return Err(VmError::Invalid("could not inspect the current promotion".into()).into());
+    }
+    let bytes = run_sudo(guest, &["cat", SELECTION], None)?;
+    let selection = std::str::from_utf8(&bytes)
+        .map_err(|_| VmError::Invalid("invalid current promotion".into()))?;
+    let (_, generation, _) = promotion::parse_selection(selection)
+        .ok_or_else(|| VmError::Invalid("invalid current promotion".into()))?;
+    Ok(Some(generation.to_owned()))
+}
+
+pub fn select_promotion(runner: &mut TemporaryRunner, guest: &impl GuestTransport) -> Result<bool> {
+    let Some(promotion) = runner.promotion.as_ref() else {
+        return Ok(false);
+    };
+    let old = selected_generation(guest)?;
+    let pending = format!("{STATE_DIR}/pending-{}", promotion.generation);
+    let payload = format!(
+        "{} {} {}\n",
+        promotion.revision, promotion.generation, runner.host
+    );
+    run_sudo(guest, &["tee", &pending], Some(payload.as_bytes()))?;
+    run_sudo(guest, &["chmod", "0644", &pending], None)?;
+    run_sudo(guest, &["sync", &pending], None)?;
+    // A disconnected SSH session can hide a successful rename. Keep the pair
+    // intact once publication has been attempted, even on an ambiguous error.
+    runner.promotion.take();
+    run_sudo(guest, &["mv", "-T", "--", &pending, SELECTION], None)?;
+    run_sudo(guest, &["sync", STATE_DIR], None)?;
+    if let Some(old) = old {
+        discard_promotion(guest, &runner.host, &old)?;
+    }
+    Ok(true)
+}
+
+pub fn rollback_promotion(host: &str, guest: &impl GuestTransport, force: bool) -> Result<()> {
+    acquire_apply_lock(guest, force)?;
+    let result = (|| {
+        let old = selected_generation(guest);
+        if matches!(old, Ok(None)) {
+            return Ok(());
+        }
+        run_sudo(guest, &["rm", "-f", "--", SELECTION], None)?;
+        run_sudo(guest, &["sync", STATE_DIR], None)?;
+        match old {
+            Ok(Some(old)) => discard_promotion(guest, host, &old)?,
+            Ok(None) => {}
+            Err(error) => eprintln!(
+                "Rolled back the selection and retained unverified promotion files: {error}"
+            ),
+        }
+        Ok(())
+    })();
+    let cleanup = release_apply_lock(guest);
+    result.and(cleanup)
+}
+
 fn stage_one(guest: &impl GuestTransport, binary: &Path, upload: &str, path: &str) -> Result<()> {
     guest.upload(binary, upload)?;
     run_sudo(
@@ -462,6 +732,13 @@ fn verify_staged(
     path: &str,
     expected_version: &str,
 ) -> Result<()> {
+    if staged_version(guest, binary, path)? != expected_version {
+        return Err(VmError::Invalid("staged binary reports an unexpected version".into()).into());
+    }
+    Ok(())
+}
+
+fn staged_version(guest: &impl GuestTransport, binary: &Path, path: &str) -> Result<String> {
     let expected_hash = skillet_vm::delivery::sha256(binary)?;
     let hash = run_sudo(guest, &["sha256sum", path], None)?;
     let actual_hash = std::str::from_utf8(&hash)
@@ -474,13 +751,7 @@ fn verify_staged(
         );
     }
     let version = run_sudo(guest, &[path, "--version"], None)?;
-    if artifacts::version_text(&version)? != expected_version {
-        return Err(VmError::Invalid(
-            "temporary apply binary reports an unexpected version".into(),
-        )
-        .into());
-    }
-    Ok(())
+    Ok(artifacts::version_text(&version)?)
 }
 
 fn publish_runner_motd(guest: &impl GuestTransport, version: &str) -> Result<()> {
@@ -529,6 +800,9 @@ pub fn cleanup_temporary_runner(
     run_sudo(guest, &remove, None)?;
     run_sudo(guest, &["systemctl", "daemon-reload"], None)?;
     run_sudo(guest, &["rm", "-f", &runner.path, &runner.upload], None)?;
+    if let Some(promotion) = &runner.promotion {
+        discard_promotion(guest, &runner.host, &promotion.generation)?;
+    }
     release_apply_lock(guest)?;
     Ok(())
 }

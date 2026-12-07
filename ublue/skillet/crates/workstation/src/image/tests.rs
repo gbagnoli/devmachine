@@ -18,7 +18,15 @@ fn rendering_is_deterministic_public_and_allowlisted() {
     let bytes = binary();
     let files = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
     let again = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
-    assert_eq!(files.len(), 26);
+    assert_eq!(files.len(), 27);
+    let ancestry = files
+        .iter()
+        .find(|file| {
+            file.path == skillet_cli_common::promotion::IMAGE_ANCESTRY.trim_start_matches('/')
+        })
+        .unwrap();
+    assert_eq!(ancestry.bytes, format!("{REVISION}\n").as_bytes());
+    assert_eq!(ancestry.mode, 0o644);
     for unit in skillet_homeassistant::companion_backup::image_units() {
         assert!(files
             .iter()

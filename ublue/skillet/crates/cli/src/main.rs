@@ -438,6 +438,12 @@ struct SmokeArgs {
 }
 
 fn main() -> Result<()> {
+    skillet_cli_common::promotion::exec_selected("skillet")?;
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--image-build-ancestry"))
+    {
+        print!("{}", skillet_cli_common::promotion::BUILD_ANCESTRY);
+        return Ok(());
+    }
     let args = Args::parse();
     let subscriber = FmtSubscriber::builder()
         .with_max_level(if args.verbose {

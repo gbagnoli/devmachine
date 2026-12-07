@@ -164,15 +164,15 @@
   placeholders alone cannot establish deployment correctness. Test generated
   runtime commands against the parser of their actual executable; a host binary
   accepting a command does not prove the generic image entry point accepts it.
-- Treat the immutable image binary as the sole authority for persistent guest
-  services. Remote configuration apply must not leave a mutable executable that
-  silently shadows it; any temporary guest execution must be isolated, bounded,
-  and cleaned up on success and failure. Keep bootstrap-only executables clearly
-  separate from normal service entry points. Include transitive initialization and
-  reconciliation helpers and configuration-writing prerequisites in temporary
-  execution scopes. Overriding only the outer process does not change the binaries
-  systemd starts through dependencies; an older prerequisite must not regenerate
-  consumer metadata for a newer transaction.
+- Keep image-owned `/usr/bin` entry points authoritative for runtime binary
+  selection. Default remote apply may promote a verified generic/host pair
+  only after successful activation, using an atomic, root-owned selector and
+  signed image ancestry to retire it. Preserve explicit rollback and the
+  temporary-only path. Keep bootstrap-only executables separate. Include
+  transitive initialization, reconciliation and configuration writers in
+  temporary execution scopes, and remove temporary overrides on success and
+  failure. Overriding one process does not change the binaries systemd starts
+  through its dependencies.
 - Long-running services declare their own boot activation and dependencies.
   Configuration apply must not be their only startup path; verify reboot with
   already converged configuration as well as initial activation.

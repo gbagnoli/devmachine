@@ -21,5 +21,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
+    let ancestry = std::process::Command::new("git")
+        .args(["rev-list", "HEAD"])
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map_or_else(Vec::new, |output| output.stdout);
+    std::fs::write(
+        std::path::Path::new(&std::env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?)
+            .join("promotion-ancestry"),
+        ancestry,
+    )?;
     Ok(())
 }

@@ -9,6 +9,7 @@ workspace = true
 [dependencies]
 skillet_unifi.workspace = true
 skillet_core.workspace = true
+skillet_cli_common.workspace = true
 skillet_btrbk.workspace = true
 skillet_kexec.workspace = true
 skillet_nut.workspace = true

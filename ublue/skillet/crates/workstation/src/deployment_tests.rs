@@ -145,8 +145,9 @@ impl GuestTransport for ActivationGuest {
         ) {
             stdout = self.effective.borrow().as_bytes().to_vec();
         }
-        let failed =
-            self.fail_start && matches!(command.arguments, ["-n", "systemctl", "start", _]);
+        let failed = (self.fail_start
+            && matches!(command.arguments, ["-n", "systemctl", "start", _]))
+            || matches!(command.arguments, ["-n", "test", "-f", SELECTION]);
         Ok(Output {
             status: std::process::ExitStatus::from_raw(i32::from(failed) << 8),
             stdout,
@@ -166,6 +167,7 @@ fn runner() -> TemporaryRunner {
         upload: "/var/usrlocal/bin/fixture-upload".into(),
         token,
         generic_version: "fixture".into(),
+        promotion: None,
     }
 }
 
@@ -426,4 +428,39 @@ fn orphan_recognition_accepts_only_skillet_runtime_override_paths() {
     assert_eq!(override_unit(&path), Some("skillet-apply.service"));
     assert!(override_unit(&path.replace("skillet-apply.service", "sshd.service")).is_none());
     assert!(override_unit(&path.replace("/run/", "/etc/")).is_none());
+}
+
+#[test]
+fn promotion_publishes_one_selector_for_both_binaries_and_detaches_cleanup() {
+    let guest = ActivationGuest::default();
+    let mut runner = runner();
+    let revision = "1234567890abcdef1234567890abcdef12345678";
+    runner.promotion = Some(Promotion {
+        revision: revision.into(),
+        generation: runner.token.clone(),
+    });
+    assert!(select_promotion(&mut runner, &guest).unwrap());
+    assert!(runner.promotion.is_none());
+    let calls = guest.calls.borrow();
+    let publication = calls
+        .iter()
+        .position(|(command, _)| {
+            command.iter().any(|arg| arg == "mv")
+                && command.last().is_some_and(|arg| arg == SELECTION)
+        })
+        .unwrap();
+    let selection = format!("{revision} {} donbot\n", runner.token);
+    assert!(calls[..publication]
+        .iter()
+        .any(|(_, input)| input.as_deref() == Some(selection.as_bytes())));
+    assert!(!calls[..publication]
+        .iter()
+        .any(|(command, _)| command.iter().any(|arg| arg == "mv")));
+}
+
+#[test]
+fn temporary_only_runner_never_publishes_a_selector() {
+    let guest = ActivationGuest::default();
+    assert!(!select_promotion(&mut runner(), &guest).unwrap());
+    assert!(guest.calls.borrow().is_empty());
 }

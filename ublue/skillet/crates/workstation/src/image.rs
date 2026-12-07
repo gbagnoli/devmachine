@@ -63,22 +63,56 @@ pub fn export(
     if caller_version != format!("skillet-{host} {version}") {
         return Err(Error::Revision);
     }
-    let files = render(
+    let ancestry = std::process::Command::new(generic)
+        .arg("--image-build-ancestry")
+        .output()?;
+    if !ancestry.status.success() {
+        return Err(Error::Revision);
+    }
+    let ancestry = std::str::from_utf8(&ancestry.stdout).map_err(|_| Error::Revision)?;
+    if ancestry.lines().next() != Some(revision)
+        || !ancestry
+            .lines()
+            .all(|commit| skillet_cli_common::promotion::valid_hex(commit, 40))
+    {
+        return Err(Error::Revision);
+    }
+    let files = render_with_ancestry(
         host,
         revision,
         version,
         &fs::read(generic)?,
         &fs::read(caller)?,
+        ancestry,
     )?;
     write(output, &files)
 }
 
+#[cfg(test)]
 fn render(
     host: &str,
     revision: &str,
     version: &str,
     generic: &[u8],
     caller: &[u8],
+) -> Result<Vec<Output>, Error> {
+    render_with_ancestry(
+        host,
+        revision,
+        version,
+        generic,
+        caller,
+        &format!("{revision}\n"),
+    )
+}
+
+fn render_with_ancestry(
+    host: &str,
+    revision: &str,
+    version: &str,
+    generic: &[u8],
+    caller: &[u8],
+    ancestry: &str,
 ) -> Result<Vec<Output>, Error> {
     if static_elf(generic)? != static_elf(caller)? {
         return Err(Error::Executable);
@@ -104,6 +138,13 @@ fn render(
             mode: 0o755,
         },
     ];
+    files.push(Output {
+        path: skillet_cli_common::promotion::IMAGE_ANCESTRY
+            .trim_start_matches('/')
+            .into(),
+        bytes: ancestry.as_bytes().into(),
+        mode: 0o644,
+    });
     if let Some(config) = profile.btrbk_config() {
         for artifact in skillet_btrbk::image::render(&config, &format!("/usr/bin/skillet-{host}"))?
         {

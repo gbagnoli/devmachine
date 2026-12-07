@@ -4668,6 +4668,7 @@ dependencies = [
  "skillet_airtrail",
  "skillet_btrbk",
  "skillet_caddy",
+ "skillet_cli_common",
  "skillet_core",
  "skillet_datadog",
  "skillet_ddns",

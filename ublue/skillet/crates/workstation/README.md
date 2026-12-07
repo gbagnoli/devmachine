@@ -45,16 +45,21 @@ After signed bootstrap, data/identity migration preparation and the vault audit:
 cargo run --release -p skillet -- apply HOST
 ```
 
-Remote apply prints the generic and host-specific `/usr/bin` versions, then stages
-the workstation's generic CLI at a unique temporary path. Every persistent apply
-unit invokes the image-owned `/usr/bin/skillet` with `/etc/skillet/host`; a
-runtime `ExecStart` override selects the temporary CLI for that activation,
-including when an older `/etc` unit has a hard-coded executable path. The
-temporary file and overrides are removed at the end. Use
-`apply HOST --no-deploy` to skip the temporary runner and use only the active
-image binary. New long-running helpers and service commands must ship in a
-Skillet commit built by ucore-images and an activated image. Try new code on a
-disposable VM first.
+Remote apply prints the current generic and host-specific versions and stages
+a verified workstation runner. On a promotion-capable image, a successful
+apply makes the clean workstation build the host default for both binaries.
+The first rollout needs a signed image containing the promotion-aware
+`/usr/bin` entry points. Earlier images use the temporary runner.
+
+- `apply HOST --no-promote` uses the new runner for this apply only. Use this
+  for a dirty checkout.
+- `apply HOST --no-deploy` uploads nothing and uses the selected host default.
+- `apply HOST --rollback-promotion` selects the booted image immediately
+  without opening the vault or applying services.
+
+Ordinary restarts and reboots use the selected pair. A signed image that
+includes the promoted revision switches back to its bundled binaries.
+Build new vendor units and image dependencies into uCore as usual.
 
 Remote privileged operations support password-required sudo after access
 finalization when run from an interactive terminal; see

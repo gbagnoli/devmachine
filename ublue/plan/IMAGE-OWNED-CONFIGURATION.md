@@ -9,8 +9,13 @@ expansion have scoped retained native VM acceptance. Fresh Ignition, whole-host
 rollout and rebuilt signed-image acceptance for the expanded bundle remain pending.
 Persistent apply units now point to the image-owned generic `/usr/bin/skillet`.
 Remote apply uses a hash-verified temporary workstation runner with runtime
-`ExecStart` overrides; the image path remains authoritative after cleanup and reboot. Native interruption,
-SELinux and end-to-end remote-apply acceptance for this path remain pending.
+`ExecStart` overrides. Promotion-capable images select the verified generic
+and host pair after successful apply. Rebuild and boot signed images before
+enabling this flow on physical hosts. Verify a successful promotion, a failed
+apply retaining the prior selection, survival across reboot, manual rollback,
+and automatic retirement on a descendant image. Verify an OS rollback after
+retirement with SELinux enforcing. Native interruption and end-to-end remote
+activation acceptance remain pending.
 
 ## Goal and boundaries
 

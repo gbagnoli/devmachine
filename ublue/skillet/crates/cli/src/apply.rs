@@ -42,9 +42,15 @@ pub(super) struct Args {
     /// Override SSH destination: HOST, alias, or USER@HOST
     #[arg(long)]
     target: Option<String>,
-    /// Use only the active image binaries; skip temporary workstation runners
+    /// Upload nothing and use the host’s currently selected binaries
     #[arg(long, conflicts_with_all = ["host_file", "local"])]
     no_deploy: bool,
+    /// Use the workstation runner for this apply only
+    #[arg(long, conflicts_with_all = ["local", "host_file", "no_deploy"])]
+    no_promote: bool,
+    /// Switch the host back to the booted image binaries without applying services
+    #[arg(long, conflicts_with_all = ["host_file", "no_deploy", "no_promote", "public_target", "publish_public_aliases", "publish_public_service", "phase", "record", "database", "key_file"])]
+    rollback_promotion: bool,
     /// Recover a stale remote apply lock after verifying its owner has exited
     #[arg(long, conflicts_with = "host_file")]
     force: bool,
@@ -157,6 +163,11 @@ fn provision_with_transport<T: GuestTransport>(
     let host = profile.id.as_str();
     skillet_workstation::deployment::verify_host(host, transport)
         .context("verify apply target identity")?;
+    if args.rollback_promotion {
+        skillet_workstation::deployment::rollback_promotion(host, transport, args.force)?;
+        println!("Using the booted image binaries on {host}");
+        return Ok(());
+    }
     if !args.publish_public_service.is_empty() {
         let capability = transport.execute(
             &skillet_vm::transport::GuestCommand {
@@ -174,7 +185,7 @@ fn provision_with_transport<T: GuestTransport>(
         }
     }
     let installed = skillet_workstation::deployment::installed_versions(host, transport)?;
-    println!("Image-owned guest binaries:");
+    println!("Current guest defaults:");
     println!("  {}", installed.generic_version);
     println!("  {}", installed.host_version);
     let path = args.database.clone().map_or_else(Vault::default_path, Ok)?;
@@ -215,40 +226,33 @@ fn provision_with_transport<T: GuestTransport>(
         known_hosts: args.known_hosts.clone(),
         activate: false,
     };
-    apply_remote_services(
-        host, args, profile, &installed, delivery, &mut vault, transport,
-    )
+    apply_remote_services(host, args, profile, delivery, &mut vault, transport)
 }
 
 fn apply_remote_services<T: GuestTransport>(
     host: &str,
     args: &Args,
     profile: &skillet_hosts::HostProfile,
-    installed: &skillet_workstation::deployment::Report,
     delivery: SecretDeliverArgs,
     vault: &mut Vault,
     transport: &T,
 ) -> Result<()> {
-    let temporary_runner = if args.no_deploy || args.local {
-        println!("Using the active image binaries");
+    let mut temporary_runner = if args.no_deploy || args.local {
+        println!("Using the current host defaults");
         skillet_workstation::deployment::prepare_image_apply(transport, args.force)?;
         None
     } else {
         println!("Building and staging a temporary remote apply runner");
-        Some(skillet_workstation::deployment::stage_temporary_runner(
+        Some(skillet_workstation::deployment::stage_apply_runner(
             host,
             &super::workspace_root()?,
             transport,
             args.force,
+            !args.no_promote,
         )?)
     };
     if let Some(runner) = &temporary_runner {
         println!("Temporary workstation runner: {}", runner.version());
-        if runner.version() != installed.generic_version {
-            eprintln!(
-                "These versions differ. This command uses the workstation runner only for the current apply. After cleanup, systemd uses the image's /usr/bin/skillet; update the image before relying on newer code after reboot."
-            );
-        }
     }
     let plan = host_apply::steps(profile);
     let apply_result = plan.map_err(anyhow::Error::from).and_then(|plan| {
@@ -266,6 +270,14 @@ fn apply_remote_services<T: GuestTransport>(
                     .map(|runner| runner.token().to_owned()),
             },
         )
+    });
+    let apply_result = apply_result.and_then(|()| {
+        if let Some(runner) = temporary_runner.as_mut() {
+            if skillet_workstation::deployment::select_promotion(runner, transport)? {
+                println!("Promoted {} as the host default", runner.version());
+            }
+        }
+        Ok(())
     });
     let cleanup_result = if let Some(runner) = temporary_runner.as_ref() {
         skillet_workstation::deployment::cleanup_temporary_runner(runner, transport)

@@ -5995,3 +5995,14 @@ refresh and background updates over cellular remain unverified.
 The named Clamps smoke VM reached signed uCore, then readiness failed while
 starting `dotfiles-install.service` through guest sudo. Skillet disposed
 the owned VM. Named Clamps and Donbot runtime smoke acceptance remains open.
+
+### 2026-12-07 — Workstation binary promotion
+
+An isolated Fedora container ran both real `/usr/bin` entry points and
+verified argument forwarding to the selected pair, automatic retirement on
+a descendant, continued retirement after an older image ancestry was restored,
+and fallback after selector removal. The transport fixture verified atomic
+publication of one selector and no publication for temporary-only runners.
+The uCore checkout workflow passed pinned actionlint and YAML validation.
+A signed image rollout, enforced SELinux, and production SSH/apply and reboot
+acceptance remain pending.
