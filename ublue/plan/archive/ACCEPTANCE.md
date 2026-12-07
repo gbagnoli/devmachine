@@ -5929,3 +5929,11 @@ boot restored wired SSH and enumerated the USB hub. Keyboard input on signed
 uCore, activation of a different kernel and rollback still need verification.
 The stock CoreOS fallback remains pinned. The test Ignition needed the
 shared NetworkManager resolver configuration before the signed rebase.
+
+The spare NVMe was subsequently reflashed from the Fedora Server rescue
+microSD using the signed pinned CoreOS image. Strict Butane compilation
+produced the private rehearsal Ignition with Btrfs storage, NetworkManager
+DNS, the verified uCore image digest and the Skillet boot units. The
+installer verified the initial EFI device trees and unmounted the spare.
+The first-boot rebase sequence and vault-backed full service apply remain
+pending for this install.
