@@ -17,13 +17,21 @@ configured Chrony source over UDP port 123 during bootstrap.
    install_dir=$(mktemp -d)
    (umask 077; openssl passwd -6 > "$install_dir/bootstrap.hash")
    butane/bin/prepare-joey-pi5 /dev/disk/by-id/nvme-REPLACE_WITH_TARGET "$install_dir/bootstrap.hash" "$install_dir/joey.ign"
+   install -m 0755 butane/joey-fcos-test/install-joey-fcos "$install_dir/install-joey-fcos"
    ```
 
-3. Transfer `joey.ign` privately to the rescue system. From the installer
-   bundle directory on the Pi, use the whole NVMe device you verified in step 1.
-   Use the version-controlled installer from the bundle guide.
+3. Copy both files to the existing installer bundle directory on the Pi.
+   Replace `RESCUE_USER@RESCUE_IP` with the rescue SSH login. The boot archive
+   and DTBs should already be in that directory.
 
    ```bash
+   scp "$install_dir/joey.ign" "$install_dir/install-joey-fcos" RESCUE_USER@RESCUE_IP:~/joey-fcos-test/
+   ```
+
+   On the Pi, use the whole NVMe device you verified in step 1.
+
+   ```bash
+   cd ~/joey-fcos-test
    ./install-joey-fcos /dev/nvme0n1 ./joey.ign
    ```
 
