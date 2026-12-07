@@ -5944,7 +5944,11 @@ the image host binary but has no legacy bootstrap host binary. Delivery
 now prefers the image executable. Regression checks cover single and batch
 selection, retained bootstrap compatibility and propagation of launched
 installer errors without replaying payloads. Full service apply on the Pi
-remains pending.
+passed over the verified SSH tunnel from Donbot with the signed image
+binaries. Pi-hole answered a recursive query. Tailscale, File Browser and
+Datadog reported healthy, and Syncthing, Homer and Caddy were running. Postfix and
+the Skillet btrbk timer were active, with no failed units. Joey's DDNS service
+was inactive. Reboot persistence and a human browser check are pending.
 
 ### 2026-12-07 — Home Assistant YAML dashboard permissions
 
