@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn local_exec_preserves_large_binary_input_and_closes_stdin() {
-    let transport = LocalTransport { host: "fixture" };
+    let transport = LocalTransport;
     let input = [0, 0x7f, 0xff, b'\n'].repeat(64_000);
     let output = transport
         .execute(

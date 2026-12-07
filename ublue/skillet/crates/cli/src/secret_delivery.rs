@@ -44,9 +44,7 @@ pub(super) fn deliver_from_vault(args: &SecretDeliverArgs) -> Result<()> {
         return Ok(());
     }
     if args.local {
-        let transport = super::local_transport::LocalTransport {
-            host: &args.hostname,
-        };
+        let transport = super::local_transport::LocalTransport;
         skillet_workstation::deployment::verify_host(&args.hostname, &transport)
             .context("verify local credential target identity")?;
         return deliver_at_target(args, &transport);

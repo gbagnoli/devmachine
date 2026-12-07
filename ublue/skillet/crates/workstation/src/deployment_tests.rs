@@ -252,7 +252,7 @@ fn current_runner_stages_implicit_consumers_without_changing_payload_bytes() {
                 program: "/usr/bin/sudo",
                 arguments: &[
                     "-n",
-                    "/var/usrlocal/bin/skillet-donbot",
+                    "/usr/bin/skillet-donbot",
                     "credential",
                     "install",
                     "tailscale_auth_key",

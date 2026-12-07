@@ -14,6 +14,7 @@ type CapturedCall = (String, Vec<String>, Option<Vec<u8>>);
 struct FakeTransport {
     calls: std::sync::Mutex<Vec<CapturedCall>>,
     fail: bool,
+    missing_image: bool,
 }
 
 impl GuestTransport for FakeTransport {
@@ -27,12 +28,22 @@ impl GuestTransport for FakeTransport {
                 .collect(),
             input.map(<[u8]>::to_vec),
         ));
+        let missing_image =
+            self.missing_image && command.arguments.get(1) == Some(&"/usr/bin/skillet-clamps");
         Ok(Output {
-            status: Command::new(if self.fail { "false" } else { "true" })
-                .status()
-                .map_err(Error::Io)?,
+            status: Command::new(if self.fail || missing_image {
+                "false"
+            } else {
+                "true"
+            })
+            .status()
+            .map_err(Error::Io)?,
             stdout: Vec::new(),
-            stderr: Vec::new(),
+            stderr: if missing_image {
+                b"sudo: /usr/bin/skillet-clamps: command not found\n".to_vec()
+            } else {
+                Vec::new()
+            },
         })
     }
 
@@ -56,6 +67,7 @@ fn sends_payload_only_as_stdin_and_defers_activation_when_requested() {
     let calls = transport.calls.lock().unwrap();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, "/usr/bin/sudo");
+    assert_eq!(calls[0].1[1], "/usr/bin/skillet-clamps");
     assert_eq!(calls[0].1.last().map(String::as_str), Some("--no-start"));
     assert_eq!(calls[0].2.as_deref(), Some(b"secret bytes".as_slice()));
     assert!(!calls[0].1.iter().any(|argument| argument == "secret bytes"));
@@ -101,6 +113,7 @@ fn credential_set_validates_all_entries_then_sends_one_deferred_batch() {
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].1.last().map(String::as_str), Some("--no-start"));
     assert!(calls[0].1.iter().any(|arg| arg == "install-batch"));
+    assert_eq!(calls[0].1[1], "/usr/bin/skillet-clamps");
     let values: Vec<(String, Vec<u8>)> =
         serde_json::from_slice(calls[0].2.as_deref().unwrap()).unwrap();
     assert_eq!(values[0], ("caddy_sites".into(), b"sites payload".to_vec()));
@@ -149,6 +162,29 @@ fn reports_guest_failure_without_exposing_payload() {
     .unwrap_err();
     assert!(error.to_string().contains("credential installation"));
     assert!(!error.to_string().contains("private value"));
+    assert_eq!(transport.calls.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn falls_back_to_bootstrap_installer_only_when_the_image_binary_is_missing() {
+    let transport = FakeTransport {
+        missing_image: true,
+        ..FakeTransport::default()
+    };
+    install(
+        &transport,
+        "clamps",
+        "pihole_web_password",
+        "skillet-full-apply.service",
+        ActivationPolicy::DeferConsumer,
+        b"private value",
+    )
+    .unwrap();
+    let calls = transport.calls.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].1[1], "/usr/bin/skillet-clamps");
+    assert_eq!(calls[1].1[1], "/var/usrlocal/bin/skillet-clamps");
+    assert_eq!(calls[0].2, calls[1].2);
 }
 
 #[test]

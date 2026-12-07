@@ -5938,6 +5938,14 @@ installer verified the initial EFI device trees and unmounted the spare.
 The first-boot rebase sequence and vault-backed full service apply remain
 pending for this install.
 
+The fresh install reached signed uCore after setting the boot clock. Full
+apply exposed a credential transport assumption because the rehearsal has
+the image host binary but has no legacy bootstrap host binary. Delivery
+now prefers the image executable. Regression checks cover single and batch
+selection, retained bootstrap compatibility and propagation of launched
+installer errors without replaying payloads. Full service apply on the Pi
+remains pending.
+
 ### 2026-12-07 — Home Assistant YAML dashboard permissions
 
 Formatting, strict Clippy, workspace tests, the Home Assistant directory

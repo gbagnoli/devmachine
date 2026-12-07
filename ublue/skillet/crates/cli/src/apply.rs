@@ -138,11 +138,7 @@ fn provision(args: &Args) -> Result<()> {
         }
     }
     if args.local {
-        return provision_with_transport(
-            args,
-            &profile,
-            &super::local_transport::LocalTransport { host },
-        );
+        return provision_with_transport(args, &profile, &super::local_transport::LocalTransport);
     }
     let transport = super::ssh::transport(
         args.target.as_deref().unwrap_or(host),

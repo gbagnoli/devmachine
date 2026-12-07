@@ -9,11 +9,9 @@ use std::{
     process::{Command, Output, Stdio},
 };
 
-pub(super) struct LocalTransport<'a> {
-    pub host: &'a str,
-}
+pub(super) struct LocalTransport;
 
-impl GuestTransport for LocalTransport<'_> {
+impl GuestTransport for LocalTransport {
     fn execute(&self, command: &GuestCommand<'_>, input: Option<&[u8]>) -> Result<Output> {
         if matches!(command.program, "/usr/bin/sudo" | "sudo")
             && command.arguments.first() == Some(&"-n")
@@ -28,20 +26,7 @@ impl GuestTransport for LocalTransport<'_> {
             ));
         }
         let mut process = Command::new(command.program);
-        let image_binary = format!("/usr/bin/skillet-{}", self.host);
-        let legacy_binary = format!("/var/usrlocal/bin/skillet-{}", self.host);
-        match (command.program, command.arguments) {
-            ("/usr/bin/sudo" | "sudo", ["-n", binary, "credential", arguments @ ..])
-                if *binary == legacy_binary =>
-            {
-                process
-                    .args(["-n", &image_binary, "credential"])
-                    .args(arguments);
-            }
-            _ => {
-                process.args(command.arguments);
-            }
-        }
+        process.args(command.arguments);
         let Some(input) = input else {
             return Ok(process.stdin(Stdio::null()).output()?);
         };

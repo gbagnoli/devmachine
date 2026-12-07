@@ -31,6 +31,10 @@ Generated values/rotations are never implicit resets of retained credentials.
 ## Delivery and consumption
 
 After signed bootstrap, verified SSH stdin carries only the selected payload.
+Direct delivery and image-owned apply prefer the immutable host installer in
+`/usr/bin`. Retained bootstrap installs are eligible only if sudo reports that
+the image executable could not be found. A launched installer error stays
+with that attempt.
 The host Rust installer encrypts with systemd host-key encryption, verifies the
 staged encrypted file and atomically replaces root-only credentials under
 `/etc/credstore.encrypted/skillet`. Current production and test delivery use that

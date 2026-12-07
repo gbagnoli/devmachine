@@ -41,20 +41,13 @@ fn send_one(
     activation: ActivationPolicy,
     payload: &[u8],
 ) -> Result<()> {
-    let binary = format!("/var/usrlocal/bin/skillet-{host}");
-    let mut arguments = vec!["-n", binary.as_str(), "credential", "install"];
+    let mut arguments = vec!["credential", "install"];
     arguments.push(credential);
     arguments.push(consumer_unit);
     if activation == ActivationPolicy::DeferConsumer {
         arguments.push("--no-start");
     }
-    let output = transport.execute(
-        &GuestCommand {
-            program: "/usr/bin/sudo",
-            arguments: &arguments,
-        },
-        Some(payload),
-    )?;
+    let output = execute_image_installer(transport, host, &arguments, payload)?;
     if !output.status.success() {
         return Err(Error::Guest {
             operation: "credential installation".into(),
@@ -62,6 +55,36 @@ fn send_one(
         });
     }
     Ok(())
+}
+
+fn execute_image_installer(
+    transport: &(impl GuestTransport + ?Sized),
+    host: &str,
+    arguments: &[&str],
+    payload: &[u8],
+) -> Result<std::process::Output> {
+    let image = format!("/usr/bin/skillet-{host}");
+    let legacy = format!("/var/usrlocal/bin/skillet-{host}");
+    let execute = |binary| {
+        let mut sudo_arguments = vec!["-n", binary];
+        sudo_arguments.extend_from_slice(arguments);
+        transport.execute(
+            &GuestCommand {
+                program: "/usr/bin/sudo",
+                arguments: &sudo_arguments,
+            },
+            Some(payload),
+        )
+    };
+    let output = execute(&image)?;
+    // Retry only when sudo could not launch the image binary. Installer
+    // failures may have produced state and must retain their original result.
+    let missing = format!("sudo: {image}: command not found");
+    if output.status.code() == Some(1) && String::from_utf8_lossy(&output.stderr).trim() == missing
+    {
+        return execute(&legacy);
+    }
+    Ok(output)
 }
 
 /// Install a related credential set using one activation policy. Every input
@@ -129,26 +152,25 @@ fn send_batch(
     credentials: &[(&str, &[u8])],
     runner: Option<&str>,
 ) -> Result<bool> {
-    let binary = format!("/var/usrlocal/bin/skillet-{host}");
-    let mut args = if let Some(path) = runner {
-        vec!["-n", path, "credential-batch", consumer_unit]
-    } else {
-        vec!["-n", &binary, "credential", "install-batch", consumer_unit]
-    };
-    if runner.is_none() && activation == ActivationPolicy::DeferConsumer {
-        args.push("--no-start");
-    }
     let payload = zeroize::Zeroizing::new(
         serde_json::to_vec(credentials)
             .map_err(|_| Error::Invalid("could not encode credential batch".into()))?,
     );
-    let output = transport.execute(
-        &GuestCommand {
-            program: "/usr/bin/sudo",
-            arguments: &args,
-        },
-        Some(&payload),
-    )?;
+    let output = if let Some(path) = runner {
+        transport.execute(
+            &GuestCommand {
+                program: "/usr/bin/sudo",
+                arguments: &["-n", path, "credential-batch", consumer_unit],
+            },
+            Some(&payload),
+        )?
+    } else {
+        let mut args = vec!["credential", "install-batch", consumer_unit];
+        if activation == ActivationPolicy::DeferConsumer {
+            args.push("--no-start");
+        }
+        execute_image_installer(transport, host, &args, &payload)?
+    };
     if output.status.success() {
         return Ok(true);
     }

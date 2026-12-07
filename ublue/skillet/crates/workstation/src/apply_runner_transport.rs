@@ -47,7 +47,9 @@ impl<T: GuestTransport> GuestTransport for ApplyRunnerTransport<'_, T> {
         if let ("sudo" | "/usr/bin/sudo", ["-n", binary, "credential", "install", _, unit]) =
             (command.program, command.arguments)
         {
-            if *binary == format!("/var/usrlocal/bin/skillet-{}", self.runner.host())
+            if ["/usr/bin", "/var/usrlocal/bin"]
+                .iter()
+                .any(|directory| *binary == format!("{directory}/skillet-{}", self.runner.host()))
                 && crate::host_apply::temporary_arguments(unit).is_some()
             {
                 if input.is_none_or(<[u8]>::is_empty) {
