@@ -570,7 +570,7 @@ impl CaddySites {
     }
 
     pub fn render(&self) -> String {
-        self.render_with_dual_access(None, None, None, None)
+        self.render_with_dual_access(None, None, None, None, None)
     }
 
     /// Render the pilot only after its isolated OAuth upstream is available.
@@ -578,7 +578,14 @@ impl CaddySites {
         let inventory = dual_access::DnsInventory::from_sites(self, services)?;
         let redirect = inventory.files_redirect(self)?;
         let relay = inventory.homeassistant_names(self)?;
-        Ok(self.render_with_dual_access(Some(&inventory), redirect.as_ref(), relay.as_ref(), None))
+        let companion = inventory.homeassistant_companion(self)?;
+        Ok(self.render_with_dual_access(
+            Some(&inventory),
+            redirect.as_ref(),
+            relay.as_ref(),
+            companion.as_deref(),
+            None,
+        ))
     }
 
     fn render_with_dual_access(
@@ -586,6 +593,7 @@ impl CaddySites {
         inventory: Option<&dual_access::DnsInventory>,
         redirect: Option<&(String, String)>,
         relay_names: Option<&(String, String)>,
+        companion: Option<&str>,
         relay_peer: Option<&str>,
     ) -> String {
         let acme = if self.acme_staging {
@@ -634,6 +642,9 @@ impl CaddySites {
                     upstream,
                     &plan.login_hostname,
                 ));
+                if let Some(hostname) = companion {
+                    config.push_str(&homeassistant_relay::render_companion(hostname, upstream));
+                }
             }
             if let Some(zone) = self
                 .zone_domain
@@ -671,6 +682,9 @@ fn render_site(
     if let Some(peer) =
         relay_peer.filter(|_| service.name == "homeassistant" && hostname == service.hostname)
     {
+        if let Some(zone) = &sites.zone_domain {
+            config.push_str(&homeassistant_relay::render_companion_receive(peer, zone));
+        }
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
@@ -1263,10 +1277,15 @@ where
         .map(|inventory| inventory.homeassistant_names(sites))
         .transpose()?
         .flatten();
+    let companion = dual_access
+        .map(|inventory| inventory.homeassistant_companion(sites))
+        .transpose()?
+        .flatten();
     let caddyfile = sites.render_with_dual_access(
         dual_access,
         redirect.as_ref(),
         relay_names.as_ref(),
+        companion.as_deref(),
         relay_peer,
     );
     if let Some(tenant) = &sites.tenant {

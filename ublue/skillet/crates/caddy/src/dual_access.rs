@@ -143,6 +143,27 @@ impl DnsInventory {
         Ok(Some((alias, format!("homeassistant.{}", self.suffix))))
     }
 
+    pub fn homeassistant_companion(
+        &self,
+        sites: &CaddySites,
+    ) -> Result<Option<String>, CaddyError> {
+        let Some((alias, _)) = self.homeassistant_names(sites)? else {
+            return Ok(None);
+        };
+        let hostname = alias.replacen("home.", "home-bypass.", 1);
+        crate::validate_domain(&hostname)?;
+        if sites
+            .services
+            .iter()
+            .any(|site| names(site).any(|name| name == hostname))
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "Home Assistant Companion hostname is already assigned".into(),
+            ));
+        }
+        Ok(Some(hostname))
+    }
+
     /// Pi-hole v6 local hosts entries for precisely the selected names.
     pub fn pihole_hosts(&self, addresses: &[std::net::IpAddr]) -> Result<Vec<String>, CaddyError> {
         if addresses.is_empty() || addresses.iter().any(|ip| !crate::auth::is_tailnet_ip(*ip)) {

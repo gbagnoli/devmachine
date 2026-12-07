@@ -834,6 +834,7 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
         "homer.donbot.ui.example.invalid",
         "auth.donbot.ui.example.invalid",
         "home.example.invalid",
+        "home-bypass.example.invalid",
         "homeassistant.donbot.ui.example.invalid",
     ] {
         assert!(has(&published, name, "CNAME", apex));

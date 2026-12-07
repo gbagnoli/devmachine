@@ -26,6 +26,8 @@ pub(super) fn render_public(hostname: &str, upstream: &str, login: &str) -> Stri
             header_up Host {upstream}
             header_up X-Skillet-HA-Relay 1
             header_up -X-Skillet-User
+            header_up -X-Skillet-HA-Companion
+            header_up -X-Skillet-HA-Client
             header_up -Cookie
         }}
     }}
@@ -57,6 +59,70 @@ pub(super) fn render_receive(peer: &str, ui_domain: &str) -> String {
                     header_up X-Forwarded-Host {public_host}
                     header_up X-Forwarded-For {{http.request.remote.host}}
                     header_up X-Forwarded-Proto https
+                }}
+            }}
+        }}
+"
+    )
+}
+
+/// Native HA authentication over a separate origin.
+pub(super) fn render_companion(hostname: &str, upstream: &str) -> String {
+    let mcp = auth::HA_MCP_PATH;
+    format!(
+        r#"
+{hostname} {{
+    tls {{
+        resolvers 1.1.1.1 1.0.0.1
+    }}
+    route {{
+        header Strict-Transport-Security "max-age=31536000"
+        header Cache-Control no-store
+        @trusted_login_source remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+        respond @trusted_login_source 403
+        @cross_origin expression `{{http.request.header.Origin}} != "" && {{http.request.header.Origin}} != "https://{hostname}"`
+        respond @cross_origin 403
+        @ha_mcp path {mcp} {mcp}/*
+        respond @ha_mcp 403
+        reverse_proxy https://{upstream} {{
+            header_up Host {upstream}
+            header_up -X-Skillet-HA-Relay
+            header_up X-Skillet-HA-Companion 1
+            header_up X-Skillet-HA-Client {{http.request.remote.host}}
+            header_up -X-Skillet-User
+            header_up -X-Skillet-Peer
+        }}
+    }}
+}}
+"#
+    )
+}
+
+pub(super) fn render_companion_receive(peer: &str, zone: &str) -> String {
+    let mcp = auth::HA_MCP_PATH;
+    format!(
+        r"
+        @ha_companion header X-Skillet-HA-Companion 1
+        handle @ha_companion {{
+            route {{
+                forward_auth unix//run/skillet-tailnet-ui/auth.sock {{
+                    uri /auth/ha-relay/{peer}?
+                    header_up X-Skillet-Peer {{http.request.remote}}
+                }}
+                @missing_client not header X-Skillet-HA-Client *
+                respond @missing_client 403
+                @companion_mcp path {mcp} {mcp}/*
+                respond @companion_mcp 403
+                reverse_proxy unix//run/skillet-ui-host/homeassistant.sock {{
+                    header_up Host home-bypass.{zone}
+                    header_up X-Forwarded-Host home-bypass.{zone}
+                    header_up X-Forwarded-For {{http.request.header.X-Skillet-HA-Client}}
+                    header_up X-Forwarded-Proto https
+                    header_up -X-Skillet-HA-Companion
+                    header_up -X-Skillet-HA-Client
+                    header_up -X-Skillet-HA-Relay
+                    header_up -X-Skillet-User
+                    header_up -X-Skillet-Peer
                 }}
             }}
         }}

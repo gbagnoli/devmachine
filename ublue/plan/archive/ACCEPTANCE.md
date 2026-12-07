@@ -5982,3 +5982,12 @@ system DNS and submits deduplicated numeric addresses if the initial wait
 does not synchronize. Regression tests cover fallback success, missing DNS
 and refusing a registry pull without synchronization. Unattended cold-boot
 acceptance remains pending.
+
+### 2026-12-07 — Home Assistant Companion relay
+
+Formatting, strict Clippy, workspace tests and the Fedora container base
+repeat-apply check passed. The Skillet Caddy image adapted both new routes.
+An isolated Caddy runtime with synthetic peer and HA endpoints preserved the
+bearer header, replaced spoofed client/relay headers and denied public MCP
+and foreign-origin requests. Production apply and Companion sign-in, token
+refresh and background updates over cellular remain unverified.

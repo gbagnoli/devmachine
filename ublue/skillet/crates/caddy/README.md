@@ -244,3 +244,10 @@ addresses for DNS publication. The existing callback URI is reused. Donbot
 publishes `home.<zone>` as the entry point and serves the authenticated page
 at `homeassistant.<host>.<ui-domain>`. Its Homer dashboard lists the public
 entry point alongside the existing private Clamps link.
+
+For the Companion app, use `https://home-bypass.<zone>` and sign in with a
+native Home Assistant username and password. Apply Clamps before Donbot so
+Clamps accepts the dedicated relay and forwards the phone's address for native
+authentication. The same Donbot public DNS deployment publishes this hostname.
+Verify sign-in, token refresh, WebSocket updates and a background sensor update
+on cellular with Tailscale disabled.

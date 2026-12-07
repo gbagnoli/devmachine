@@ -97,3 +97,11 @@ peer through WhoIs and requires both the configured node name and the dedicated
 relay tag. It reconstructs the proxy headers from that peer, enabling the existing
 shared Home Assistant owner login. The private browser and MCP routes retain
 their own policies. Public requests to the MCP endpoint are denied.
+
+The separate `home-bypass.<zone>` Companion origin delegates authentication to
+Home Assistant. Donbot replaces the relay mode and client address headers with
+its own values and refuses clients in HA's trusted login ranges. Clamps verifies
+the tagged Donbot peer before forwarding the observed phone address to HA. The
+Companion route uses a distinct relay header so older Clamps installations
+reject it under the normal tailnet identity policy. The public MCP block
+applies on both origins.
