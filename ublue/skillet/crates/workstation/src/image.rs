@@ -13,7 +13,7 @@ pub enum Error {
     Host,
     #[error("image bundles require a full source commit and matching clean binary versions")]
     Revision,
-    #[error("image binaries must be static little-endian x86-64 ELF executables")]
+    #[error("image binaries must be static little-endian ELF executables for the same supported architecture (x86-64 or AArch64)")]
     Executable,
     #[error("output already exists with different content, metadata, or extra files")]
     Conflict,
@@ -80,8 +80,9 @@ fn render(
     generic: &[u8],
     caller: &[u8],
 ) -> Result<Vec<Output>, Error> {
-    static_elf(generic)?;
-    static_elf(caller)?;
+    if static_elf(generic)? != static_elf(caller)? {
+        return Err(Error::Executable);
+    }
     let profile = skillet_hosts::profile_for_name(host)
         .filter(|p| p.signed_image.is_some())
         .ok_or(Error::Host)?;
@@ -238,11 +239,15 @@ fn inventory(root: &Path, path: &Path, found: &mut Vec<String>) -> Result<(), Er
 #[path = "image/tests.rs"]
 mod tests;
 
-fn static_elf(bytes: &[u8]) -> Result<(), Error> {
-    if bytes.get(..6) != Some(b"\x7fELF\x02\x01") || bytes.get(18..20) != Some(&62u16.to_le_bytes())
-    {
+fn static_elf(bytes: &[u8]) -> Result<u16, Error> {
+    if bytes.get(..6) != Some(b"\x7fELF\x02\x01") {
         return Err(Error::Executable);
     }
+    let machine = match bytes.get(18..20) {
+        Some([62, 0]) => 62,
+        Some([183, 0]) => 183,
+        _ => return Err(Error::Executable),
+    };
     let offset = usize::try_from(u64::from_le_bytes(
         bytes
             .get(32..40)
@@ -277,5 +282,5 @@ fn static_elf(bytes: &[u8]) -> Result<(), Error> {
             return Err(Error::Executable);
         }
     }
-    Ok(())
+    Ok(machine)
 }

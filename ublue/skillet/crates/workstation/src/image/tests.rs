@@ -80,6 +80,17 @@ fn rejects_dirty_mismatched_unknown_and_dynamic_inputs() {
 }
 
 #[test]
+fn renders_arm64_bundles_and_rejects_mixed_architectures() {
+    let x86 = binary();
+    let mut arm = binary();
+    arm[18..20].copy_from_slice(&183u16.to_le_bytes());
+    assert!(render("joey", REVISION, VERSION, &arm, &arm).is_ok());
+    assert!(render("joey", REVISION, VERSION, &arm, &x86).is_err());
+    arm[64..68].copy_from_slice(&3u32.to_le_bytes());
+    assert!(render("joey", REVISION, VERSION, &arm, &arm).is_err());
+}
+
+#[test]
 fn real_bundle_repeat_is_noop_and_conflicts_are_preserved() {
     let directory = tempfile::tempdir().unwrap();
     let output = directory.path().join("bundle");

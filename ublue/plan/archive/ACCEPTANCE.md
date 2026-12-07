@@ -5910,3 +5910,13 @@ two kernels and preserved each pairing after reordering the deployments.
 YAML parsing, pinned-container actionlint, Bash syntax and ShellCheck passed.
 Hosted image publication and the GRUB handoff, update and rollback on Joey
 remain pending.
+
+### 2026-12-07 — Joey spare reinstall and ARM64 bundle validation
+
+The operator reinstalled the spare NVMe and logged in as `core` over SSH on
+stock Fedora CoreOS 45.20261118.3.1. The first `ucore-joey-pi5` workflow
+compiled both ARM64 Skillet binaries, then failed bundle rendering because
+its ELF check accepted only x86-64. Skillet now accepts static AArch64 pairs
+and rejects mixed architectures before writing the bundle. Formatting, strict
+Clippy, workspace tests and the Fedora container's Joey base repeat-apply
+check passed. Publishing and booting the signed uCore image remain pending.
