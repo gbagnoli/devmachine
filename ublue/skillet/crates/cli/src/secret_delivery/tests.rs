@@ -67,7 +67,7 @@ fn ddns_commands_parse_and_test_delivery_refuses_before_vault_access() {
         "skillet",
         "secret",
         "deliver",
-        "joey",
+        "clamps",
         "ddns",
         "--environment",
         "test",
@@ -116,7 +116,8 @@ fn delivery_eligibility_uses_declared_service_capabilities() {
     assert!(validate_delivery_service("joey", "caddy").is_ok());
     assert!(validate_delivery_service("agent", "ddns").is_err());
     assert!(validate_delivery_service("clamps", "ddns").is_ok());
-    for service in ["pihole", "tailscale", "caddy", "ddns", "datadog", "smtp"] {
+    assert!(validate_delivery_service("joey", "ddns").is_err());
+    for service in ["pihole", "tailscale", "caddy", "datadog", "smtp"] {
         assert!(validate_delivery_service("joey", service).is_ok());
     }
     assert!(validate_delivery_service("missing-host", "caddy").is_err());
@@ -274,7 +275,7 @@ fn all_test_deliveries_require_owned_vm_before_any_vault_or_ssh_access() {
             "skillet",
             "secrets",
             "deliver",
-            "joey",
+            "clamps",
             service,
             "--target",
             "user@example.invalid",

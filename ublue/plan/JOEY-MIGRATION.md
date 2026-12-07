@@ -42,7 +42,7 @@ state with the Chef inventory before choosing what to copy.
 | btrbk snapshots `sync` only | Caller opts in for `syncthing` only; preserve leaf-only snapshots and settle production retention/off-machine backup |
 | nginx/OAuth/ACME, local and cross-host routes | Generic Caddy, declared Pi-hole/Syncthing UIs and service alias policy; Cloudflare credentials and tailnet ingress reused; inventory needed cross-host routes before omitting them |
 | Host-network Tailscale, exit node, LAN subnet advertisement, accept routes, SNAT disabled | Match Clamps' existing host-network Tailscale configuration, persistent state and exit-node capability. Use the shared routing defaults |
-| Cloudflare DDNS | Shared selected updater/template; joey will use a distinct record from clamps; configure the host override and verify independent ownership |
+| Cloudflare DDNS | Clamps owns public DDNS. Joey does not select the updater. |
 | Datadog host/process/network checks and private cross-host probes | Shared selected Agent, production region `ftwo`, test `lab`/`env:test`; private remote probes not yet ported |
 | ET and server baseline | MicroOS package and unit prerequisites plus shared hardening and user environment. SMTP remains a shared fleet service |
 
@@ -50,10 +50,7 @@ Native static networking is not selected for Joey. Select the shared module
 once the production interface and addressing are confirmed. Keep the UPS,
 UniFi and Home Assistant selections specific to their existing hosts.
 
-Clamps and joey will each update a different DDNS record. Keep the shared
-environment default for callers that use it and configure joey's distinct name
-through its host template override/private leaf. Verify each updater owns only
-its intended record; the shared default alone does not implement this decision. Static Pi-hole DNS inventory
+Static Pi-hole DNS inventory
 does not synchronize gravity, groups or leases. Add settings synchronization only
 if the current source actually uses it and it is explicitly retained.
 
@@ -95,7 +92,7 @@ No private addresses, domains, keys or effective Chef overrides belong here.
    Recreate the guest from the official image and documented bootstrap.
    Audit test secrets and provision all selected services with synthetic data
    and independent identities.
-   Explicitly opt into UI/private DNS, disposable DDNS and Datadog checks; SMTP
+   Explicitly opt into UI/private DNS and Datadog checks; SMTP
    uses isolated capture unless a real test recipient is authorized. Default
    application smoke omits some services: run their owning module checks too.
 
@@ -132,8 +129,8 @@ No private addresses, domains, keys or effective Chef overrides belong here.
 
 6. **Production cutover:** stop relevant source writers for the final consistent
    copy. Import real Syncthing identity/folders and Pi-hole settings only into the
-   intended production host. Activate joey's distinct DDNS record and production
-   monitoring, validate DNS/private UIs/routing, and preserve the source for rollback.
+   intended production host. Activate production monitoring, validate DNS,
+   private UIs and routing, and preserve the source for rollback.
    Finalize password/sudo policy after provisioning completes. Never snapshot all
    `/var/lib/data` or synchronize raw database clusters as a backup strategy.
 

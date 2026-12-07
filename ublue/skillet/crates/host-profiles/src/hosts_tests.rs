@@ -427,7 +427,6 @@ fn profile_capabilities_are_the_authority_for_services_credentials_network_and_s
             "pihole",
             "tailscale",
             "syncthing",
-            "ddns",
             "datadog",
             "btrbk",
             "filebrowser",
@@ -639,9 +638,9 @@ fn ddns_is_caller_selected_and_independently_credential_gated() {
     assert!(!super::profile_for_name("agent")
         .unwrap()
         .supports_service("ddns"));
-    assert!(super::profile_for_name("joey")
+    assert!(!super::profile_for_name("joey")
         .unwrap()
-        .supports_production_service("ddns"));
+        .supports_service("ddns"));
 }
 
 #[test]

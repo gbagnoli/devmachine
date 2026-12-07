@@ -1078,12 +1078,6 @@ fn joey() -> HostProfile {
                 ui: Some(SYNCTHING_UI),
             },
             HostService {
-                config: ServiceConfig::Ddns {
-                    production_enabled: true,
-                },
-                ui: None,
-            },
-            HostService {
                 config: ServiceConfig::Datadog {
                     production_region: "ftwo",
                     network_monitoring: true,
