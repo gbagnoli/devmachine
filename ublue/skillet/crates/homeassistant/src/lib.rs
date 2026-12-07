@@ -88,6 +88,20 @@ pub enum Error {
     CompanionBackup(&'static str),
 }
 
+fn prepare_config_directory(
+    files: &(impl FileMutationResource + ?Sized),
+    config_path: &Path,
+) -> Result<(), FileError> {
+    let operator_group = Ownership::named(Some("root"), Some("wheel"));
+    files.ensure_directory(config_path, Some(0o710), &operator_group)?;
+    files.ensure_directory(
+        &config_path.join("dashboards"),
+        Some(0o2770),
+        &operator_group,
+    )?;
+    Ok(())
+}
+
 pub fn apply<S, F>(system: &S, files: &F, config: Config) -> Result<(), Error>
 where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
@@ -99,7 +113,7 @@ where
     files.ensure_btrfs_subvolume(Path::new(DATA))?;
     let root = Ownership::named(Some("root"), Some("root"));
     let config_path = Path::new(DATA).join("config");
-    files.ensure_directory(&config_path, Some(0o700), &root)?;
+    prepare_config_directory(files, &config_path)?;
     let initializer = include_bytes!("initialize.py");
     let init_directory = Path::new("/etc/skillet/homeassistant-initialize");
     files.ensure_directory(init_directory, Some(0o755), &root)?;

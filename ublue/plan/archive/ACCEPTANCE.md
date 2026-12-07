@@ -5937,3 +5937,13 @@ DNS, the verified uCore image digest and the Skillet boot units. The
 installer verified the initial EFI device trees and unmounted the spare.
 The first-boot rebase sequence and vault-backed full service apply remain
 pending for this install.
+
+### 2026-12-07 — Home Assistant YAML dashboard permissions
+
+Formatting, strict Clippy, workspace tests, the Home Assistant directory
+metadata regression test, and the Joey base repeat-apply check passed.
+An isolated Fedora container verified that a wheel user could create
+dashboard YAML with inherited group ownership. The user could not write
+to the configuration parent or read a root-only file, and a non-wheel
+user could not traverse the dashboard directory. Live Clamps and an
+enforcing guest were not tested. This workstation lacks `/dev/kvm`.

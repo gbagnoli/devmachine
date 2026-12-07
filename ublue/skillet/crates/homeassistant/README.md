@@ -32,6 +32,22 @@ It initializes confirmed loopback/proxy settings through the application
 HTTP store API, avoiding an unconfirmed migration trial. Existing application
 configuration and HTTP state are preserved.
 
+## YAML dashboards
+
+Members of `wheel` can edit YAML dashboards in
+`/var/lib/data/homeassistant/config/dashboards`. Open that directory directly
+because `wheel` has traversal permission on the parent. New files inherit the
+`wheel` group. Use `chmod g+w` on a dashboard if other group members also need
+to edit it.
+
+For an existing YAML dashboard, move its file into this directory, give the
+file group `wheel` and group write permission, then update its own
+`lovelace.dashboards.<id>.filename` to `dashboards/<filename>.yaml` in
+`configuration.yaml` using `sudoedit`. Restart Home Assistant after changing the
+dashboard registration. The module preserves existing dashboard registrations
+and files, and leaves passwords, the application database, and backups under
+their existing file permissions.
+
 ## Bluetooth on clamps
 
 The clamps image includes BlueZ and `xdg-dbus-proxy` and enables

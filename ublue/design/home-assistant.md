@@ -49,6 +49,11 @@ before publication; an unconfirmed YAML migration would otherwise revert after
 five minutes. Existing app files and HTTP state are preserved. Skillet manages deployment and explicitly owned initial settings; Home Assistant
 owns its accounts, integrations, automations and internal configuration.
 
+The `wheel` group can traverse the config directory and write in its setgid
+`dashboards` child. Administrators can maintain YAML dashboards through their
+usual editors while Home Assistant retains control of the rest of the tree.
+Existing files and registrations stay application-managed.
+
 Expose `homeassistant.<host>.<ui-domain>` through the existing tailnet-restricted
 Caddy/Cloudflare DNS-01 path. The shared upstream transport distinguishes bridge
 DNS from host loopback. Home Assistant binds 127.0.0.1; a dedicated confined Unix

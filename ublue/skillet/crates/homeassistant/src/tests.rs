@@ -48,6 +48,16 @@ fn host_network_is_loopback_and_existing_state_is_preserved() {
         .unwrap();
     apply(&system, &files, config()).unwrap();
     assert_eq!(files.files.lock().unwrap()[path], b"user settings");
+    let directories = files.directory_metadata.lock().unwrap();
+    let operator_group = Ownership::named(Some("root"), Some("wheel"));
+    assert_eq!(
+        directories["/var/lib/data/homeassistant/config"],
+        (Some(0o710), operator_group.clone())
+    );
+    assert_eq!(
+        directories["/var/lib/data/homeassistant/config/dashboards"],
+        (Some(0o2770), operator_group)
+    );
 }
 
 #[test]
