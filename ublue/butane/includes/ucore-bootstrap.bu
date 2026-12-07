@@ -44,10 +44,23 @@ storage:
           if ! matches_image "$pending" "$target_scheme"; then
             if [[ -e /etc/ucore-bootstrap-wait-for-clock ]]; then
               echo "Waiting for chrony to synchronize the clock before registry access"
-              chronyc waitsync 60 0.1 0 5 || {
-                echo "Clock did not synchronize. Check chronyd sources and UDP/123 reachability." >&2
-                exit 1
-              }
+              if ! chronyc waitsync 3 0.1 0 5; then
+                pool="$(cat /etc/ucore-bootstrap-wait-for-clock)"
+                if [[ -n "$pool" ]]; then
+                  # Chrony's resolver can remain unresolved even when system DNS works.
+                  addresses="$(getent ahostsv4 "$pool" | awk '$2 == "DGRAM" && !seen[$1]++ {print $1}' || true)"
+                  if [[ -n "$addresses" ]]; then
+                    echo "Trying the NTP pool addresses returned by system DNS"
+                    while IFS= read -r address; do
+                      chronyc add server "$address" iburst || true
+                    done <<< "$addresses"
+                  fi
+                fi
+                chronyc waitsync 57 0.1 0 5 || {
+                  echo "Clock did not synchronize. Check chronyd sources and UDP/123 reachability." >&2
+                  exit 1
+                }
+              fi
             fi
             rpm-ostree rebase --bypass-driver "$target"
             echo 1 > "$attempts_file"

@@ -37,6 +37,8 @@ configured Chrony source over UDP port 123 during bootstrap.
 
 4. Shut down the rescue system, remove the microSD and boot from NVMe.
    The bootstrap waits for clock synchronization before each registry pull.
+   If Chrony has yet to synchronize, bootstrap resolves the Fedora NTP pool
+   through system DNS and supplies the returned IPv4 addresses to Chrony.
    Expect CoreOS, an initial uCore deployment that installs the image's
    signature policy, and then signed uCore. Leave it to reboot by itself.
    Check the DHCP leases for the current address. If synchronization fails,

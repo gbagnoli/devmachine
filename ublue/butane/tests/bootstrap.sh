@@ -29,11 +29,27 @@ printf 'reboot\n' >> "$CASE_REBOOT_LOG"
 MOCK
 cat > "$tmp/bin/chronyc" <<'MOCK'
 #!/usr/bin/env bash
-[[ "$*" == "waitsync 60 0.1 0 5" ]] || exit 2
-printf 'waitsync\n' >> "$CASE_CLOCK_LOG"
-[[ "$CASE_CLOCK" == synced ]]
+case "$*" in
+  'waitsync 3 0.1 0 5')
+    printf 'initial\n' >> "$CASE_CLOCK_LOG"
+    [[ "$CASE_CLOCK" == synced ]]
+    ;;
+  'add server 192.0.2.10 iburst')
+    printf 'numeric\n' >> "$CASE_CLOCK_LOG"
+    ;;
+  'waitsync 57 0.1 0 5')
+    printf 'retry\n' >> "$CASE_CLOCK_LOG"
+    [[ "$CASE_CLOCK" == fallback ]]
+    ;;
+  *) exit 2 ;;
+esac
 MOCK
-chmod +x "$tmp/bin/rpm-ostree" "$tmp/bin/systemctl" "$tmp/bin/chronyc"
+cat > "$tmp/bin/getent" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$*" == "ahostsv4 2.fedora.pool.ntp.org" && "$CASE_CLOCK" != dns_missing ]] || exit 2
+printf '192.0.2.10 STREAM pool\n192.0.2.10 DGRAM\n192.0.2.10 RAW\n192.0.2.10 DGRAM\n'
+MOCK
+chmod +x "$tmp/bin/rpm-ostree" "$tmp/bin/systemctl" "$tmp/bin/chronyc" "$tmp/bin/getent"
 
 image=ghcr.io/gbagnoli/ucore-clamps
 unsigned="ostree-unverified-registry:$image:latest"
@@ -45,7 +61,7 @@ check() {
   local configured_image="${9:-$image}" clock="${10:-}" expected_wait="${11:-}"
   local case_dir="$tmp/$name" actual_exit=0 actual_rebase actual_reboots actual_ready
   mkdir -p "$case_dir/state"
-  if [[ -n "$clock" ]]; then touch "$case_dir/clock"; fi
+  if [[ -n "$clock" ]]; then echo 2.fedora.pool.ntp.org > "$case_dir/clock"; fi
   printf '%s\n' "$configured_image" > "$case_dir/image"
   printf '%s\n' "$status" > "$case_dir/status.json"
   if [[ -n "$attempts" ]]; then printf '%s\n' "$attempts" > "$case_dir/state/reboot-attempts"; fi
@@ -104,11 +120,13 @@ pi_image=ghcr.io/gbagnoli/ucore-joey-pi5
 pi_unsigned="ostree-unverified-registry:$pi_image:latest"
 pi_signed="ostree-image-signed:docker://$pi_image:latest"
 fresh_status='{"deployments":[{"booted":true,"container-image-reference":""}]}'
-check pi_clock_synced "$fresh_status" "$pi_unsigned" 1 0 0 '' 0 "$pi_image" synced waitsync
-check pi_clock_unsynced "$fresh_status" '' 0 0 1 '' 0 "$pi_image" unsynced waitsync
+check pi_clock_synced "$fresh_status" "$pi_unsigned" 1 0 0 '' 0 "$pi_image" synced initial
+check pi_clock_unsynced "$fresh_status" '' 0 0 1 '' 0 "$pi_image" unsynced $'initial\nnumeric\nretry'
+check pi_system_dns_fallback "$fresh_status" "$pi_unsigned" 1 0 0 '' 0 "$pi_image" fallback $'initial\nnumeric\nretry'
+check pi_no_system_dns "$fresh_status" '' 0 0 1 '' 0 "$pi_image" dns_missing $'initial\nretry'
 check pi_signing_rebase_waits_for_clock \
   "{\"deployments\":[{\"booted\":true,\"container-image-reference\":\"$pi_unsigned\"}]}" \
-  "$pi_signed" 1 0 0 '' 0 "$pi_image" synced waitsync
+  "$pi_signed" 1 0 0 '' 0 "$pi_image" synced initial
 check pi_signed_boot_offline \
   "{\"deployments\":[{\"booted\":true,\"container-image-reference\":\"$pi_signed\"}]}" \
   '' 0 1 0 '' 0 "$pi_image" unsynced

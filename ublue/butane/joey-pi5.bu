@@ -43,6 +43,9 @@ storage:
           ghcr.io/gbagnoli/ucore-joey-pi5
     - path: /etc/ucore-bootstrap-wait-for-clock
       mode: 0644
+      contents:
+        inline: |
+          2.fedora.pool.ntp.org
 systemd:
   units:
     - name: ucore-bootstrap.service

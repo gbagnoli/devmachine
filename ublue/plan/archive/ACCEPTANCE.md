@@ -5974,3 +5974,11 @@ private bootstrap hash. Bootstrap regression tests exercised clock-gated
 initial and signed rebases, timeout without a reboot, and offline startup of
 an already signed deployment. Storage bootstrap regression tests passed.
 A cold boot on the Pi from a stale clock remains pending.
+
+On the Pi, Chrony left its pool addresses unresolved even though system DNS
+resolved the configured pool. Adding a numeric address returned by the pool
+synchronized the stale clock over NTP. The Ignition bootstrap now tries
+system DNS and submits deduplicated numeric addresses if the initial wait
+does not synchronize. Regression tests cover fallback success, missing DNS
+and refusing a registry pull without synchronization. Unattended cold-boot
+acceptance remains pending.
