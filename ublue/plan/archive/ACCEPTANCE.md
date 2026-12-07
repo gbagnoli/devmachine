@@ -6006,3 +6006,9 @@ publication of one selector and no publication for temporary-only runners.
 The uCore checkout workflow passed pinned actionlint and YAML validation.
 A signed image rollout, enforced SELinux, and production SSH/apply and reboot
 acceptance remain pending.
+
+Final formatting, strict Clippy, workspace tests and the Joey base smoke
+passed. The launcher fixture also verified that both commands use the image
+pair when one promoted executable is missing. A clean local Joey release bundle
+exported all 1,586 commits from the build revision and reverified from the
+transported bundle paths.
