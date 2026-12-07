@@ -42,6 +42,13 @@ storage:
           fi
           attempts_file=/var/lib/ucore-bootstrap/reboot-attempts
           if ! matches_image "$pending" "$target_scheme"; then
+            if [[ -e /etc/ucore-bootstrap-wait-for-clock ]]; then
+              echo "Waiting for chrony to synchronize the clock before registry access"
+              chronyc waitsync 60 0.1 0 5 || {
+                echo "Clock did not synchronize. Check chronyd sources and UDP/123 reachability." >&2
+                exit 1
+              }
+            fi
             rpm-ostree rebase --bypass-driver "$target"
             echo 1 > "$attempts_file"
           else

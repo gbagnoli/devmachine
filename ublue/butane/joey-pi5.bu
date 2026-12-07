@@ -1,0 +1,60 @@
+variant: fcos
+version: 1.6.0
+# Compile with the physical preparation wrapper, which fills private inputs.
+ignition:
+  config:
+    merge:
+      - local: includes/resolver.bu
+      - local: includes/data-storage.bu
+      - local: includes/zram.bu
+      - local: includes/skillet-image-units.bu
+      - local: includes/skillet-full.bu
+      - local: includes/ucore-bootstrap.bu
+storage:
+  disks:
+    - device: /dev/disk/by-id/REPLACE_WITH_TARGET
+      wipe_table: false
+      partitions:
+        - number: 4
+          label: root
+          size_mib: 0
+          resize: true
+  filesystems:
+    - device: /dev/disk/by-partlabel/root
+      wipe_filesystem: true
+      format: btrfs
+      label: root
+  links:
+    - path: /etc/localtime
+      target: ../usr/share/zoneinfo/Europe/Madrid
+  files:
+    - path: /etc/skillet/host
+      mode: 0644
+      contents:
+        inline: joey
+    - path: /etc/hostname
+      mode: 0644
+      contents:
+        inline: joey
+    - path: /etc/ucore-bootstrap-image
+      mode: 0644
+      contents:
+        inline: |
+          ghcr.io/gbagnoli/ucore-joey-pi5
+    - path: /etc/ucore-bootstrap-wait-for-clock
+      mode: 0644
+systemd:
+  units:
+    - name: ucore-bootstrap.service
+      dropins:
+        - name: 20-clock.conf
+          contents: |
+            [Unit]
+            Wants=chronyd.service
+            After=chronyd.service
+    - name: systemd-resolved.service
+      mask: true
+    - name: zincati.service
+      mask: true
+    - name: rpm-ostreed-automatic.timer
+      enabled: false

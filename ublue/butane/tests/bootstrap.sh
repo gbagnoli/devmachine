@@ -27,7 +27,13 @@ cat > "$tmp/bin/systemctl" <<'MOCK'
 [[ "$1" == reboot && "$2" == --no-block ]] || exit 2
 printf 'reboot\n' >> "$CASE_REBOOT_LOG"
 MOCK
-chmod +x "$tmp/bin/rpm-ostree" "$tmp/bin/systemctl"
+cat > "$tmp/bin/chronyc" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$*" == "waitsync 60 0.1 0 5" ]] || exit 2
+printf 'waitsync\n' >> "$CASE_CLOCK_LOG"
+[[ "$CASE_CLOCK" == synced ]]
+MOCK
+chmod +x "$tmp/bin/rpm-ostree" "$tmp/bin/systemctl" "$tmp/bin/chronyc"
 
 image=ghcr.io/gbagnoli/ucore-clamps
 unsigned="ostree-unverified-registry:$image:latest"
@@ -36,19 +42,21 @@ signed="ostree-image-signed:docker://$image:latest"
 check() {
   local name="$1" status="$2" expected_rebase="$3" expected_reboots="$4"
   local expected_ready="$5" expected_exit="$6" attempts="${7:-}" fail_rebase="${8:-0}"
-  local configured_image="${9:-$image}"
+  local configured_image="${9:-$image}" clock="${10:-}" expected_wait="${11:-}"
   local case_dir="$tmp/$name" actual_exit=0 actual_rebase actual_reboots actual_ready
   mkdir -p "$case_dir/state"
+  if [[ -n "$clock" ]]; then touch "$case_dir/clock"; fi
   printf '%s\n' "$configured_image" > "$case_dir/image"
   printf '%s\n' "$status" > "$case_dir/status.json"
   if [[ -n "$attempts" ]]; then printf '%s\n' "$attempts" > "$case_dir/state/reboot-attempts"; fi
   sed -e "s@/etc/ucore-bootstrap-image@$case_dir/image@g" \
     -e "s@/var/lib/ucore-bootstrap@$case_dir/state@g" \
     -e "s@/run/ucore-bootstrap-ready@$case_dir/ready@g" \
+    -e "s@/etc/ucore-bootstrap-wait-for-clock@$case_dir/clock@g" \
     "$tmp/rebase.sh" > "$case_dir/rebase.sh"
   CASE_STATUS="$case_dir/status.json" CASE_REBASE_LOG="$case_dir/rebases" \
     CASE_REBOOT_LOG="$case_dir/reboots" CASE_FAIL_REBASE="$fail_rebase" \
-    PATH="$tmp/bin:$PATH" bash "$case_dir/rebase.sh" > "$case_dir/output" 2>&1 || actual_exit=$?
+    CASE_CLOCK="$clock" CASE_CLOCK_LOG="$case_dir/clock-log" PATH="$tmp/bin:$PATH" bash "$case_dir/rebase.sh" > "$case_dir/output" 2>&1 || actual_exit=$?
   actual_rebase="$(cat "$case_dir/rebases" 2>/dev/null || true)"
   if [[ -f "$case_dir/reboots" ]]; then
     actual_reboots="$(wc -l < "$case_dir/reboots")"
@@ -58,6 +66,7 @@ check() {
   actual_ready=0
   [[ ! -e "$case_dir/ready" ]] || actual_ready=1
   if [[ "$actual_rebase" != "$expected_rebase" || "$actual_reboots" != "$expected_reboots" ||
+        "$(cat "$case_dir/clock-log" 2>/dev/null || true)" != "$expected_wait" ||
         "$actual_ready" != "$expected_ready" || "$actual_exit" != "$expected_exit" ]]; then
     echo "FAIL $name: rebase=$actual_rebase reboots=$actual_reboots ready=$actual_ready exit=$actual_exit" >&2
     cat "$case_dir/output" >&2
@@ -90,3 +99,16 @@ check pending_retry_limit \
   '' 0 0 1 2
 check rebase_failure '{"deployments":[{"booted":true,"container-image-reference":""}]}' \
   "$unsigned" 0 0 1 '' 1
+
+pi_image=ghcr.io/gbagnoli/ucore-joey-pi5
+pi_unsigned="ostree-unverified-registry:$pi_image:latest"
+pi_signed="ostree-image-signed:docker://$pi_image:latest"
+fresh_status='{"deployments":[{"booted":true,"container-image-reference":""}]}'
+check pi_clock_synced "$fresh_status" "$pi_unsigned" 1 0 0 '' 0 "$pi_image" synced waitsync
+check pi_clock_unsynced "$fresh_status" '' 0 0 1 '' 0 "$pi_image" unsynced waitsync
+check pi_signing_rebase_waits_for_clock \
+  "{\"deployments\":[{\"booted\":true,\"container-image-reference\":\"$pi_unsigned\"}]}" \
+  "$pi_signed" 1 0 0 '' 0 "$pi_image" synced waitsync
+check pi_signed_boot_offline \
+  "{\"deployments\":[{\"booted\":true,\"container-image-reference\":\"$pi_signed\"}]}" \
+  '' 0 1 0 '' 0 "$pi_image" unsynced

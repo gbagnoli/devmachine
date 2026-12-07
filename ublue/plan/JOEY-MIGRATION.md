@@ -14,9 +14,13 @@ boot with working wired SSH and USB keyboard input.
    switching deployments and again after rollback. Include a normal reboot
    and a cold boot because a USB device timed out after a warm reboot.
    Keep automatic activation disabled until these checks pass.
-2. Test the full Joey Ignition and Skillet configuration on spare media.
-   Include the NetworkManager resolver setup and Joey's production static
-   network profile. Keep the rescue microSD and preserve Boxy's disk.
+2. Test the [production Pi 5 Ignition](../butane/JOEY-PI5.md) on spare
+   media. Start with a stale Pi clock and verify it reaches signed uCore
+   with no date commands, manual service restarts or manual rebases. Record
+   Chrony synchronization before registry access and confirm base apply and
+   Btrfs mounts. Deliver the production network credentials and verify the
+   wired and Wi-Fi profiles after reboot. Keep the rescue microSD and
+   preserve Boxy's disk.
 
 ## MicroOS rehearsal
 

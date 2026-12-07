@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# != 3 )); then
+  echo "Usage: $0 /dev/disk/by-id/NVME_ID BOOTSTRAP_HASH_FILE NEW_OUTPUT.ign" >&2
+  exit 2
+fi
+disk=$1
+hash_file=$2
+output=$3
+if [[ ! $disk =~ ^/dev/disk/by-id/nvme-[[:alnum:]_.:+-]+$ || $disk =~ -part[0-9]+$ ]]; then
+  echo 'Supply the whole target NVMe by-id path.' >&2
+  exit 2
+fi
+if [[ ! -f $hash_file || $output != *.ign || -e $output || -L $output ]]; then
+  echo 'Supply a password hash file and a new .ign output path.' >&2
+  exit 2
+fi
+# shellcheck disable=SC2016
+if ! grep -Eq '^\$6\$[^[:space:]]+$' "$hash_file" || [[ $(awk 'END {print NR}' "$hash_file") != 1 ]]; then
+  echo 'Use a single SHA-512 crypt hash from openssl passwd -6.' >&2
+  exit 2
+fi
+
+source_dir=$(realpath "$(dirname "${BASH_SOURCE[0]}")/..")
+umask 077
+work_dir=$(mktemp -d)
+trap 'rm -rf -- "$work_dir"' EXIT
+cp -R "$source_dir/includes" "$work_dir/includes"
+yq 'del(.storage)' "$source_dir/includes/skillet.bu" > "$work_dir/includes/skillet-image-units.bu"
+cp "$source_dir/joey-pi5.bu" "$work_dir/joey-pi5.bu"
+cp "$hash_file" "$work_dir/bootstrap.hash"
+DISK="$disk" HASH_FILE="$work_dir/bootstrap.hash" PASSWD="$source_dir/includes/passwd.bu" yq -i '
+  .storage.disks[0].device = strenv(DISK) |
+  .passwd = load(strenv(PASSWD)).passwd |
+  (.passwd.users[].password_hash) = (load_str(strenv(HASH_FILE)) | sub("\n$"; ""))
+' "$work_dir/joey-pi5.bu"
+
+"$source_dir/bin/butane" -o "$work_dir" "$work_dir/joey-pi5.bu" > "$work_dir/joey.ign"
+(set -o noclobber; cat "$work_dir/joey.ign" > "$output")
+printf 'Prepared %s for %s\n' "$output" "$disk"

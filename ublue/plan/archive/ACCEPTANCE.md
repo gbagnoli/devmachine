@@ -5966,3 +5966,11 @@ Formatting, strict Clippy, workspace tests and the Fedora container base
 repeat-apply check passed. The profile and vault audit tests cover Joey's
 production Ethernet and Wi-Fi selection and its separate preparation phase.
 Vault delivery and post-reboot connectivity on the Pi remain unverified.
+
+### 2026-12-07 — Joey Pi 5 production Ignition
+
+Strict Butane compilation passed with a fixture NVMe identifier and fresh
+private bootstrap hash. Bootstrap regression tests exercised clock-gated
+initial and signed rebases, timeout without a reboot, and offline startup of
+an already signed deployment. Storage bootstrap regression tests passed.
+A cold boot on the Pi from a stale clock remains pending.
