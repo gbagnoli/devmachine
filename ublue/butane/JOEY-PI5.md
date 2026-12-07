@@ -1,6 +1,6 @@
 # Joey on Raspberry Pi 5
 
-Use the Fedora Server rescue microSD and the tested Pi 5 installer bundle.
+Use the Fedora Server rescue microSD and the [Pi 5 installer bundle](joey-fcos-test/README.md).
 Keep the rescue card and the previous disk available. The NVMe install erases
 the selected drive. The Pi needs Ethernet with DHCP, DNS and access to a
 configured Chrony source over UDP port 123 during bootstrap.
@@ -21,6 +21,7 @@ configured Chrony source over UDP port 123 during bootstrap.
 
 3. Transfer `joey.ign` privately to the rescue system. From the installer
    bundle directory on the Pi, use the whole NVMe device you verified in step 1.
+   Use the version-controlled installer from the bundle guide.
 
    ```bash
    ./install-joey-fcos /dev/nvme0n1 ./joey.ign

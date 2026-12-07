@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+stage_only=false
+if [[ ${1:-} == --stage-dtb ]]; then
+    stage_only=true
+    shift
+fi
+if (( $# < 1 || $# > 3 )) || { [[ $stage_only == true ]] && (( $# != 1 )); }; then
+    printf 'Usage: %s /dev/nvme0n1 [config.ign] [joey-fedora45-boot.tar]\n' "$0" >&2
+    printf '       %s --stage-dtb /dev/nvme0n1\n' "$0" >&2
+    exit 2
+fi
+
+disk=$1
+inputs=$(cd -- "$(dirname -- "$0")" && pwd -P)
+release=45.20261118.3.1
+kernel=7.3.4-300.fc45.aarch64
+image_url="https://builds.coreos.fedoraproject.org/prod/streams/stable/builds/$release/aarch64/fedora-coreos-$release-metal.aarch64.raw.xz"
+dtbs="$inputs/dtb-$kernel"
+boards=(bcm2712-rpi-5-b.dtb bcm2712-d-rpi-5-b.dtb)
+[[ $disk =~ ^/dev/nvme[0-9]+n[0-9]+$ && -b $disk ]] || fail 'Select an existing whole NVMe device, such as /dev/nvme0n1.'
+
+root=$(findmnt -n -o SOURCE --mountpoint /)
+root_device=${root%%\[*}
+ancestors=$(lsblk --inverse --raw --noheadings --output PATH,TYPE -- "$root_device")
+if ! awk '$2 == "disk" { found = 1; if ($1 !~ /^\/dev\/mmcblk[0-9]+$/) other = 1 } END { exit !(found && !other) }' <<<"$ancestors"; then
+    fail "Root $root is not backed exclusively by microSD. Boot Fedora Server from the microSD before running this script."
+fi
+
+serial=$(lsblk -dnro SERIAL -- "$disk")
+[[ -n $serial ]] || fail "No serial number available for $disk."
+
+assert_target() {
+    local mounts
+    [[ $(lsblk -dnro SERIAL -- "$disk") == "$serial" ]] || fail "Disk identity changed for $disk."
+    mounts=$(lsblk -nr -o MOUNTPOINTS -- "$disk")
+    [[ -z ${mounts//[[:space:]]/} ]] || fail "Unmount all partitions on $disk before continuing."
+}
+assert_target
+for board in "${boards[@]}"; do
+    [[ -s $dtbs/$board ]] || fail "Missing kernel device tree: $dtbs/$board"
+done
+(cd "$dtbs" && sha256sum --strict --check SHA256SUMS)
+
+scratch=$(mktemp -d)
+boot="$scratch/boot"
+esp="$scratch/esp"
+cleanup() {
+    if mountpoint -q "$esp"; then
+        sudo umount "$esp" || { printf 'Unmount %s before removing the NVMe.\n' "$esp" >&2; return 1; }
+    fi
+    if mountpoint -q "$boot"; then
+        sudo umount "$boot" || { printf 'Unmount %s before removing the NVMe.\n' "$boot" >&2; return 1; }
+    fi
+    rmdir "$esp" "$boot" "$scratch"
+}
+mkdir "$esp" "$boot"
+trap cleanup EXIT
+
+if [[ $stage_only == false ]]; then
+    ignition=$(realpath -e -- "${2:-$inputs/config.ign}")
+    archive=$(realpath -e -- "${3:-$inputs/joey-fedora45-boot.tar}")
+    [[ -f $ignition && -f $archive ]] || fail 'Ignition and the boot archive must be regular files.'
+    jq -e 'any(.passwd.users[]?; .name == "core" and (.passwordHash // "" | startswith("$6$")) and any(.sshAuthorizedKeys[]?; type == "string" and length > 0))' "$ignition" >/dev/null ||
+        fail 'Ignition must contain a core SSH key and a SHA-512 console password hash.'
+
+    ignition_disk=$(jq -er '
+        .storage.disks | select(length == 1) | .[0].device |
+        select(type == "string" and test("^/dev/disk/by-id/nvme-[a-zA-Z0-9_.:+-]+$"))
+    ' "$ignition") || fail 'Ignition must select one whole NVMe by-id path.'
+    [[ $(realpath -e -- "$ignition_disk") == "$disk" ]] ||
+        fail 'The Ignition disk identifier does not resolve to the selected NVMe.'
+
+    entries=$(tar -tf "$archive")
+    for entry in config.txt rpi-u-boot.bin bcm2712-rpi-5-b.dtb; do
+        grep -Fxq -- "./$entry" <<<"$entries" || fail "Boot archive is missing $entry."
+    done
+
+    lsblk -o NAME,SIZE,MODEL,SERIAL,TYPE,MOUNTPOINTS -- "$disk"
+    printf 'This will erase %s. Type %s to continue: ' "$disk" "${disk##*/}" >&2
+    read -r confirmation </dev/tty
+    [[ $confirmation == "${disk##*/}" ]] || fail 'Disk confirmation did not match.'
+    assert_target
+
+    sudo podman run --pull=always --privileged --rm \
+        -v /dev:/dev -v /run/udev:/run/udev \
+        -v "$ignition:/config.ign:ro" \
+        quay.io/coreos/coreos-installer:release \
+        install --image-url "$image_url" --ignition-file /config.ign "$disk"
+    sudo udevadm settle
+fi
+
+assert_target
+[[ $(lsblk -dnro LABEL,FSTYPE -- "${disk}p2") == 'EFI-SYSTEM vfat' ]] ||
+    fail "Expected a CoreOS EFI-SYSTEM partition on ${disk}p2."
+[[ $(lsblk -dnro LABEL,FSTYPE -- "${disk}p3") == 'boot ext4' ]] ||
+    fail "Expected a CoreOS boot partition on ${disk}p3."
+
+sudo mount -o ro,noload,nosuid,nodev,noexec "${disk}p3" "$boot"
+boot_kernels=$(sudo find "$boot/loader/entries/" -maxdepth 1 -type f -name '*.conf' \
+    -exec awk '$1 == "linux" { n = split($2, path, "/"); print path[n] }' {} + | sort -u)
+[[ $boot_kernels == "vmlinuz-$kernel" ]] ||
+    fail "This bundle requires kernel $kernel in the CoreOS boot entries. Found: ${boot_kernels:-none}"
+sudo umount "$boot"
+
+assert_target
+sudo mount -o rw,nosuid,nodev,noexec "${disk}p2" "$esp"
+sudo test -s "$esp/EFI/BOOT/BOOTAA64.EFI" || fail 'CoreOS ARM64 EFI loader is missing.'
+if [[ $stage_only == false ]]; then
+    sudo tar --no-same-owner --no-same-permissions \
+        --exclude='./EFI' --exclude='./ubootefi.var' \
+        -xf "$archive" -C "$esp"
+fi
+for entry in config.txt rpi-u-boot.bin bcm2712-rpi-5-b.dtb; do
+    sudo test -s "$esp/$entry" || fail "Prepared EFI partition is missing $entry."
+done
+
+destination="$esp/dtb/broadcom"
+for board in "${boards[@]}"; do
+    if sudo test -e "$destination/$board" && ! sudo cmp -s -- "$dtbs/$board" "$destination/$board"; then
+        fail "Existing EFI device tree differs: dtb/broadcom/$board"
+    fi
+done
+sudo mkdir -p "$destination"
+for board in "${boards[@]}"; do
+    if ! sudo test -e "$destination/$board"; then
+        sudo cp -- "$dtbs/$board" "$destination/$board"
+    fi
+    sudo cmp -- "$dtbs/$board" "$destination/$board"
+done
+sudo umount "$esp"
+printf 'Pi 5 device trees for %s verified on %s. Shut down and remove the microSD before booting from NVMe.\n' "$kernel" "${disk}p2"
