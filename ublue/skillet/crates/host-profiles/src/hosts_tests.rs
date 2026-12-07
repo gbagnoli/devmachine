@@ -424,6 +424,7 @@ fn profile_capabilities_are_the_authority_for_services_credentials_network_and_s
             .map(HostService::name)
             .collect::<Vec<_>>(),
         [
+            "network",
             "pihole",
             "tailscale",
             "syncthing",
@@ -1152,23 +1153,28 @@ fn nut_metrics_follow_the_datadog_phase_and_same_host_declaration() {
 #[test]
 fn native_networking_is_separate_from_full_apply_and_container_acceptance() {
     use super::{credentials_for_phase, HostApplyPhase};
-    assert_eq!(
-        credentials_for_phase("clamps", HostApplyPhase::Network).unwrap(),
-        ["network_config"]
-    );
-    assert!(!credentials_for_phase("clamps", HostApplyPhase::Full)
-        .unwrap()
-        .contains(&"network_config"));
-    assert!(super::profile_for_name("joey")
-        .unwrap()
-        .host_network_selection()
-        .is_none());
-    assert!(super::profile_for_name("clamps")
-        .unwrap()
-        .acceptance_plan()
-        .services
-        .iter()
-        .all(|service| service.unit != "skillet-network-prepare.service"));
+    for host in ["clamps", "joey"] {
+        let profile = super::profile_for_name(host).unwrap();
+        assert_eq!(
+            profile.host_network_selection(),
+            Some(skillet_network::Selection {
+                wired: true,
+                wifi: true,
+            })
+        );
+        assert_eq!(
+            credentials_for_phase(host, HostApplyPhase::Network).unwrap(),
+            ["network_config"]
+        );
+        assert!(!credentials_for_phase(host, HostApplyPhase::Full)
+            .unwrap()
+            .contains(&"network_config"));
+        assert!(profile
+            .acceptance_plan()
+            .services
+            .iter()
+            .all(|service| service.unit != "skillet-network-prepare.service"));
+    }
     let files = skillet_core::test_utils::MockFiles::new();
     assert!(super::apply_host_phase(
         "clamps",

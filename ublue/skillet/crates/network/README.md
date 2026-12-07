@@ -2,7 +2,7 @@
 
 Run Cargo commands from `ublue/skillet`.
 
-Clamps selects Ethernet and Wi-Fi; other callers remain on DHCP until opted in.
+Clamps and Joey select Ethernet and Wi-Fi. Other callers remain on DHCP.
 Disposable VMs retain DHCP. Create:
 
 - `skillet/hosts/<host>/network/wired`: Username/Password unused.
@@ -21,7 +21,7 @@ generic and host binaries first. Run the guest base phase once to install the
 preparation unit, then deliver and prepare only networking:
 
 ```sh
-ssh USER@CURRENT_ADDRESS sudo -n /var/usrlocal/bin/skillet apply \
+ssh USER@CURRENT_ADDRESS sudo -n /usr/bin/skillet apply \
   --host-file /etc/skillet/host --phase base
 cargo run --release -p skillet -- secrets deliver HOST network \
   --target USER@CURRENT_ADDRESS --activate

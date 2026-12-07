@@ -46,9 +46,9 @@ state with the Chef inventory before choosing what to copy.
 | Datadog host/process/network checks and private cross-host probes | Shared selected Agent, production region `ftwo`, test `lab`/`env:test`; private remote probes not yet ported |
 | ET and server baseline | MicroOS package and unit prerequisites plus shared hardening and user environment. SMTP remains a shared fleet service |
 
-Native static networking is not selected for Joey. Select the shared module
-once the production interface and addressing are confirmed. Keep the UPS,
-UniFi and Home Assistant selections specific to their existing hosts.
+Joey selects native static Ethernet and Wi-Fi networking. Confirm the production
+interface names and vault addressing, then verify connectivity on each link after
+booting with the prepared profiles.
 
 Static Pi-hole DNS inventory
 does not synchronize gravity, groups or leases. Add settings synchronization only

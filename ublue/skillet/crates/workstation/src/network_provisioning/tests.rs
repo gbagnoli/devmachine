@@ -17,7 +17,8 @@ fn fixture_field(field: &str) -> String {
 fn policy_and_caller_selection_are_checked_before_vault_access() {
     for (host, policy) in [
         ("clamps", Environment::Test),
-        ("joey", Environment::Production),
+        ("joey", Environment::Test),
+        ("donbot", Environment::Production),
         ("unknown", Environment::Production),
     ] {
         assert!(input(host, ProvisioningPolicy::new(policy), &|_, _| panic!(

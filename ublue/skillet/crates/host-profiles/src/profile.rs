@@ -1055,6 +1055,13 @@ fn joey() -> HostProfile {
         requires_data_mount: true,
         services: vec![
             HostService {
+                config: ServiceConfig::Network(skillet_network::Selection {
+                    wired: true,
+                    wifi: true,
+                }),
+                ui: None,
+            },
+            HostService {
                 config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::AllInterfaces),
                 ui: Some(PIHOLE_UI),
             },

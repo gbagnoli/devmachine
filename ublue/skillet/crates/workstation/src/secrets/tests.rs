@@ -46,9 +46,17 @@ fn manual_requirements_follow_profiles_environment_and_template_references() {
     let report = check(
         &[profile],
         ProvisioningPolicy::new(Environment::Production),
-        &|_, field| {
+        &|path, field| {
             Ok(Some(
                 match field {
+                    "interface" if path.ends_with("/wired") => "end0",
+                    "interface" => "wlan0",
+                    "address" if path.ends_with("/wired") => "192.0.2.10",
+                    "address" => "192.0.2.11",
+                    "mask" => "24",
+                    "gateway" => "192.0.2.1",
+                    "dns1" => "192.0.2.53",
+                    "dns2" => "127.0.0.1",
                     "port" => "587",
                     "tls" => "starttls",
                     "sender" => "server@example.com",
@@ -59,7 +67,7 @@ fn manual_requirements_follow_profiles_environment_and_template_references() {
         },
     )
     .unwrap();
-    assert_eq!(report.checked, 8);
+    assert_eq!(report.checked, 10);
     assert!(report.missing.is_empty());
 }
 

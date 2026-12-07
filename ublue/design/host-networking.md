@@ -5,6 +5,8 @@ IPv4 settings, resolver order and Wi-Fi credentials live in structured KeePassXC
 entries. Other hosts and disposable VMs retain DHCP; physical network delivery
 is production-only.
 
+Clamps and Joey select both Ethernet and Wi-Fi.
+
 The workstation validates all fields and subnet relationships before delivery.
 A versioned, host-bound `network_config` payload uses verified SSH stdin and
 host-encrypted systemd credentials. Root-only NetworkManager profiles are

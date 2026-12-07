@@ -5959,3 +5959,10 @@ dashboard YAML with inherited group ownership. The user could not write
 to the configuration parent or read a root-only file, and a non-wheel
 user could not traverse the dashboard directory. Live Clamps and an
 enforcing guest were not tested. This workstation lacks `/dev/kvm`.
+
+### 2026-12-07 — Joey native networking opt-in
+
+Formatting, strict Clippy, workspace tests and the Fedora container base
+repeat-apply check passed. The profile and vault audit tests cover Joey's
+production Ethernet and Wi-Fi selection and its separate preparation phase.
+Vault delivery and post-reboot connectivity on the Pi remain unverified.
