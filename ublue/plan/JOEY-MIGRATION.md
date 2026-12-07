@@ -6,15 +6,17 @@ boot reached login, but RP1 could not bind with the supplied device tree.
 With the Pi 5 DTBs for the installed kernel, the operator confirmed a CoreOS
 boot with working wired SSH and USB keyboard input.
 
-1. Publish the ARM64 `ucore-joey-pi5` image and verify its signature and
-   kernel-adjacent `devicetree` file. The build selects Joey's confirmed
-   `raspberrypi,5-model-b` board from the signed RPM matching the image kernel.
-   Verify that OSTree writes the corresponding `devicetree` field and GRUB
-   loads it. On the spare NVMe, prove wired SSH and USB input after
-   booting a different kernel and again after rollback. Use the rescue
-   microSD to recover if the per-deployment handoff fails.
+1. The signed ARM64 `ucore-joey-pi5` image boots the spare NVMe with wired
+   SSH. OSTree generated a `devicetree` entry for the image's kernel.
+   Keep the pinned CoreOS fallback and the rescue microSD. On the spare,
+   stage a second signed image with a different kernel, confirm that each
+   entry names its own DTB, and verify wired SSH and keyboard input after
+   switching deployments and again after rollback. Include a normal reboot
+   and a cold boot because a USB device timed out after a warm reboot.
+   Keep automatic activation disabled until these checks pass.
 2. Test the full Joey Ignition and Skillet configuration on spare media.
-   Keep the Fedora Server microSD as recovery media and preserve Boxy's disk.
+   Include the NetworkManager resolver setup and Joey's production static
+   network profile. Keep the rescue microSD and preserve Boxy's disk.
 
 ## MicroOS rehearsal
 

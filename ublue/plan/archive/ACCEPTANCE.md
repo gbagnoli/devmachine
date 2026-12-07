@@ -5919,4 +5919,13 @@ compiled both ARM64 Skillet binaries, then failed bundle rendering because
 its ELF check accepted only x86-64. Skillet now accepts static AArch64 pairs
 and rejects mixed architectures before writing the bundle. Formatting, strict
 Clippy, workspace tests and the Fedora container's Joey base repeat-apply
-check passed. Publishing and booting the signed uCore image remain pending.
+check passed.
+
+A fresh workflow published the signed ARM64 Joey image. The operator booted
+it on the spare NVMe with kernel `7.3.4-300.fc45.aarch64` and an OSTree
+`devicetree` boot entry. Offline logs showed wired DHCP, USB host controllers
+and a USB enumeration timeout after the warm reboot. The subsequent cold
+boot restored wired SSH and enumerated the USB hub. Keyboard input on signed
+uCore, activation of a different kernel and rollback still need verification.
+The stock CoreOS fallback remains pinned. The test Ignition needed the
+shared NetworkManager resolver configuration before the signed rebase.
