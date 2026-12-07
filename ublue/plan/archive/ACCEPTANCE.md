@@ -5991,3 +5991,7 @@ An isolated Caddy runtime with synthetic peer and HA endpoints preserved the
 bearer header, replaced spoofed client/relay headers and denied public MCP
 and foreign-origin requests. Production apply and Companion sign-in, token
 refresh and background updates over cellular remain unverified.
+
+The named Clamps smoke VM reached signed uCore, then readiness failed while
+starting `dotfiles-install.service` through guest sudo. Skillet disposed
+the owned VM. Named Clamps and Donbot runtime smoke acceptance remains open.
