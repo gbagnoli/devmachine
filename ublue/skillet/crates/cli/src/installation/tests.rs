@@ -70,3 +70,30 @@ fn combustion_copy_requires_exactly_one_target() {
     ]))
     .is_err());
 }
+
+#[test]
+fn pi_preparation_requires_explicit_access_and_selects_roberto() {
+    let args = [
+        "skillet",
+        "install",
+        "prepare-pi",
+        "roberto",
+        "--disk",
+        "/dev/disk/by-id/usb-fixture",
+        "--output",
+        "/private/roberto.ign",
+        "--password-hash-file",
+        "/private/bootstrap.hash",
+    ];
+    assert!(Args::try_parse_from(args).is_err());
+    let parsed = Args::try_parse_from(args.into_iter().chain(["--use-fleet-ssh-keys"])).unwrap();
+    assert!(matches!(
+        parsed.command,
+        RootCommands::Install {
+            command: Commands::PreparePi {
+                host: PiHost::Roberto,
+                ..
+            }
+        }
+    ));
+}

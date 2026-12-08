@@ -4,7 +4,8 @@
 have separate guides. `clamps.bu` and `joey.bu` are **VM templates** using
 `/dev/vda`; never pass them directly to an installer for a physical disk.
 
-For Raspberry Pi 5, use the [Joey physical installation guide](JOEY-PI5.md).
+Use `skillet install prepare-pi` to generate private Ignition for
+[Joey (Pi 5)](JOEY-PI5.md) and [Roberto (Pi 4)](ROBERTO-PI4.md).
 
 ## Compile
 

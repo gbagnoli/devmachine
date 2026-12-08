@@ -33,4 +33,7 @@ Roberto is a fresh identity for the Raspberry Pi 4 formerly named Rupik. It
 runs Joey's application profile with DHCP, tailnet-only Pi-hole DNS and private
 UIs. The ARM64 uCore recipe uses the shared fleet modules. The physical boot
 plan uses Pi 4 EDK2/ACPI so kernel updates need no manually supplied device
-tree. See the [Roberto installation plan](../plan/ROBERTO.md).
+tree. Skillet prepares private Ignition for both Pi profiles from the shared
+physical template. The selected profile binds the hostname, runtime profile
+and signed image. Firmware and installation remain separate steps.
+[Roberto installation guide](../butane/ROBERTO-PI4.md).

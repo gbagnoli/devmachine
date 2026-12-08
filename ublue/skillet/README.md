@@ -49,6 +49,12 @@ root with `bash ublue/butane/tests/bootstrap.sh`.
 
 ## Install physical hardware
 
+For Raspberry Pi, generate private Ignition with `skillet install prepare-pi`
+and follow the [Joey Pi 5](../butane/JOEY-PI5.md) or
+[Roberto Pi 4](../butane/ROBERTO-PI4.md) installation steps.
+
+For x86_64 uCore, use the following procedure.
+
 1. **Inspect firmware and disks.** Boot a verified Fedora CoreOS x86_64 live ISO,
    check UEFI/Secure Boot and TPM support, and identify the destination whole
    disk by its stable by-id path. Follow [hardware preparation](../butane/HARDWARE.md#prepare).

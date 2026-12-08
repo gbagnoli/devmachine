@@ -94,6 +94,9 @@ for destructive confirmation. Private bootstrap access replaces inherited keys
 and hashes. The small live Ignition embeds access/helper/destination digest;
 the full payload travels separately and is verified in root-only live tmpfs,
 respecting CoreOS's embedding limit. VM /dev/vda remains a separate template.
+On the Pi, image-owned ARM64 binaries take over after bootstrap. Skillet
+prepares disk-bound Ignition separately from the CoreOS write and platform
+firmware setup. [Joey](../butane/JOEY-PI5.md) · [Roberto](../butane/ROBERTO-PI4.md).
 Live installation verifies the initial labelled root filesystem before reporting
 success. Rebase/reboot waits for CoreOS's first-boot completion service; a disk
 already converted by Ignition must not accidentally repeat root reprovisioning.

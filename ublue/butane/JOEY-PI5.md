@@ -12,12 +12,16 @@ configured Chrony source over UDP port 123 during bootstrap.
    mounted at `/boot/efi`.
 2. On the workstation, from `ublue`, generate a fresh private Ignition file.
    The command uses the fleet public keys and prompts locally for the initial
-   password, which is set on both bootstrap accounts.
+   password for `giacomo`.
 
    ```bash
    install_dir=$(mktemp -d)
    (umask 077; openssl passwd -6 > "$install_dir/bootstrap.hash")
-   butane/bin/prepare-joey-pi5 /dev/disk/by-id/nvme-REPLACE_WITH_TARGET "$install_dir/bootstrap.hash" "$install_dir/joey.ign"
+   skillet install prepare-pi joey \
+     --disk /dev/disk/by-id/nvme-REPLACE_WITH_TARGET \
+     --use-fleet-ssh-keys \
+     --password-hash-file "$install_dir/bootstrap.hash" \
+     --output "$install_dir/joey.ign"
    install -m 0755 butane/joey-fcos/install-joey-fcos "$install_dir/install-joey-fcos"
    ```
 

@@ -6031,3 +6031,14 @@ container base repeat-apply checks passed. The profile test verifies shared
 service selection, DHCP, tailnet-only Pi-hole DNS and private UI policy.
 Actionlint passed for both repositories. The signed ARM64 image build and
 Pi 4 hardware acceptance are pending.
+
+### 2026-12-08 — Raspberry Pi Ignition preparation
+
+The workstation CLI's `install prepare-pi` command compiled both physical
+profiles through strict Butane using synthetic whole-disk IDs. The resulting
+private files contained the selected disk, hostname, Skillet profile, image
+reference, clock gate and enabled base/Homebrew/dotfiles units. The image-owned
+binary path was preserved. The CLI refused an existing output and a partition
+ID. No block device was opened. Formatting, strict workspace Clippy, workspace
+all-target tests, Joey Fedora base repeat apply and the bootstrap regression
+script passed. Physical Pi boot with this generated media remains unverified.

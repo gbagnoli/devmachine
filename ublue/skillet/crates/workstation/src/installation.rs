@@ -15,6 +15,7 @@ use std::{
 use yaml_serde::Value;
 
 pub mod microos;
+pub mod pi;
 pub mod tpm;
 
 #[derive(Debug, thiserror::Error)]
@@ -156,7 +157,7 @@ fn resolve_output(path: &Path) -> Result<PathBuf> {
     match fs::symlink_metadata(path) {
         Ok(_) => {
             return Err(Error::Invalid(
-                "output already exists; choose a new bundle directory".into(),
+                "output already exists; choose a new path".into(),
             ))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}

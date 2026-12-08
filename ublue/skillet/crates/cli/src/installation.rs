@@ -16,6 +16,26 @@ pub(super) enum Commands {
         #[arg(long)]
         release: String,
     },
+    /// Generate private Fedora `CoreOS` Ignition for a Raspberry Pi SSD or `NVMe`
+    PreparePi {
+        #[arg(value_enum)]
+        host: PiHost,
+        /// Whole-disk /dev/disk/by-id path as seen by the Pi
+        #[arg(long)]
+        disk: String,
+        /// New .ign file outside version control
+        #[arg(long)]
+        output: PathBuf,
+        /// Operator's Ed25519 public key
+        #[arg(long, required_unless_present = "use_fleet_ssh_keys")]
+        ssh_public_key: Option<PathBuf>,
+        /// Use the shared Butane authorized keys
+        #[arg(long, conflicts_with = "ssh_public_key")]
+        use_fleet_ssh_keys: bool,
+        /// Private file containing a fresh crypt-format bootstrap password hash
+        #[arg(long)]
+        password_hash_file: PathBuf,
+    },
     /// Copy Combustion inputs to a mounted USB or format and populate a selected device
     CopyCombustion {
         #[arg(long)]
@@ -38,6 +58,12 @@ pub(super) enum Commands {
         certificate: PathBuf,
     },
 }
+#[derive(clap::ValueEnum, Clone, Copy, Debug)]
+pub(super) enum PiHost {
+    Joey,
+    Roberto,
+}
+
 #[derive(clap::Args, Debug)]
 pub(super) struct PrepareArgs {
     host: String,
@@ -83,6 +109,31 @@ pub(super) fn dispatch(command: Commands) -> Result<()> {
                 &ssh_public_key,
                 &release,
             )?;
+            Ok(())
+        }
+        Commands::PreparePi {
+            host,
+            disk,
+            output,
+            ssh_public_key,
+            password_hash_file,
+            ..
+        } => {
+            use skillet_workstation::installation::pi::{self, Profile};
+            let profile = match host {
+                PiHost::Joey => Profile::Joey,
+                PiHost::Roberto => Profile::Roberto,
+            };
+            let output = std::path::absolute(output)?;
+            pi::prepare(&pi::Request {
+                profile,
+                disk: &disk,
+                output: &output,
+                public_key: ssh_public_key.as_deref(),
+                password_hash: &password_hash_file,
+                butane: &super::butane_root()?,
+            })?;
+            println!("Prepared {} for {disk}", output.display());
             Ok(())
         }
         Commands::CopyCombustion {
