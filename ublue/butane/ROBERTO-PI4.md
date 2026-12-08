@@ -30,11 +30,22 @@ before overwriting the SSD. Keep a rescue microSD and local console available.
 3. Check the Pi 4 EEPROM and follow Fedora's
    [EDK2 combined-disk instructions for an alternate machine](https://raw.githubusercontent.com/coreos/fedora-coreos-docs/main/modules/ROOT/pages/provisioning-raspberry-pi4.adoc#edk2-combined-disk-mode-alternate-machine-disk-preparation).
    Unmount the selected SSD's partitions, confirm its serial and capacity
-   again, then install Fedora CoreOS. This overwrites the selected disk.
+   again, then install Fedora CoreOS using the official installer container.
+   Replace the disk ID with the one used to prepare Ignition. This overwrites
+   the selected disk.
 
    ```bash
-   sudo coreos-installer install -a aarch64 -s stable \
-     -i "$install_dir/roberto.ign" /dev/disk/by-id/REPLACE_WITH_WHOLE_SSD_ID
+   disk=/dev/disk/by-id/REPLACE_WITH_WHOLE_SSD_ID
+   lsblk -o NAME,TYPE,SIZE,MODEL,SERIAL,MOUNTPOINTS -- "$disk"
+
+   sudo podman run --pull=always --privileged --rm \
+     -v /dev:/dev -v /run/udev:/run/udev \
+     -v "$install_dir/roberto.ign:/config.ign:ro" \
+     quay.io/coreos/coreos-installer:release \
+     install --architecture aarch64 --stream stable \
+     --ignition-file /config.ign "$disk"
+   sudo udevadm settle
+   lsblk -o PATH,TYPE,LABEL,PARTLABEL,FSTYPE -- "$disk"
    ```
 
    Extract the Pi 4 EDK2 firmware to that SSD's `EFI-SYSTEM` partition following
