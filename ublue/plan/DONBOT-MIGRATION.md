@@ -69,7 +69,7 @@ lifecycle command before this fresh run was created. Shared file browsing and id
 authorization are implemented for clamps/joey; operator browser acceptance
 exists for clamps, not donbot. Encrypted Pi-hole v6 custom DNS delivery is also
 implemented. Read
-[DONBOT-INVENTORY.md](DONBOT-INVENTORY.md) before changing code. Follow the
+[DONBOT-INVENTORY.md](archive/DONBOT-INVENTORY.md) before changing code. Follow the
 [refactoring roadmap](SKILLET-REFACTOR.md) and keep its parked acceptance visible;
 this plan does not close those gates or claim fresh donbot acceptance.
 

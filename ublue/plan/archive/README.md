@@ -16,3 +16,14 @@ queue. Use [active plans](../README.md) and crate operating guides for current w
 Append new verified results to the acceptance log; preserve earlier observations
 and keep unverified checks explicit. Do not rewrite historical host names into
 current identities or treat local checks as remote/provider/hardware acceptance.
+
+## Superseded work orders and source inventories
+
+- [Joey migration rehearsal](JOEY-MIGRATION.md) preserves the spare-NVMe,
+  MicroOS and Boxy parity work. [Remaining Joey checks](../JOEY-MIGRATION.md).
+- [Donbot dual-access pilot](DONBOT-DUAL-UI.md) preserves rollout and test scope.
+  [Remaining dual-access checks](../DONBOT-DUAL-UI.md).
+- [Quantum rollout](FILEBROWSER-QUANTUM.md) preserves implementation and trial
+  details. [Remaining Quantum checks](../FILEBROWSER-QUANTUM.md).
+- [Calculon source inventory](DONBOT-INVENTORY.md) preserves the Chef review.
+  [Donbot cutover](../DONBOT-MIGRATION.md).

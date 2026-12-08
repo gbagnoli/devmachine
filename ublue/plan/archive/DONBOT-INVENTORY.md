@@ -7,16 +7,16 @@ service-status check on 2026-10-16 confirmed active generated Quadlet services
 for Prowlarr, Radarr, Sonarr, Lidarr and putioarr; this is not effective-config
 or end-to-end acceptance. `systemctl cat` exposes generated units without sudo;
 direct application configuration files remain unreadable to the agent. The target name
-is **donbot**. Implementation is tracked in [the migration plan](DONBOT-MIGRATION.md).
+is **donbot**. Implementation is tracked in [the migration plan](../DONBOT-MIGRATION.md).
 Joplin and Airtrail are required migration targets; their access policies and
 restore details still require effective inventory.
 No literal domains, addresses, zone IDs or credential values belong here.
 
 ## Source and scope
 
-Entry points: [role](../../roles/calculon.rb),
-[default recipe](../../site-cookbooks/calculon/recipes/default.rb), and
-[attributes](../../site-cookbooks/calculon/attributes/default.rb).
+Entry points: [role](../../../roles/calculon.rb),
+[default recipe](../../../site-cookbooks/calculon/recipes/default.rb), and
+[attributes](../../../site-cookbooks/calculon/attributes/default.rb).
 `default.rb` includes media, magiusstaff (which includes primary Syncthing),
 Joplin, Airtrail and Gokapi, plus shared infrastructure and the excluded apps.
 Several services require private attributes; inclusion alone does not establish
@@ -56,15 +56,15 @@ to the portal, with dedicated exceptions described below.
 | Pi-hole | `docker.io/pihole/pihole:latest` default | Included through Tailscale recipe; web-pod backend 8088 by default, no calculon-specific UI vhost | Shared selected DNS service and private UI |
 | Pi-hole synchronization | `ghcr.io/lovelaze/nebula-sync:latest` | Conditional hourly oneshot, only with enabled primary/replica/password settings | Inventory whether active; declare explicitly if retained |
 
-Sources: [media](../../site-cookbooks/calculon/recipes/media.rb),
-[Syncthing/Filebrowser](../../site-cookbooks/calculon/recipes/syncthing.rb),
-[tenant](../../site-cookbooks/calculon/recipes/magiusstaff.rb),
-[Joplin](../../site-cookbooks/calculon/recipes/joplin.rb),
-[Airtrail](../../site-cookbooks/calculon/recipes/airtrail.rb),
-[Gokapi](../../site-cookbooks/calculon/recipes/gokapi.rb), and
-[PostgreSQL resource](../../site-cookbooks/calculon/resources/postgresql.rb),
-[Pi-hole](../../site-cookbooks/pihole/recipes/default.rb), and
-[conditional Pi-hole sync](../../site-cookbooks/pihole/recipes/nebula_sync.rb).
+Sources: [media](../../../site-cookbooks/calculon/recipes/media.rb),
+[Syncthing/Filebrowser](../../../site-cookbooks/calculon/recipes/syncthing.rb),
+[tenant](../../../site-cookbooks/calculon/recipes/magiusstaff.rb),
+[Joplin](../../../site-cookbooks/calculon/recipes/joplin.rb),
+[Airtrail](../../../site-cookbooks/calculon/recipes/airtrail.rb),
+[Gokapi](../../../site-cookbooks/calculon/recipes/gokapi.rb), and
+[PostgreSQL resource](../../../site-cookbooks/calculon/resources/postgresql.rb),
+[Pi-hole](../../../site-cookbooks/pihole/recipes/default.rb), and
+[conditional Pi-hole sync](../../../site-cookbooks/pihole/recipes/nebula_sync.rb).
 
 The tenant recipe logs “Skipping” for absent settings but does not return.
 Check whether it is actually active; do not treat that log as evidence of absence.
@@ -168,7 +168,7 @@ with a [cache-handler implementation](https://github.com/caddyserver/cache-handl
 Neither source establishes parity with this nginx video slicing configuration.
 Update, 2026-10-11: Caddy caching is selected for the target. Build and validate
 `caddyserver/cache-handler` with a filesystem storage provider; see the
-[Jellyfin cache plan](JELLYFIN-CADDY-CACHE.md). nginx video-slice parity remains
+[Jellyfin cache plan](../JELLYFIN-CADDY-CACHE.md). nginx video-slice parity remains
 unproven and must be tested, not presumed from generic HTTP caching support.
 
 ### Plex
@@ -219,7 +219,7 @@ authorization are implemented for clamps/joey; donbot needs its host declaration
 and acceptance, not another browser module or authentication system. No internal
 password prompt is intended. Preserve old browser databases/configuration until
 required permissions and served paths are explicitly migrated; do not assume a
-compatible database import. See [file browsing](../design/file-browsing.md).
+compatible database import. See [file browsing](../../design/file-browsing.md).
 
 ## Infrastructure retained through shared support
 
@@ -228,7 +228,7 @@ under `tailscale`. Chef advertises container subnets and an exit node, accepts
 routes, disables subnet SNAT and enables masquerading. Current shared Skillet
 supports selected exit-node policy but **does not yet implement all those routing
 preferences**. Reconcile needed routing through the shared routing work in
-[joey's plan](JOEY-MIGRATION.md); keep values private.
+[joey's plan](../JOEY-MIGRATION.md); keep values private.
 
 Datadog checks include SSH/ET, Btrfs, process/network monitoring, nginx status
 and both Filebrowser/Syncthing instances. Reuse the Agent; service modules own

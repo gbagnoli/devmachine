@@ -646,7 +646,7 @@ owned cleanup/migration path; new provisioning uses the renamed profiles and
 requires the corresponding images to be built and published first.
 
 Calculon/donbot source services, exclusions and public/mixed ingress needs are
-in [the inventory](../DONBOT-INVENTORY.md) and
+in [the inventory](DONBOT-INVENTORY.md) and
 [migration plan](../DONBOT-MIGRATION.md). The donbot image recipe exists;
 its Skillet profile, host binary and Butane configuration remain pending.
 

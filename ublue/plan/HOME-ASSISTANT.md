@@ -20,6 +20,19 @@ Read the [Home Assistant decision](../design/home-assistant.md),
 [secrets](../design/secrets.md), [monitoring](../design/monitoring.md),
 and [VM lifecycle](../design/smoke-vms.md).
 
+## Native Companion relay
+
+The Donbot-to-Clamps relay is implemented and passed isolated Caddy checks.
+The named Clamps smoke VM reached signed uCore but failed readiness at
+`dotfiles-install.service` and was disposed. Named runtime acceptance for
+Clamps and Donbot and live activation remain open.
+
+Verify the current deployment before applying. Activate Clamps first, then
+Donbot through its normal public target. With Tailscale off on cellular,
+verify native Companion sign-in, token refresh, WebSockets and a background
+sensor update. Record these results separately from public browser login and
+the isolated relay checks. [Acceptance log](archive/ACCEPTANCE.md#2026-12-07--home-assistant-companion-relay).
+
 ## Replacement-installation scope
 
 Clamps is now on its replacement 1 TB SSD with fresh application delivery; the

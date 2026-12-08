@@ -1,33 +1,43 @@
-# Active plans
+# Skillet work index
 
-Only unfinished implementation and acceptance belongs here. Commands live in
-[crate guides](../skillet/crates/host-profiles/README.md), decisions in
-[design](../design/README.md), and previous milestones/evidence in
-[the archive](archive/README.md). [Acceptance log](archive/ACCEPTANCE.md).
+Use the [operating guides](../skillet/crates/host-profiles/README.md) for
+commands and [design](../design/README.md) for architecture. The
+[archive](archive/README.md) keeps earlier work orders and the
+[acceptance log](archive/ACCEPTANCE.md) records dated results and their scope.
 
-| Area | Current work |
+## Current deployments and cutovers
+
+| Work | Next open step |
 | --- | --- |
-| Clamps | [Production status and remaining follow-ups](CLAMPS-MIGRATION.md), [source parity](CLAMPS-PARITY.md) |
-| Image ownership | [Post-production build-time Skillet and daily reboots](IMAGE-OWNED-CONFIGURATION.md) |
-| Networking | [Static profiles and physical adoption](HOST-NETWORKING.md) |
-| Firmware | [Clamps supervised firmware/BIOS maintenance](CLAMPS-FIRMWARE.md) |
-| Encryption | [TPM/recovery acceptance](TPM-ENCRYPTED-ROOT.md), [automatic failed-boot recovery](FAILED-BOOT-RECOVERY.md) |
-| File browsing | [Quantum replacement and phone trial](FILEBROWSER-QUANTUM.md) |
-| UIs | [Private UI/browser acceptance](GENERIC-PRIVATE-UIS.md) and [Donbot dual access](DONBOT-DUAL-UI.md) |
-| DDNS | [Rotation and post-reboot publication](CLAMPS-CLOUDFLARE-DDNS.md) |
-| Monitoring / UPS | [Agent and UPS recovery follow-ups](CLAMPS-DATADOG.md), [Clamps switch monitoring](NETWORK-SWITCH-MONITORING.md) |
-| SMTP | [Sender checks and separate enhancements](CLAMPS-EMAIL.md) |
-| UniFi | [Sustained adoption and independent backups](CLAMPS-UNIFI.md) |
-| Refactor | [Parked backend/CI checks and artifact audit](SKILLET-REFACTOR.md) |
-| Dependencies | [Upstream maintenance warnings](DEPENDENCY-MAINTENANCE.md) |
-| Joey | [MicroOS VM and Raspberry Pi 5 migration](JOEY-MIGRATION.md) |
-| Roberto | [Raspberry Pi 4 installation and acceptance](ROBERTO.md) |
-| Home directories | [Fleet Btrfs home mounts and live migration](HOME-ON-BTRFS.md) |
-| Donbot | [Magiusstaff cutover first](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then [Usenet trial](DONBOT-USENET.md). [Source inventory](DONBOT-INVENTORY.md) |
-| Recovery console | [Donbot iDRAC operational verification](DONBOT-IDRAC-CONSOLE.md), deferred |
-| Media cache | [Advanced Jellyfin Caddy cache](JELLYFIN-CADDY-CACHE.md), parked |
-| Optional service | [Home Assistant](HOME-ASSISTANT.md), [home automation companions](HOME-AUTOMATION-INTEGRATIONS.md) |
+| [Roberto](ROBERTO.md) | Verify signed ARM64 publication and prepare Pi 4 Ignition before the SSD installation. |
+| [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
+| [Home Assistant Companion](HOME-ASSISTANT.md#native-companion-relay) | Verify deployment, then accept the relay through Clamps and Donbot on cellular. |
 
-Completed refactor slices, baseline audit, snapshots and storage/credential
-milestones are archived. Their remaining gates are retained in the active
-trackers above; historical success does not close new host/backend acceptance.
+## Remaining acceptance and operations
+
+| Area | Open checks |
+| --- | --- |
+| [Joey](JOEY-MIGRATION.md) | Signed-image update and rollback, stale-clock bootstrap, and final-install networking and services. |
+| [Clamps](CLAMPS-MIGRATION.md) | Replacement-SSD service, backup and recovery follow-ups. See [source parity](CLAMPS-PARITY.md) for retained Chef behaviors. |
+| [Image-owned configuration](IMAGE-OWNED-CONFIGURATION.md) | Signed rollout, reboot and binary promotion. See the [ownership inventory](IMAGE-OWNERSHIP-INVENTORY.md). |
+| [Host networking](HOST-NETWORKING.md) | Physical profile adoption and recovery. |
+| [TPM root](TPM-ENCRYPTED-ROOT.md) | Offline boot, rollback and independent recovery on the replacement SSD. |
+| [Private UIs](GENERIC-PRIVATE-UIS.md) | Browser and deployment checks, including [Donbot dual access](DONBOT-DUAL-UI.md) and [Quantum](FILEBROWSER-QUANTUM.md). |
+| [Clamps DDNS](CLAMPS-CLOUDFLARE-DDNS.md) | Rotation and post-reboot publication. |
+| [Clamps monitoring](CLAMPS-DATADOG.md) | Agent and UPS fault/recovery checks. |
+| [Clamps SMTP](CLAMPS-EMAIL.md) | Sender authentication and isolated failure cases. |
+| [Clamps UniFi](CLAMPS-UNIFI.md) | Sustained adoption and restoration from independently received backups. |
+| [Home Assistant](HOME-ASSISTANT.md) and [integrations](HOME-AUTOMATION-INTEGRATIONS.md) | Independent-copy restore and device/integration checks. |
+
+## Deferred investigations and future work
+
+| Work | Scope |
+| --- | --- |
+| [Clamps firmware](CLAMPS-FIRMWARE.md) and [boot investigation](CLAMPS-I915.md) | Supervised console work and TPM-aware maintenance. |
+| [Failed-boot recovery](FAILED-BOOT-RECOVERY.md) | Candidate-only PCR mismatch and rollout gates after the manual VM trial. |
+| [Refactor](SKILLET-REFACTOR.md) | Parked backend and CI checks and standalone artifact audit. |
+| [Dependency maintenance](DEPENDENCY-MAINTENANCE.md) | Upstream maintenance warnings. |
+| [Btrfs home](HOME-ON-BTRFS.md) | Extend fresh-install coverage and plan live migration. |
+| [Switch monitoring](NETWORK-SWITCH-MONITORING.md) | Verify collector publication and managed deployment, then validate alerts. |
+| [Donbot iDRAC](DONBOT-IDRAC-CONSOLE.md) | Deferred operational verification. |
+| [Jellyfin caching](JELLYFIN-CADDY-CACHE.md) | Parked work beyond the implemented static-asset slice. |

@@ -15,7 +15,7 @@ Caddy caching is selected for donbot;
 no nginx fallback is selected. Prerequisites are the shared ingress work in
 [donbot migration](DONBOT-MIGRATION.md) and the existing
 [refactoring gates](SKILLET-REFACTOR.md). The source image and 2 MB video-slice
-caches are recorded in [the inventory](DONBOT-INVENTORY.md).
+caches are recorded in [the inventory](archive/DONBOT-INVENTORY.md).
 
 ## Target and boundaries
 

@@ -119,7 +119,7 @@ their private canonical name and identity gate until redelivery. Cache-enabled c
 use version 7; this does not change their declared exposure. Public Joplin
 retains native authentication and its unpublished bridge backend. Mixed
 path/method policy is still unimplemented. Sources and execution
-gates: [inventory](../plan/DONBOT-INVENTORY.md),
+gates: [inventory](../plan/archive/DONBOT-INVENTORY.md),
 [migration plan](../plan/DONBOT-MIGRATION.md), and
 [private UI access](private-ui-access.md).
 
