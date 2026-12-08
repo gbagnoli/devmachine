@@ -4180,6 +4180,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "skillet-roberto"
+version = "0.4.1"
+dependencies = [
+ "anyhow",
+ "skillet_cli_common",
+]
+
+[[package]]
 name = "skillet-smoke-fixture"
 version = "0.4.1"
 dependencies = [

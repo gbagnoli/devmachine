@@ -1858,3 +1858,36 @@ fn idrac_recovery_stages_only_on_selected_hosts_and_requires_operator_settings()
         .unwrap()
         .is_some());
 }
+
+#[test]
+fn roberto_reuses_joeys_services_with_dhcp_and_tailnet_dns() {
+    let joey = super::profile_for_name("joey").unwrap();
+    let roberto = super::profile_for_name("roberto").unwrap();
+    assert_eq!(
+        roberto
+            .services
+            .iter()
+            .map(HostService::name)
+            .collect::<Vec<_>>(),
+        joey.services
+            .iter()
+            .map(HostService::name)
+            .filter(|name| *name != "network")
+            .collect::<Vec<_>>()
+    );
+    assert!(roberto.host_network_selection().is_none());
+    assert!(roberto.public_et_zone.is_none());
+    assert_eq!(roberto.dual_access_services, &[] as &[&str]);
+    assert_eq!(roberto.signed_image, Some("ghcr.io/gbagnoli/ucore-roberto"));
+    assert!(roberto.services.iter().any(|service| matches!(
+        service.config,
+        ServiceConfig::Pihole(skillet_pihole::DnsExposure::TailnetOnly)
+    )));
+    assert!(roberto.services.iter().any(|service| matches!(
+        service.config,
+        ServiceConfig::Datadog {
+            production_region: "italy",
+            ..
+        }
+    )));
+}

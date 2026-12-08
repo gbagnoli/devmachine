@@ -115,7 +115,7 @@ jobs:
         if: matrix.target == 'aarch64-unknown-linux-musl'
         run: |
           tar -czf "$RUNNER_TEMP/skillet-$BUILD_TARGET.tar.gz" \
-            -C "$CARGO_TARGET_DIR/$BUILD_TARGET/release" skillet skillet-joey
+            -C "$CARGO_TARGET_DIR/$BUILD_TARGET/release" skillet skillet-joey skillet-roberto
       - uses: actions/upload-artifact@v4
         if: matrix.target == 'aarch64-unknown-linux-musl'
         with:

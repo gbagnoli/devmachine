@@ -29,6 +29,7 @@ members = [
     "crates/sabnzbd",
     "crates/cli",
     "crates/hosts/joey",
+    "crates/hosts/roberto",
     "crates/hosts/donbot",
     "crates/hosts/clamps",
     "crates/cli-common",

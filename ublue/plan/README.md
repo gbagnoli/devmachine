@@ -21,6 +21,7 @@ Only unfinished implementation and acceptance belongs here. Commands live in
 | Refactor | [Parked backend/CI checks and artifact audit](SKILLET-REFACTOR.md) |
 | Dependencies | [Upstream maintenance warnings](DEPENDENCY-MAINTENANCE.md) |
 | Joey | [MicroOS VM and Raspberry Pi 5 migration](JOEY-MIGRATION.md) |
+| Roberto | [Raspberry Pi 4 installation and acceptance](ROBERTO.md) |
 | Home directories | [Fleet Btrfs home mounts and live migration](HOME-ON-BTRFS.md) |
 | Donbot | [Magiusstaff cutover first](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then [Usenet trial](DONBOT-USENET.md). [Source inventory](DONBOT-INVENTORY.md) |
 | Recovery console | [Donbot iDRAC operational verification](DONBOT-IDRAC-CONSOLE.md), deferred |

@@ -6023,3 +6023,11 @@ Strict Butane compilation confirmed future physical Joey Ignition includes
 the same two enabled units, their dependency ordering and the prefix
 directory. Bootstrap and storage tests passed. A fresh physical reimage
 with the restored fragment remains unverified.
+
+### 2026-12-08 — Roberto DHCP profile and ARM64 image recipe
+
+Formatting, strict Clippy, workspace tests, and both Joey and Roberto Fedora
+container base repeat-apply checks passed. The profile test verifies shared
+service selection, DHCP, tailnet-only Pi-hole DNS and private UI policy.
+Actionlint passed for both repositories. The signed ARM64 image build and
+Pi 4 hardware acceptance are pending.

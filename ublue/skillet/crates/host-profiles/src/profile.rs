@@ -1037,13 +1037,46 @@ fn clamps() -> HostProfile {
     }
 }
 
-/// Boxy's replacement. Private DNS and routing inputs are delivered separately.
 fn joey() -> HostProfile {
+    let mut profile = pi_server(
+        "joey",
+        "ghcr.io/gbagnoli/ucore-joey",
+        skillet_pihole::DnsExposure::AllInterfaces,
+        "ftwo",
+    );
+    profile.services.insert(
+        0,
+        HostService {
+            config: ServiceConfig::Network(skillet_network::Selection {
+                wired: true,
+                wifi: true,
+            }),
+            ui: None,
+        },
+    );
+    profile
+}
+
+fn roberto() -> HostProfile {
+    pi_server(
+        "roberto",
+        "ghcr.io/gbagnoli/ucore-roberto",
+        skillet_pihole::DnsExposure::TailnetOnly,
+        "italy",
+    )
+}
+
+fn pi_server(
+    hostname: &'static str,
+    image: &'static str,
+    dns: skillet_pihole::DnsExposure,
+    production_region: &'static str,
+) -> HostProfile {
     HostProfile {
-        id: HostId::known("joey"),
+        id: HostId::known(hostname),
         idrac_recovery: false,
         public_et_zone: None,
-        signed_image: Some("ghcr.io/gbagnoli/ucore-joey"),
+        signed_image: Some(image),
         dual_access_services: &[],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
@@ -1055,14 +1088,7 @@ fn joey() -> HostProfile {
         requires_data_mount: true,
         services: vec![
             HostService {
-                config: ServiceConfig::Network(skillet_network::Selection {
-                    wired: true,
-                    wifi: true,
-                }),
-                ui: None,
-            },
-            HostService {
-                config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::AllInterfaces),
+                config: ServiceConfig::Pihole(dns),
                 ui: Some(PIHOLE_UI),
             },
             HostService {
@@ -1086,7 +1112,7 @@ fn joey() -> HostProfile {
             },
             HostService {
                 config: ServiceConfig::Datadog {
-                    production_region: "ftwo",
+                    production_region,
                     network_monitoring: true,
                 },
                 ui: None,
@@ -1430,6 +1456,7 @@ pub fn profile_for_host(host: &HostId) -> Option<HostProfile> {
     match host.as_str() {
         "clamps" => Some(with_fleet_baseline(clamps(), &[])),
         "joey" => Some(with_fleet_baseline(joey(), &[])),
+        "roberto" => Some(with_fleet_baseline(roberto(), &[])),
         "donbot" => Some(with_fleet_baseline(donbot(), DONBOT_EXTRA_LIBRARIES)),
         "agent" => Some(agent_baseline()),
         _ => None,
@@ -1444,6 +1471,7 @@ pub fn declared_profiles() -> Vec<HostProfile> {
     vec![
         with_fleet_baseline(clamps(), &[]),
         with_fleet_baseline(joey(), &[]),
+        with_fleet_baseline(roberto(), &[]),
         with_fleet_baseline(donbot(), DONBOT_EXTRA_LIBRARIES),
         agent_baseline(),
     ]

@@ -280,6 +280,7 @@ jobs:
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         working-directory: ublue/skillet
         run: |
-          cargo build --locked --target aarch64-unknown-linux-musl -p skillet -p skillet-joey
+          cargo build --locked --target aarch64-unknown-linux-musl -p skillet -p skillet-joey -p skillet-roberto
           target/aarch64-unknown-linux-musl/debug/skillet --version
           target/aarch64-unknown-linux-musl/debug/skillet-joey --version
+          target/aarch64-unknown-linux-musl/debug/skillet-roberto --version

@@ -28,3 +28,9 @@ This is independent of Cloudflare publication of private UI names.
 [Current profiles and module guides](../skillet/crates/host-profiles/README.md).
 Pending host work: [clamps](../plan/CLAMPS-MIGRATION.md),
 [joey](../plan/JOEY-MIGRATION.md), [donbot](../plan/DONBOT-MIGRATION.md).
+
+Roberto is a fresh identity for the Raspberry Pi 4 formerly named Rupik. It
+runs Joey's application profile with DHCP, tailnet-only Pi-hole DNS and private
+UIs. The ARM64 uCore recipe uses the shared fleet modules. The physical boot
+plan uses Pi 4 EDK2/ACPI so kernel updates need no manually supplied device
+tree. See the [Roberto installation plan](../plan/ROBERTO.md).
