@@ -38,8 +38,8 @@ systemd:
         StandardOutput=journal+console
         User=giacomo
         Environment="NONINTERACTIVE=1"
-        ExecStart=curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o /tmp/install_brew.sh
-        ExecStart=/bin/bash /tmp/install_brew.sh
+        PrivateTmp=true
+        ExecStart=/bin/bash -ec 'if ! test -x /home/linuxbrew/.linuxbrew/bin/brew; then curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o /tmp/install_brew.sh; /bin/bash /tmp/install_brew.sh; fi; /home/linuxbrew/.linuxbrew/bin/brew --version'
         ExecStartPost=+/usr/bin/touch /var/lib/ucore-bootstrap/brew-installed
         TimeoutStartSec=30min
 

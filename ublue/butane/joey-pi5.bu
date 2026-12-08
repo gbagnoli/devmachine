@@ -7,6 +7,7 @@ ignition:
       - local: includes/resolver.bu
       - local: includes/data-storage.bu
       - local: includes/zram.bu
+      - local: includes/brew.bu
       - local: includes/skillet-image-units.bu
       - local: includes/skillet-full.bu
       - local: includes/ucore-bootstrap.bu

@@ -53,6 +53,7 @@ configured Chrony source over UDP port 123 during bootstrap.
    /usr/bin/skillet --version
    systemctl show skillet-apply.service -p Result
    findmnt /var/lib/data
+   systemctl show brew-install.service dotfiles-install.service -p Id -p Result
    ```
 
    From the workstation, run `skillet secrets check --host joey` and then
@@ -60,3 +61,43 @@ configured Chrony source over UDP port 123 during bootstrap.
    unlocked. Verify the signed image includes the native networking opt-in
    before applying. Reboot with a console available, check the wired static
    address, then verify Wi-Fi separately.
+
+## Repair an existing install
+
+Early Pi 5 Ignition omitted the shared Homebrew and dotfiles fragment. Copy
+the unit definitions from your workstation checkout to a private directory on
+Joey. Replace `JOEY` with its verified SSH target.
+
+```bash
+units=$(mktemp -d)
+for unit in brew-install.service dotfiles-install.service; do
+  UNIT="$unit" yq -r '.systemd.units[] | select(.name == strenv(UNIT)) | .contents' butane/includes/brew.bu > "$units/$unit"
+done
+ssh JOEY 'install -d -m 0700 ~/.local/state/skillet/joey-user-bootstrap'
+scp "$units/"*.service JOEY:~/.local/state/skillet/joey-user-bootstrap/
+rm -- "$units/"*.service
+rmdir "$units"
+```
+
+On Joey, run as `giacomo`. If either unit already exists, use
+`systemctl cat UNIT` to inspect it before replacing it.
+
+```bash
+sudo install -d -m 0755 -o giacomo -g giacomo /home/linuxbrew
+sudo install -d -m 0750 -o giacomo -g giacomo /home/giacomo/.local /home/giacomo/.local/src
+sudo install -m 0644 "$HOME/.local/state/skillet/joey-user-bootstrap/"*.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable brew-install.service dotfiles-install.service
+sudo systemctl start dotfiles-install.service
+```
+
+Starting dotfiles also starts Homebrew first. Check the user environment after
+both services finish, then start a new shell to load the dotfiles.
+
+```bash
+systemctl show brew-install.service dotfiles-install.service -p Id -p Result
+/home/linuxbrew/.linuxbrew/bin/brew --version
+git -C ~/.local/src/dotfiles config --get skillet.lastInstalledCommit
+```
+
+If either unit fails, inspect `journalctl -b -u brew-install.service -u dotfiles-install.service`.
