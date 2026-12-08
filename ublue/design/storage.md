@@ -96,7 +96,9 @@ the full payload travels separately and is verified in root-only live tmpfs,
 respecting CoreOS's embedding limit. VM /dev/vda remains a separate template.
 On the Pi, image-owned ARM64 binaries take over after bootstrap. Skillet
 prepares disk-bound Ignition separately from the CoreOS write and platform
-firmware setup. [Joey](../butane/JOEY-PI5.md) · [Roberto](../butane/ROBERTO-PI4.md).
+firmware setup. Roberto bundles bind Ignition to the disk identity and pin
+the EDK2 release by digest. The confirmed disk writer adds firmware only to
+the installed SSD's verified EFI partition. [Joey](../butane/JOEY-PI5.md) · [Roberto](../butane/ROBERTO-PI4.md).
 Live installation verifies the initial labelled root filesystem before reporting
 success. Rebase/reboot waits for CoreOS's first-boot completion service; a disk
 already converted by Ignition must not accidentally repeat root reprovisioning.

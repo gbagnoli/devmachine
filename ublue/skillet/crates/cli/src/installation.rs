@@ -16,14 +16,14 @@ pub(super) enum Commands {
         #[arg(long)]
         release: String,
     },
-    /// Generate private Fedora `CoreOS` Ignition for a Raspberry Pi SSD or `NVMe`
+    /// Prepare Joey Ignition or a Roberto Ignition and firmware bundle
     PreparePi {
         #[arg(value_enum)]
         host: PiHost,
         /// Whole-disk /dev/disk/by-id path as seen by the Pi
         #[arg(long)]
         disk: String,
-        /// New .ign file outside version control
+        /// New output outside version control (.ign file for Joey, directory for Roberto)
         #[arg(long)]
         output: PathBuf,
         /// Operator's Ed25519 public key
@@ -35,6 +35,14 @@ pub(super) enum Commands {
         /// Private file containing a fresh crypt-format bootstrap password hash
         #[arg(long)]
         password_hash_file: PathBuf,
+    },
+    /// Install Fedora `CoreOS` and Roberto's Pi 4 firmware on a confirmed SSD
+    FlashRoberto {
+        #[arg(long)]
+        bundle: PathBuf,
+        /// Same whole-disk by-id path used to prepare the bundle
+        #[arg(long)]
+        disk: String,
     },
     /// Copy Combustion inputs to a mounted USB or format and populate a selected device
     CopyCombustion {
@@ -134,6 +142,11 @@ pub(super) fn dispatch(command: Commands) -> Result<()> {
                 butane: &super::butane_root()?,
             })?;
             println!("Prepared {} for {disk}", output.display());
+            Ok(())
+        }
+        Commands::FlashRoberto { bundle, disk } => {
+            skillet_workstation::installation::pi::install_roberto(&bundle, &disk)?;
+            println!("Installed Fedora CoreOS and Pi 4 firmware on {disk}");
             Ok(())
         }
         Commands::CopyCombustion {

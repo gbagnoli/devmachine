@@ -11,8 +11,9 @@ for provisioning and recovery. No router port forwards are required.
    and no static network credentials.
 2. Before flashing, identify the whole-disk device and confirm Pi 4 boot
    firmware and EEPROM. The implemented `skillet install prepare-pi roberto`
-   command generates the disk-bound Ignition with Btrfs, clock synchronization,
-   Homebrew, dotfiles and signed uCore handoff. Follow the
+   command prepares pinned Pi 4 firmware and disk-bound Ignition with Btrfs,
+   clock synchronization, Homebrew, dotfiles and signed uCore handoff.
+   Use `skillet install flash-roberto` to install both on the confirmed SSD. Follow the
    [Roberto install guide](../butane/ROBERTO-PI4.md).
    Use the [Fedora CoreOS Pi 4 EDK2 instructions](https://raw.githubusercontent.com/coreos/fedora-coreos-docs/main/modules/ROOT/pages/provisioning-raspberry-pi4.adoc).
    Prefer the combined disk with EDK2 on the SSD ESP, using ACPI mode for

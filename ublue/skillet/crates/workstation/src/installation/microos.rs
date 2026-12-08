@@ -226,7 +226,10 @@ pub fn flash(media: &Path, disk: &Path) -> Result<()> {
     Ok(())
 }
 
-fn confirm_device(disk: &Path, allowed_types: &[&str]) -> Result<(std::path::PathBuf, File)> {
+pub(super) fn confirm_device(
+    disk: &Path,
+    allowed_types: &[&str],
+) -> Result<(std::path::PathBuf, File)> {
     if !io::stdin().is_terminal() {
         return Err(invalid("writing a disk requires interactive confirmation"));
     }

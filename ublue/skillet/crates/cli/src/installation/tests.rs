@@ -81,7 +81,7 @@ fn pi_preparation_requires_explicit_access_and_selects_roberto() {
         "--disk",
         "/dev/disk/by-id/usb-fixture",
         "--output",
-        "/private/roberto.ign",
+        "/private/roberto",
         "--password-hash-file",
         "/private/bootstrap.hash",
     ];

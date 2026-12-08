@@ -35,5 +35,7 @@ UIs. The ARM64 uCore recipe uses the shared fleet modules. The physical boot
 plan uses Pi 4 EDK2/ACPI so kernel updates need no manually supplied device
 tree. Skillet prepares private Ignition for both Pi profiles from the shared
 physical template. The selected profile binds the hostname, runtime profile
-and signed image. Firmware and installation remain separate steps.
+and signed image. Roberto preparation includes verified EDK2 firmware.
+The install command writes CoreOS and adds the bundled firmware after
+explicit disk confirmation.
 [Roberto installation guide](../butane/ROBERTO-PI4.md).

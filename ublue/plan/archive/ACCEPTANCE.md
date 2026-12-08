@@ -6042,3 +6042,21 @@ binary path was preserved. The CLI refused an existing output and a partition
 ID. No block device was opened. Formatting, strict workspace Clippy, workspace
 all-target tests, Joey Fedora base repeat apply and the bootstrap regression
 script passed. Physical Pi boot with this generated media remains unverified.
+
+### 2026-12-08 — Roberto firmware bundle and disk installer
+
+A manual Fedora CoreOS write to Roberto's SSD left the Pi 4 EEPROM reporting
+`Firmware not found`. The workstation found Fedora's ARM64 EFI loader on the
+SSD but no Pi 4 firmware in the EFI partition root.
+
+Skillet preparation with a synthetic disk ID strictly compiled Roberto's
+Ignition, downloaded the pinned pftf v1.54-rc ZIP, and verified its SHA-256
+against the release digest. ZIP integrity, bundle permissions, no-clobber
+output, refusal of a mismatched disk ID, and Joey's standalone Ignition
+compilation passed. The published CoreOS Installer container accepted the
+documented architecture, stream and Ignition options in its help. Formatting,
+strict workspace Clippy, workspace all-target tests on the native GNU target
+and bootstrap regressions passed. The Joey Fedora base repeat-apply check
+also passed with a musl guest binary. Podman removed the test container after
+SIGTERM timed out and it used SIGKILL. The automated physical disk write and
+Pi 4 boot remain unverified.

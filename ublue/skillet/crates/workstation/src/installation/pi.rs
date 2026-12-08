@@ -1,4 +1,7 @@
 //! Private Ignition preparation for the image-owned Raspberry Pi deployments.
+mod roberto;
+pub use roberto::install as install_roberto;
+
 use super::{configure_access, reject_symlinks, resolve_output, run, write_private, Error, Result};
 use std::{
     fs,
@@ -31,9 +34,15 @@ pub fn prepare(request: &Request<'_>) -> Result<()> {
         .parent()
         .and_then(Path::parent)
         .ok_or_else(|| Error::Invalid("Butane sources must belong to a repository".into()))?;
-    if output.starts_with(repository) || output.extension().is_none_or(|ext| ext != "ign") {
+    if output.starts_with(repository) {
         return Err(Error::Invalid(
-            "choose a new .ign file outside the repository".into(),
+            "choose an output outside the repository".into(),
+        ));
+    }
+    let is_ignition = output.extension().is_some_and(|ext| ext == "ign");
+    if matches!(request.profile, Profile::Joey) != is_ignition {
+        return Err(Error::Invalid(
+            "choose a new .ign file for Joey or a new bundle directory for Roberto".into(),
         ));
     }
     let config = configure(request, &butane)?;
@@ -50,7 +59,10 @@ pub fn prepare(request: &Request<'_>) -> Result<()> {
     run(compiler, "Pi Butane compilation")?;
     let ignition = staging.path().join("pi.ign");
     fs::set_permissions(&ignition, fs::Permissions::from_mode(0o600))?;
-    fs::hard_link(ignition, output)?;
+    match request.profile {
+        Profile::Joey => fs::hard_link(ignition, output)?,
+        Profile::Roberto => roberto::publish(staging.path(), &ignition, &output, request.disk)?,
+    }
     Ok(())
 }
 
