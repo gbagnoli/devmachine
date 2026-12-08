@@ -6012,3 +6012,14 @@ passed. The launcher fixture also verified that both commands use the image
 pair when one promoted executable is missing. A clean local Joey release bundle
 exported all 1,586 commits from the build revision and reverified from the
 transported bundle paths.
+
+### 2026-12-08 — Joey user bootstrap
+
+The live Pi 5 was missing both user bootstrap units. Installing the shared
+units completed Homebrew 7.0.20 and all 18 core Brewfile dependencies.
+The dotfiles install recorded its installed Git revision and linked
+`.bashrc` to the checkout. The enabled units completed without rebooting.
+Strict Butane compilation confirmed future physical Joey Ignition includes
+the same two enabled units, their dependency ordering and the prefix
+directory. Bootstrap and storage tests passed. A fresh physical reimage
+with the restored fragment remains unverified.
