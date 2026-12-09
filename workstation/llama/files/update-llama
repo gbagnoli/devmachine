@@ -57,7 +57,7 @@ fi
 
 # Enable linger so user services run at boot without login
 if command -v loginctl >/dev/null 2>&1; then
-  if ! loginctl show-user "$USER" -p Linger 2>/dev/null | grep -q "Linger=yes"; then
+  if ! loginctl show-user "$USER" -p Linger 2>/dev/null | grep "Linger=yes" >/dev/null; then
     loginctl enable-linger "$USER" 2>/dev/null || echo "Hint: run 'loginctl enable-linger $USER' for boot without login" >&2
   fi
 fi

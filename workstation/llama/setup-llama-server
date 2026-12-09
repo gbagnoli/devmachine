@@ -4,8 +4,8 @@ set -euo pipefail
 
 script_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source-path=SCRIPTDIR
-# shellcheck source=../lib/utils.sh
-source "$(realpath "$script_dir/../lib/utils.sh")"
+# shellcheck source=../../lib/utils.sh
+source "$(realpath "$script_dir/../../lib/utils.sh")"
 
 usage() {
   exit_code=0
@@ -134,7 +134,7 @@ fi
 
 # Enable linger so user services run at boot without login
 if command -v loginctl >/dev/null 2>&1; then
-  if ! loginctl show-user "$USER" -p Linger 2>/dev/null | grep -q "Linger=yes"; then
+  if ! loginctl show-user "$USER" -p Linger 2>/dev/null | grep "Linger=yes" >/dev/null; then
     log "Enabling linger for $USER (allows user services at boot)"
     loginctl enable-linger "$USER" || log "Failed to enable linger, run manually: loginctl enable-linger $USER"
   fi
