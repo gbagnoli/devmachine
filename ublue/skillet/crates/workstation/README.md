@@ -52,6 +52,11 @@ After signed bootstrap, data/identity migration preparation and the vault audit:
 cargo run --release -p skillet -- apply HOST
 ```
 
+Add `--follow-journal` to stream each applying unit's current-boot journal to
+stderr while it runs. The stream starts at a fresh cursor and uses the same
+verified SSH target. The SSH account needs journal read access. Credential
+delivery and unit activation use their existing transport even if display fails.
+
 Remote apply prints the current generic and host-specific versions and stages
 a verified workstation runner. On a promotion-capable image, a successful
 apply makes the clean workstation build the host default for both binaries.

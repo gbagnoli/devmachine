@@ -62,3 +62,10 @@ results and protocols. Command events record the parsed subcommand path,
 completion status and duration. Dependency tracing stays at WARN even in
 verbose mode. Raw arguments, credential values and input payloads are
 excluded from command tracing fields.
+
+
+Remote apply can open an opt-in journal stream on a second verified SSH
+channel. The channel reads only the selected unit after a fresh journal
+cursor and has no access to the apply credential channel. Its lifetime is
+bounded to unit activation, and display failures leave activation and its
+existing result checks independent.

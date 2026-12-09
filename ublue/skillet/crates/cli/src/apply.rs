@@ -1,7 +1,10 @@
 use super::{SecretDeliverArgs, UiEnvironmentName};
 use anyhow::{anyhow, Context, Result};
 use skillet_cli_common::hosts::ApplyPhase;
-use skillet_vm::{credential::ActivationPolicy, transport::GuestTransport};
+use skillet_vm::{
+    credential::ActivationPolicy,
+    transport::{GuestTransport, SshTransport},
+};
 use skillet_workstation::{host_apply, vault::Vault};
 use std::path::PathBuf;
 
@@ -45,6 +48,9 @@ pub(super) struct Args {
     /// Upload nothing and use the host’s currently selected binaries
     #[arg(long, conflicts_with_all = ["host_file", "local"])]
     no_deploy: bool,
+    /// Follow each apply unit's guest journal on stderr while it starts
+    #[arg(long, conflicts_with_all = ["local", "host_file", "rollback_promotion"])]
+    follow_journal: bool,
     /// Use the workstation runner for this apply only
     #[arg(long, conflicts_with_all = ["local", "host_file", "no_deploy"])]
     no_promote: bool,
@@ -245,6 +251,17 @@ fn apply_remote_services<T: GuestTransport>(
     vault: &mut Vault,
     transport: &T,
 ) -> Result<()> {
+    let journal = if args.follow_journal {
+        let connection = super::ssh::connection(
+            args.target.as_deref().unwrap_or(host),
+            args.port,
+            args.identity.as_deref(),
+            args.known_hosts.as_deref(),
+        )?;
+        Some(SshTransport::workstation(connection)?)
+    } else {
+        None
+    };
     let mut temporary_runner = if args.no_deploy || args.local {
         tracing::info!(host, "Using installed Skillet binaries");
         skillet_workstation::deployment::prepare_image_apply(transport, args.force)?;
@@ -274,6 +291,7 @@ fn apply_remote_services<T: GuestTransport>(
                 delivery,
                 vault,
                 transport,
+                journal: journal.as_ref(),
                 temporary_binary: temporary_runner
                     .as_ref()
                     .map(|runner| runner.path().to_owned()),
@@ -322,6 +340,7 @@ struct Runner<'a, T: GuestTransport> {
     delivery: SecretDeliverArgs,
     vault: &'a mut Vault,
     transport: &'a T,
+    journal: Option<&'a SshTransport>,
     temporary_binary: Option<String>,
     temporary_token: Option<String>,
 }
@@ -375,6 +394,17 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
             return Ok(());
         }
         tracing::info!(unit, "Applying service unit");
+        let _journal = self.journal.and_then(|ssh| {
+            let start = || {
+                let cursor = host_apply::journal_cursor(self.transport)?;
+                ssh.follow_unit_journal(unit, &cursor)
+            };
+            start()
+                .inspect_err(|_| {
+                    tracing::warn!(unit, "Could not follow the guest journal; continuing apply");
+                })
+                .ok()
+        });
         if let Some(token) = &self.temporary_token {
             let binary = self
                 .temporary_binary

@@ -3,7 +3,7 @@ use crate::{Error, Result, SshTarget};
 use std::{
     os::unix::process::CommandExt as _,
     path::Path,
-    process::{Command, ExitStatus, Output},
+    process::{Command, ExitStatus, Output, Stdio},
     time::Duration,
 };
 use uzers::os::unix::UserExt as _;
@@ -282,6 +282,35 @@ impl SshTransport {
             .join(" ");
         command.arg(self.remote_target()).arg(remote);
         Ok(command)
+    }
+
+    /// Stream one unit's current-boot journal over this verified SSH connection.
+    /// The SSH account must already have permission to read the journal.
+    pub fn follow_unit_journal(&self, unit: &str, cursor: &str) -> Result<JournalFollow> {
+        let request = GuestCommand {
+            program: "/usr/bin/timeout",
+            arguments: &[
+                "15m",
+                "/usr/bin/journalctl",
+                "--boot",
+                "--follow",
+                "--no-pager",
+                "--output=short-iso",
+                "--no-tail",
+                "--unit",
+                unit,
+                "--after-cursor",
+                cursor,
+            ],
+        };
+        let child = self
+            .command(&request)?
+            .stdin(Stdio::null())
+            .stdout(Stdio::from(std::io::stderr()))
+            .stderr(Stdio::inherit())
+            .process_group(0)
+            .spawn()?;
+        Ok(JournalFollow(child))
     }
 
     fn upload_command(&self, source: &Path, destination: &str) -> Result<Command> {
@@ -591,17 +620,36 @@ impl GuestTransport for SshTransport {
 pub struct UnixForward(std::process::Child);
 impl Drop for UnixForward {
     fn drop(&mut self) {
-        if matches!(self.0.try_wait(), Ok(None)) {
-            if let Ok(id) = i32::try_from(self.0.id()) {
-                let _ = nix::sys::signal::killpg(
-                    nix::unistd::Pid::from_raw(id),
-                    nix::sys::signal::Signal::SIGKILL,
-                );
-            }
-            let _ = self.0.kill();
-        }
-        let _ = self.0.wait();
+        stop_child(&mut self.0);
     }
+}
+
+/// A journal follower ends when the owning unit activation returns.
+pub struct JournalFollow(std::process::Child);
+
+impl Drop for JournalFollow {
+    fn drop(&mut self) {
+        if let Ok(Some(status)) = self.0.try_wait() {
+            if !status.success() {
+                eprintln!("Journal stream exited with {status}");
+            }
+        } else {
+            stop_child(&mut self.0);
+        }
+    }
+}
+
+fn stop_child(child: &mut std::process::Child) {
+    if matches!(child.try_wait(), Ok(None)) {
+        if let Ok(id) = i32::try_from(child.id()) {
+            let _ = nix::sys::signal::killpg(
+                nix::unistd::Pid::from_raw(id),
+                nix::sys::signal::Signal::SIGKILL,
+            );
+        }
+        let _ = child.kill();
+    }
+    let _ = child.wait();
 }
 
 fn quote_argument(value: &str) -> String {

@@ -136,3 +136,36 @@ fn local_provisioning_allows_vault_and_dns_but_conflicts_with_ssh() {
     ])
     .is_err());
 }
+
+#[test]
+fn journal_streaming_is_opt_in_for_remote_apply() {
+    assert!(!parse(&["skillet", "apply", "roberto"]).follow_journal);
+    assert!(
+        parse(&[
+            "skillet",
+            "apply",
+            "roberto",
+            "--follow-journal",
+            "--no-deploy"
+        ])
+        .follow_journal
+    );
+    for mode in ["--local", "--rollback-promotion"] {
+        assert!(crate::Args::try_parse_from([
+            "skillet",
+            "apply",
+            "roberto",
+            "--follow-journal",
+            mode,
+        ])
+        .is_err());
+    }
+    assert!(crate::Args::try_parse_from([
+        "skillet",
+        "apply",
+        "--host-file",
+        "/etc/skillet/host",
+        "--follow-journal",
+    ])
+    .is_err());
+}

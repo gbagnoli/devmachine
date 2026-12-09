@@ -374,7 +374,7 @@ pub fn activate(guest: &impl GuestTransport, unit: &str) -> skillet_vm::Result<(
     )))
 }
 
-fn journal_cursor(guest: &impl GuestTransport) -> skillet_vm::Result<String> {
+pub fn journal_cursor(guest: &impl GuestTransport) -> skillet_vm::Result<String> {
     let output = guest.execute(
         &GuestCommand {
             program: "/usr/bin/sudo",

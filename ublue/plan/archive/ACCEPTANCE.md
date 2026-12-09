@@ -6098,3 +6098,12 @@ and the existing failure diagnostic. The fixture's socket argument was
 absent from tracing. Both CLI entry points use the shared logging setup.
 Formatting, strict workspace Clippy, workspace all-target tests on GNU and
 the Joey Fedora base repeat apply with a musl guest binary passed.
+
+### 2026-12-09 — Opt-in remote apply journal
+
+The CLI parser accepted `--follow-journal` for remote apply and refused it
+for local guest phases and promotion rollback. Roberto's unprivileged
+`giacomo` SSH account followed a new transient unit after a fresh journal
+cursor. The follower stopped on disconnect, and no production apply ran.
+Formatting, strict workspace Clippy, workspace all-target tests on GNU and
+the Joey Fedora base repeat apply with a musl guest binary passed.
