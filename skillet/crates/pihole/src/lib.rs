@@ -1,3 +1,4 @@
+pub mod adlists;
 pub mod dns;
 mod ingress;
 use skillet_core::files::{

@@ -413,6 +413,19 @@ fn apply_syncthing(
     Ok(())
 }
 
+/// Reconcile subscriptions only on the identity-protected fleet Pi-hole backend.
+pub fn reconcile_pihole_adlists(host: &str) -> Result<(), String> {
+    if profile_for_name(host).is_some_and(|profile| {
+        profile.services.iter().any(|service| {
+            matches!(service.config, ServiceConfig::Pihole(_))
+                && service.ui.is_some_and(|ui| ui.tailnet_identity)
+        })
+    }) {
+        skillet_pihole::adlists::reconcile()?;
+    }
+    Ok(())
+}
+
 fn apply_pihole(
     system: &dyn SystemResource,
     files: &dyn FileResource,

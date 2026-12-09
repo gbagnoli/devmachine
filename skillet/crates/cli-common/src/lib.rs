@@ -339,7 +339,18 @@ where
             credentials.insert(name, manager.read_secret(name)?);
         }
     }
-    handle_apply_with_credentials(hostname, record_path, &credentials, apply_fn)
+    handle_apply_with_credentials(
+        hostname,
+        record_path,
+        &credentials,
+        |system, files, inputs| {
+            apply_fn(system, files, inputs)?;
+            if phase == skillet_hosts::HostApplyPhase::Full {
+                skillet_hosts::reconcile_pihole_adlists(hostname)?;
+            }
+            Ok(())
+        },
+    )
 }
 
 fn handle_apply_with_credentials<F>(

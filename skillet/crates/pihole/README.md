@@ -99,3 +99,15 @@ apply also supplies local addresses for the pilot and login hostnames.
 Skillet derives them from the Caddy declarations and the guest's Tailscale
 addresses, preserving the configured LAN inventory. Tailscale's restricted
 nameserver and public Cloudflare records are configured separately.
+
+## Fleet blocklists
+
+Full apply enables StevenBlack Hosts, HaGeZi Multi Pro and HaGeZi TIF in the
+Default group. It adds the Samsung TV-only list to **Samsung TVs**. In the
+Pi-hole UI, open **Group Management → Clients** and add that group to each
+Samsung TV alongside **Default**. Repeat on each resolver the TV uses. Skillet
+leaves client assignments to the operator.
+
+Check **Lists** after apply for a successful Gravity download. Pi-hole's usual
+Gravity schedule refreshes the subscriptions thereafter. See the
+[Pi-hole design](../../../design/pihole-network.md#fleet-adlists).

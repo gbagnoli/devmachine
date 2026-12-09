@@ -3,7 +3,7 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
-struct Container(String);
+pub(super) struct Container(pub(super) String);
 impl Drop for Container {
     fn drop(&mut self) {
         let _ = std::process::Command::new("podman")
@@ -11,7 +11,7 @@ impl Drop for Container {
             .output();
     }
 }
-fn start(root: &Path, password: &str, suffix: &str) -> (Container, String) {
+pub(super) fn start(root: &Path, password: &str, suffix: &str) -> (Container, String) {
     let container = Container(format!(
         "skillet-pihole-auth-{}-{suffix}",
         std::process::id()

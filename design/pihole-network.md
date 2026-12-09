@@ -68,3 +68,14 @@ mutation, preserves other TOML settings/comments and records activation only
 after success, so interrupted starts are retryable. All selected resolvers receive
 the same environment inventory. Manual GUI edits to this managed list are
 replaced. Independent off-machine backups remain necessary.
+
+## Fleet adlists
+
+Full guest apply reconciles fleet subscriptions through Pi-hole v6's HTTP API
+from inside its container. This uses the existing private, identity-protected
+backend and keeps the admin port off the host network. Keep the StevenBlack
+stock list and add HaGeZi Multi Pro and TIF to Default. The Samsung TV-only list
+belongs exclusively to the enabled Samsung TVs group. Client membership is
+operator-owned. Other subscriptions, allowlists and client groups remain
+operator-owned. Pi-hole's Gravity refresh runs after a managed subscription
+changes or when an enabled managed list has no usable download.
