@@ -1,8 +1,25 @@
 //! Shared logging for workstation and host entry points.
 use clap::ArgMatches;
-use std::{io::IsTerminal as _, time::Instant};
+use std::{fmt, io::IsTerminal as _, time::Instant};
 use tracing::{subscriber::SetGlobalDefaultError, Level};
-use tracing_subscriber::{filter::Targets, layer::SubscriberExt as _, Layer as _};
+use tracing_subscriber::{
+    filter::Targets,
+    fmt::{format::Writer, time::FormatTime},
+    layer::SubscriberExt as _,
+    Layer as _,
+};
+
+struct LocalTime;
+
+impl FormatTime for LocalTime {
+    fn format_time(&self, writer: &mut Writer<'_>) -> fmt::Result {
+        write!(
+            writer,
+            "{}",
+            chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3f%:z")
+        )
+    }
+}
 
 pub fn init(verbose: bool, quiet: bool) -> Result<(), SetGlobalDefaultError> {
     let level = match (verbose, quiet) {
@@ -13,6 +30,7 @@ pub fn init(verbose: bool, quiet: bool) -> Result<(), SetGlobalDefaultError> {
     tracing::subscriber::set_global_default(
         tracing_subscriber::registry().with(
             tracing_subscriber::fmt::layer()
+                .with_timer(LocalTime)
                 .with_writer(std::io::stderr)
                 .with_ansi(std::io::stderr().is_terminal())
                 .with_filter(

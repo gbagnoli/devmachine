@@ -8,6 +8,7 @@ fn command_tracing_is_filtered_and_keeps_metric_stdout_clean() {
         (Some("--quiet"), false, false),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_skillet"))
+            .env("TZ", "UTC-03")
             .args(flag)
             .args([
                 "metrics",
@@ -33,6 +34,12 @@ fn command_tracing_is_filtered_and_keeps_metric_stdout_clean() {
         assert_eq!(stderr.contains("Starting Skillet command"), expect_info);
         assert_eq!(stderr.contains("Skillet command finished"), expect_debug);
         assert_eq!(stderr.contains("metrics nut"), expect_info);
+        for line in stderr
+            .lines()
+            .filter(|line| line.contains("Skillet command"))
+        {
+            assert!(line.split_whitespace().next().unwrap().ends_with("+03:00"));
+        }
         assert!(!stderr.contains("fixture-private-name"));
     }
 }

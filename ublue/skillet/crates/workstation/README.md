@@ -6,8 +6,9 @@ Run Cargo commands from `ublue/skillet`; replace `HOST` and `USER@ADDRESS`.
 
 Both Skillet entry points show INFO progress by default. Use `--verbose`
 (`-v`) for DEBUG diagnostics and command timing, or `--quiet` (`-q`) for
-warnings and errors. Tracing writes to stderr. Command results, dry-run metric
-packets, and other data output use stdout.
+warnings and errors. Tracing writes to stderr with the local UTC offset of
+the machine running Skillet. A remote journal stream uses the guest time zone.
+Command results, dry-run metric packets, and other data output use stdout.
 
 ## Vault setup
 

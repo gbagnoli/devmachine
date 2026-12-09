@@ -58,7 +58,8 @@ Current live deployment/apply semantics remain unchanged until each slice migrat
 
 The generic and host-specific entry points share tracing configuration.
 Progress and recovery messages go to stderr, preserving stdout for command
-results and protocols. Command events record the parsed subcommand path,
+results and protocols. Timestamps use the emitting machine’s local time with
+a numeric UTC offset. Command events record the parsed subcommand path,
 completion status and duration. Dependency tracing stays at WARN even in
 verbose mode. Raw arguments, credential values and input payloads are
 excluded from command tracing fields.

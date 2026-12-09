@@ -6107,3 +6107,10 @@ for local guest phases and promotion rollback. Roberto's unprivileged
 cursor. The follower stopped on disconnect, and no production apply ran.
 Formatting, strict workspace Clippy, workspace all-target tests on GNU and
 the Joey Fedora base repeat apply with a musl guest binary passed.
+
+### 2026-12-09 — CLI local-time tracing
+
+The CLI test verified a numeric `+03:00` offset under an explicit test time
+zone. The workstation reported `+01:00` and the Fedora smoke guest reported
+`+00:00`, matching each emitting environment. Formatting, strict Clippy,
+workspace all-target tests on GNU and Joey's musl Fedora repeat apply passed.
