@@ -18,7 +18,9 @@ AirTrail use Applications, Syncthing, File Browser Quantum and both Gokapi admin
 use Files, and Home Assistant, Pi-hole and UniFi use Home & Infra. Each host's `UiServiceDeclaration` can set
 `dashboard_group: Some("Custom name")` to override the service default. Custom
 groups follow the standard groups alphabetically. Grouping changes presentation
-only; it does not change DNS, routes or access policy.
+only; it does not change DNS, routes or access policy. Donbot links to Clamps,
+Joey and Roberto in **Server** and keeps both Home Assistant links in
+**Home & Infra**.
 
 To regroup an already deployed dashboard while retaining its current URLs and
 widget settings, the host-profile adapter accepts existing YAML on stdin:

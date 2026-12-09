@@ -1123,10 +1123,12 @@ fn dashboard_links(
     if profile.id.as_str() == "donbot" {
         for (name, label, icon) in [
             ("Clamps", "clamps", "fas fa-server"),
+            ("Joey", "joey", "fas fa-server"),
+            ("Roberto", "roberto", "fas fa-server"),
             ("Home Assistant", "homeassistant.clamps", "fas fa-home"),
         ] {
             links.push(skillet_homer::Link {
-                group: skillet_homer::HOME_INFRA,
+                group: profile.dashboard_group(name),
                 name: name.into(),
                 hostname: format!("{label}.{}", sites.ui_domain),
                 path: None,

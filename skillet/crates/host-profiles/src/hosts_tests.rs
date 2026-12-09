@@ -1442,6 +1442,19 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
     );
 }
 
+fn assert_donbot_server_panel(servers: &[yaml_serde::Value], home_infra: &[yaml_serde::Value]) {
+    for (name, url) in [
+        ("Clamps", "https://clamps.ui.example.invalid"),
+        ("Joey", "https://joey.ui.example.invalid"),
+        ("Roberto", "https://roberto.ui.example.invalid"),
+    ] {
+        assert!(servers
+            .iter()
+            .any(|item| item["name"] == name && item["url"] == url));
+        assert!(!home_infra.iter().any(|item| item["name"] == name));
+    }
+}
+
 #[test]
 fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     let profile = super::profile_for_name("donbot").unwrap();
@@ -1502,7 +1515,6 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         .iter()
         .any(|item| item["name"] == "Joplin (Notes)"));
     for (name, url) in [
-        ("Clamps", "https://clamps.ui.example.invalid"),
         ("Home Assistant (Public)", "https://home.example.invalid"),
         (
             "Home Assistant",
@@ -1513,6 +1525,7 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
             .iter()
             .any(|item| item["name"] == name && item["url"] == url));
     }
+    assert_donbot_server_panel(items("Server"), items(skillet_homer::HOME_INFRA));
     let pilot = sites
         .render_dual_access(profile.dual_access_services)
         .unwrap();

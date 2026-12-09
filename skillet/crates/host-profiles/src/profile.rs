@@ -358,12 +358,12 @@ impl HostProfile {
     }
 
     pub fn dashboard_group(&self, ui_name: &str) -> &'static str {
+        if self.id.as_str() == "donbot" && matches!(ui_name, "Clamps" | "Joey" | "Roberto") {
+            return "Server";
+        }
         if ui_name == "zigbee2mqtt"
             || (self.id.as_str() == "donbot"
-                && matches!(
-                    ui_name,
-                    "Clamps" | "Home Assistant" | "Home Assistant (Public)"
-                ))
+                && matches!(ui_name, "Home Assistant" | "Home Assistant (Public)"))
         {
             return skillet_homer::HOME_INFRA;
         }
