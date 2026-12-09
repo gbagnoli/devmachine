@@ -33,17 +33,17 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Python validation dependencies
-        run: python -m pip install -r ublue/skillet/tools/requirements-ci.txt
+        run: python -m pip install -r skillet/tools/requirements-ci.txt
       - name: Run Ruff Check
-        run: ruff check --config .ruff.toml --diff . ublue/skillet/tools ublue/skillet/integration_tests/quantum-trial-guest.py
+        run: ruff check --config .ruff.toml --diff . skillet/tools skillet/integration_tests/quantum-trial-guest.py
       - name: Run Ruff Format
-        run: ruff format --config .ruff.toml --diff . ublue/skillet/tools ublue/skillet/integration_tests/quantum-trial-guest.py
+        run: ruff format --config .ruff.toml --diff . skillet/tools skillet/integration_tests/quantum-trial-guest.py
       - name: Test release metadata validation
-        run: python -m unittest discover -s ublue/skillet/tools/tests -p "test_*.py"
+        run: python -m unittest discover -s skillet/tools/tests -p "test_*.py"
       - name: Run Mypy
-        run: mypy --ignore-missing-imports ublue/skillet/crates/homeassistant ublue/skillet/tools
+        run: mypy --ignore-missing-imports skillet/crates/homeassistant skillet/tools
       - name: Test Home Assistant missing-only bootstrap
-        run: python -m unittest discover -s ublue/skillet/crates/homeassistant/tests -p "test_*.py"
+        run: python -m unittest discover -s skillet/crates/homeassistant/tests -p "test_*.py"
 
   cargo-release-checks:
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
             --root "$RUNNER_TEMP/release-tools" cargo-release
           echo "$RUNNER_TEMP/release-tools/bin" >> "$GITHUB_PATH"
       - name: Exercise dry-run, patch and prerelease in disposable repositories
-        run: python3 ublue/skillet/tools/tests/cargo_release_acceptance.py
+        run: python3 skillet/tools/tests/cargo_release_acceptance.py
 
   shell-lint:
     runs-on: ubuntu-latest
@@ -76,11 +76,11 @@ jobs:
                -o -name install-hardware \
                -o -name setup-llama-server -o -name update-llama \) \
             -not -path './.git/*' -not -path './.venv/*' \
-            -not -path '*/target/*' -not -path './ublue/llama/files/update-llama' \
+            -not -path '*/target/*' -not -path './llama/files/update-llama' \
             -exec shellcheck -x {} +
-          shellcheck -x ublue/microos/script
+          shellcheck -x microos/script
           # This desktop helper intentionally ignores a failed best-effort stop.
-          shellcheck -x --exclude=SC2015 ublue/llama/files/update-llama
+          shellcheck -x --exclude=SC2015 llama/files/update-llama
 
   skillet-checks:
     runs-on: ubuntu-latest
@@ -92,10 +92,10 @@ jobs:
         with:
           filters: |
             rust:
-              - 'ublue/skillet/**'
-              - 'ublue/butane/**'
-              - 'ublue/microos/**'
-              - 'ublue/AGENTS.md'
+              - 'skillet/**'
+              - 'butane/**'
+              - 'microos/**'
+              - 'AGENTS.md'
               - '.github/workflows/ci.yml'
               - '.github/workflows/skillet-release.yml'
       
@@ -122,30 +122,30 @@ jobs:
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: ublue/skillet
+          workspaces: skillet
 
       - name: Run Clippy
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
-        run: cd ublue/skillet && cargo clippy --workspace --all-targets -- -D warnings
+        run: cd skillet && cargo clippy --workspace --all-targets -- -D warnings
 
       - name: Check formatting
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
-        run: cd ublue/skillet && cargo fmt --all -- --check
+        run: cd skillet && cargo fmt --all -- --check
 
       - name: Run Unit Tests
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
-        run: cd ublue/skillet && cargo test --workspace --all-targets
+        run: cd skillet && cargo test --workspace --all-targets
 
       - name: Run Integration Tests
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo run --bin skillet -- test run joey --phase base --image fedora:latest
 
       - name: Test native Postfix with Fedora 45 worker identity
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo build --bin skillet --target x86_64-unknown-linux-musl
           podman build -t localhost/skillet-smtp-runtime crates/smtp/tests
           container="skillet-smtp-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -164,7 +164,7 @@ jobs:
       - name: Validate private UI Caddy configuration
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_caddy generated_identity_caddyfile_validates_with_the_real_consumer -- --ignored
           cargo test -p skillet_caddy real_caddy_no_auth_refresh_stays_behind_identity_gate -- --ignored
           cargo test -p skillet_caddy real_caddy_authorizes_empty_queries_and_preserves_backend_uri -- --ignored
@@ -175,8 +175,8 @@ jobs:
       - name: Build and test the pinned Jellyfin cache image
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          podman build -t ghcr.io/gbagnoli/skillet-caddy:cache-v1 ublue/skillet/crates/caddy/image
-          cd ublue/skillet
+          podman build -t ghcr.io/gbagnoli/skillet-caddy:cache-v1 skillet/crates/caddy/image
+          cd skillet
           cargo test -p skillet_caddy real_caddy_static_cache_ -- --ignored
           cargo test -p skillet_jellyfin real_jellyfin_consumes_initial_configuration_and_keeps_native_setup_private -- --ignored
           cargo test -p skillet_sabnzbd real_sabnzbd_is_paused_keyed_and_preserves_native_configuration -- --ignored
@@ -184,45 +184,45 @@ jobs:
       - name: Test Gokapi native bootstrap and paired state without external credentials
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_gokapi real_gokapi_ -- --ignored
 
       - name: Test Pi-hole proxy authentication without external credentials
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_pihole real_pihole_ -- --ignored
 
       - name: Test Syncthing bootstrap without external credentials
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_syncthing real_upstream_generator_preserves_identity_and_user_edits -- --ignored
 
       - name: Test FileBrowser Quantum file operations without external credentials
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_filebrowser real_quantum_proxy_auth_supports_owned_file_operations -- --ignored
 
       - name: Test native UPS configuration without hardware
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           podman build -t localhost/skillet-nut-runtime crates/nut/tests
           cargo test -p skillet_nut real_fedora_nut_accepts_config_and_monitors_a_safe_dummy_ups -- --ignored
 
       - name: Run installation and bootstrap regressions
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          bash ublue/butane/tests/bootstrap.sh
-          bash ublue/butane/tests/storage-bootstrap.sh
-          bash ublue/butane/tests/hardware.sh
+          bash butane/tests/bootstrap.sh
+          bash butane/tests/storage-bootstrap.sh
+          bash butane/tests/hardware.sh
 
       - name: Test TPM bootstrap without hardware or external credentials
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
-          cd ublue/skillet
+          cd skillet
           cargo test -p skillet_workstation physical_tpm_payload_passes_real_butane_merge -- --ignored
           for fedora in 44 45; do
             SKILLET_TPM_TEST_FEDORA="$fedora" cargo test -p skillet_workstation real_software_tpm_bootstrap_driver -- --ignored
@@ -241,10 +241,10 @@ jobs:
         with:
           filters: |
             rust:
-              - 'ublue/skillet/**'
-              - 'ublue/butane/**'
-              - 'ublue/microos/**'
-              - 'ublue/AGENTS.md'
+              - 'skillet/**'
+              - 'butane/**'
+              - 'microos/**'
+              - 'AGENTS.md'
               - '.github/workflows/ci.yml'
               - '.github/workflows/skillet-release.yml'
       - uses: dtolnay/rust-toolchain@stable
@@ -257,10 +257,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         with:
-          workspaces: ublue/skillet
+          workspaces: skillet
       - name: Build and run ARM64 entry points
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
-        working-directory: ublue/skillet
+        working-directory: skillet
         run: |
           cargo build --locked --target aarch64-unknown-linux-musl -p skillet -p skillet-joey -p skillet-roberto
           target/aarch64-unknown-linux-musl/debug/skillet --version

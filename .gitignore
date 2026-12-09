@@ -3,9 +3,9 @@
 .env
 .mypy_cache
 .python-version
-ublue/butane/images
-ublue/butane/ignition/*
-ublue/butane/runs/*
+butane/images
+butane/ignition/*
+butane/runs/*
 secrets/*.json
 
 .rubocop-https---raw-githubusercontent-com-xinminlabs-rubocop-config-rufo-master-rubocop-yml

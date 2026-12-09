@@ -26,7 +26,7 @@ fi
 git checkout-index --prefix="$tmpdir"/ -af
 
 if ((${#python_files[@]})); then
-  requirements="$repo/ublue/skillet/tools/requirements-ci.txt"
+  requirements="$repo/skillet/tools/requirements-ci.txt"
   uv run --no-project --with-requirements "$requirements" ruff check \
     --config "$repo/.ruff.toml" --no-fix --diff "${python_files[@]}"
   uv run --no-project --with-requirements "$requirements" ruff format \

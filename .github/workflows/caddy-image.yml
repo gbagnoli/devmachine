@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master, skillet]
     paths:
-      - 'ublue/skillet/crates/caddy/image/**'
+      - 'skillet/crates/caddy/image/**'
       - '.github/workflows/caddy-image.yml'
   workflow_dispatch:
 
@@ -25,8 +25,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: ublue/skillet/crates/caddy/image
-          file: ublue/skillet/crates/caddy/image/Containerfile
+          context: skillet/crates/caddy/image
+          file: skillet/crates/caddy/image/Containerfile
           push: true
           tags: |
             ghcr.io/${{ github.repository_owner }}/skillet-caddy:cache-v1

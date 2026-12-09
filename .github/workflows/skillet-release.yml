@@ -35,7 +35,7 @@ jobs:
         id: release
         env:
           RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 ublue/skillet/tools/release.py --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
+        run: python3 skillet/tools/release.py --tag "$RELEASE_TAG" --github-output "$GITHUB_OUTPUT"
 
   checks:
     needs: identity
@@ -58,7 +58,7 @@ jobs:
       BUILD_TARGET: ${{ matrix.target }}
       CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
       CC_aarch64_unknown_linux_musl: musl-gcc
-      CARGO_TARGET_DIR: ${{ github.workspace }}/ublue/skillet/target
+      CARGO_TARGET_DIR: ${{ github.workspace }}/skillet/target
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,21 +77,21 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes musl-tools
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: ublue/skillet
+          workspaces: skillet
       - name: Build matching release binaries
-        working-directory: ublue/skillet
+        working-directory: skillet
         run: cargo build --locked --release --target "$BUILD_TARGET" --workspace --bins
       - name: Verify source and binary identity
         id: release
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          python3 ublue/skillet/tools/release.py --tag "$RELEASE_TAG" \
+          python3 skillet/tools/release.py --tag "$RELEASE_TAG" \
             --binary-dir "$CARGO_TARGET_DIR/$BUILD_TARGET/release" \
             --write-lock "$RUNNER_TEMP/skillet-release.json" --github-output "$GITHUB_OUTPUT"
       - name: Render and verify every uCore host bundle
         if: matrix.target == 'x86_64-unknown-linux-musl'
-        working-directory: ublue/skillet
+        working-directory: skillet
         env:
           RELEASE_COMMIT: ${{ steps.release.outputs.commit }}
         run: |
@@ -150,7 +150,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.identity.outputs.tag }}
         run: |
-          python3 ublue/skillet/tools/release.py --tag "$RELEASE_TAG" \
+          python3 skillet/tools/release.py --tag "$RELEASE_TAG" \
             --lock-file "$RUNNER_TEMP/release-identity/skillet-release.json"
       - name: Create release without replacing an existing release
         env:

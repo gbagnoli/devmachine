@@ -10,11 +10,11 @@ Audit with `skillet secrets check` (all declared hosts, production), or
 `skillet secrets check --host clamps --environment test`. It checks required fields and their formats, without provider calls or generating secrets.
 Missing optional/generated/planned entries do not fail the check.
 
-<!-- Generated from ublue/skillet/crates/workstation/src/secret-requirements.json. -->
+<!-- Generated from skillet/crates/workstation/src/secret-requirements.json. -->
 
 ## AirTrail
 
-AirTrail uses its own native accounts behind the private Tailnet UI gate. Provider integrations are optional. [Setup and backup/restore](ublue/skillet/crates/airtrail/README.md).
+AirTrail uses its own native accounts behind the private Tailnet UI gate. Provider integrations are optional. [Setup and backup/restore](skillet/crates/airtrail/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ No vault entries for the current local snapshot configuration.
 
 ## Caddy
 
-Prepare the shared Cloudflare entries. [UI setup](ublue/skillet/crates/caddy/README.md#credentials-and-dns).
+Prepare the shared Cloudflare entries. [UI setup](skillet/crates/caddy/README.md#credentials-and-dns).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -42,13 +42,13 @@ Shared zone inputs for Caddy, DDNS, private Pi-hole records and the authoritativ
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/cloudflare/token-creator` | Required | Create an account-owned Cloudflare API token with Account API Tokens Write and Zone Read, restricted to the selected zones. For iDRAC recovery, also grant Account Cloudflare Tunnel Write and Access Apps Read, plus Zone DNS Edit on the production zone. [Permissions guide](ublue/skillet/crates/workstation/docs/cloudflare.md). |
+| `skillet/cloudflare/token-creator` | Required | Create an account-owned Cloudflare API token with Account API Tokens Write and Zone Read, restricted to the selected zones. For iDRAC recovery, also grant Account Cloudflare Tunnel Write and Access Apps Read, plus Zone DNS Edit on the production zone. [Permissions guide](skillet/crates/workstation/docs/cloudflare.md). |
 | `skillet/environments/<environment>/dns/cloudflare-zone-id` | Required | Copy the Zone ID from the selected zone's Cloudflare Overview page. |
 | `skillet/environments/<environment>/dns/ui-domain` | Optional | Choose a relative UI prefix, such as ui; absent defaults to ui. Skillet appends the zone domain. Do not enter a full domain. |
 
 ## Datadog
 
-One shared key serves production and test. No application key required for ingestion. Site is public template configuration, defaulting to datadoghq.com. [Setup](ublue/skillet/crates/datadog/README.md).
+One shared key serves production and test. No application key required for ingestion. Site is public template configuration, defaulting to datadoghq.com. [Setup](skillet/crates/datadog/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ One shared key serves production and test. No application key required for inges
 
 ## DDNS
 
-Prepare the shared Cloudflare token creator and Zone ID. [DDNS setup](ublue/skillet/crates/ddns/README.md).
+Prepare the shared Cloudflare token creator and Zone ID. [DDNS setup](skillet/crates/ddns/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -66,11 +66,11 @@ Prepare the shared Cloudflare token creator and Zone ID. [DDNS setup](ublue/skil
 
 ## FileBrowser Quantum
 
-No application password; native proxy authentication uses the shared Tailnet UI allowlist. [Setup](ublue/skillet/crates/filebrowser/README.md).
+No application password; native proxy authentication uses the shared Tailnet UI allowlist. [Setup](skillet/crates/filebrowser/README.md).
 
 ## Gokapi
 
-Native accounts behind Tailscale identity authentication; no second application password. [Setup and backups](ublue/skillet/crates/gokapi/README.md).
+Native accounts behind Tailscale identity authentication; no second application password. [Setup and backups](skillet/crates/gokapi/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Native accounts behind Tailscale identity authentication; no second application 
 
 ## Google OAuth
 
-Optional dual-access pilot for Homer and File Browser. [Google setup](ublue/skillet/crates/caddy/README.md#google-login-pilot).
+Optional dual-access pilot for Homer and File Browser. [Google setup](skillet/crates/caddy/README.md#google-login-pilot).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ Optional production Google access to the isolated Magiusstaff Syncthing GUI. Sup
 
 ## Home Assistant
 
-Native accounts are created during HTTPS onboarding. Backup automation starts after its optional API token is supplied. [Setup](ublue/skillet/crates/homeassistant/README.md).
+Native accounts are created during HTTPS onboarding. Backup automation starts after its optional API token is supplied. [Setup](skillet/crates/homeassistant/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Native accounts are created during HTTPS onboarding. Backup automation starts af
 
 ## Home Assistant Zigbee
 
-Optional network Zigbee coordinator and private MQTT broker. [Setup](ublue/skillet/crates/homeassistant/README.md).
+Optional network Zigbee coordinator and private MQTT broker. [Setup](skillet/crates/homeassistant/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -118,7 +118,7 @@ Optional network Zigbee coordinator and private MQTT broker. [Setup](ublue/skill
 
 ## Homer
 
-Private static service dashboard generated from the host's declared UI services. No vault entries currently required. [Setup](ublue/skillet/crates/homer/README.md).
+Private static service dashboard generated from the host's declared UI services. No vault entries currently required. [Setup](skillet/crates/homer/README.md).
 
 ## iDRAC Recovery
 
@@ -126,16 +126,16 @@ Production Clamps recovery configuration. Skillet uses the entry to configure th
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/environments/prod/hosts/<host>/idrac-recovery` | Required | Password = Scaleway IAM application Secret key. Username optionally records the Access key. Set custom fields RECOVERY_ORIGIN and CONSOLE_ORIGIN to the HTTPS public origins, ACCESS_ISSUER to the HTTPS Cloudflare team origin, ACCESS_AUDIENCE to the shared Access app AUD, ACCESS_EMAIL to the allowed email, SCALEWAY_ZONE and SCALEWAY_SERVER_ID to the Dedibox zone and numeric ID, and BMC_IPV4 to the iDRAC address. [Setup](ublue/skillet/crates/host-profiles/IDRAC-RECOVERY.md). |
+| `skillet/environments/prod/hosts/<host>/idrac-recovery` | Required | Password = Scaleway IAM application Secret key. Username optionally records the Access key. Set custom fields RECOVERY_ORIGIN and CONSOLE_ORIGIN to the HTTPS public origins, ACCESS_ISSUER to the HTTPS Cloudflare team origin, ACCESS_AUDIENCE to the shared Access app AUD, ACCESS_EMAIL to the allowed email, SCALEWAY_ZONE and SCALEWAY_SERVER_ID to the Dedibox zone and numeric ID, and BMC_IPV4 to the iDRAC address. [Setup](skillet/crates/host-profiles/IDRAC-RECOVERY.md). |
 | `skillet/environments/prod/hosts/<host>/idrac-recovery-tunnel-owner` | Generated | Skillet persists a recovery tunnel ownership receipt before contacting Cloudflare. Do not edit or remove it while the tunnel or its DNS records exist. |
 
 ## Jellyfin
 
-No vault entries. Jellyfin keeps its native accounts in application state; complete setup before publishing its public HTTPS names. [Setup](ublue/skillet/crates/jellyfin/README.md).
+No vault entries. Jellyfin keeps its native accounts in application state; complete setup before publishing its public HTTPS names. [Setup](skillet/crates/jellyfin/README.md).
 
 ## Joplin
 
-Dedicated PostgreSQL password is generated once and stored in KeePassXC before delivery. The Joplin UI is registered from the host declaration and appears in Homer. [Setup and backup/restore](ublue/skillet/crates/joplin/README.md).
+Dedicated PostgreSQL password is generated once and stored in KeePassXC before delivery. The Joplin UI is registered from the host declaration and appears in Homer. [Setup and backup/restore](skillet/crates/joplin/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -144,11 +144,11 @@ Dedicated PostgreSQL password is generated once and stored in KeePassXC before d
 
 ## Kexec
 
-No vault entries required. Caller-selected activation service is installed during apply. [Setup](ublue/skillet/crates/kexec/README.md).
+No vault entries required. Caller-selected activation service is installed during apply. [Setup](skillet/crates/kexec/README.md).
 
 ## Media
 
-Linked Arr applications and independently selected download backends. [Setup](ublue/skillet/crates/media/README.md).
+Linked Arr applications and independently selected download backends. [Setup](skillet/crates/media/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -163,7 +163,7 @@ Linked Arr applications and independently selected download backends. [Setup](ub
 
 ## Network
 
-Caller-selected native static IPv4 and personal WPA Wi-Fi. Test VMs retain DHCP; no physical network values are delivered to test. [Setup](ublue/skillet/crates/network/README.md).
+Caller-selected native static IPv4 and personal WPA Wi-Fi. Test VMs retain DHCP; no physical network values are delivered to test. [Setup](skillet/crates/network/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -181,35 +181,35 @@ Optional read-only NETGEAR Plus switch monitoring. When enabled, add the product
 
 ## NUT
 
-No vault entry required. Skillet generates a local-only monitoring password on each opted-in host; no operator login. [UPS setup](ublue/skillet/crates/nut/README.md).
+No vault entry required. Skillet generates a local-only monitoring password on each opted-in host; no operator login. [UPS setup](skillet/crates/nut/README.md).
 
 ## Pi-hole
 
-Identity-protected UIs use the shared Tailscale allowlist and no application password. [Setup](ublue/skillet/crates/pihole/README.md#credentials-and-apply).
+Identity-protected UIs use the shared Tailscale allowlist and no application password. [Setup](skillet/crates/pihole/README.md#credentials-and-apply).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
 | `skillet/hosts/<host>/pihole/web-password` | Generated | Only for a caller retaining native Pi-hole authentication (current hosts do not need it). Skillet generates and saves the web admin password for a fresh host; optionally create it to choose a password. For an existing host, restore its entry rather than inventing a replacement. |
 | `skillet/environments/<environment>/dns/local-prefix` | Required | Password = relative site prefix below the Cloudflare zone. Shared with the default DDNS record; e.g. home (example only). |
-| `skillet/environments/<environment>/dns/entries/<record>` | Optional | One entry per local device. Username/Password unused. Custom names = relative comma/newline-separated names (defaults to title); ipv4 and/or ipv6 = one address of that family. At least one address required. All selected Pi-hole hosts share this inventory. Do not duplicate generated host names. [Schema](ublue/skillet/crates/pihole/README.md#private-dns-records). |
+| `skillet/environments/<environment>/dns/entries/<record>` | Optional | One entry per local device. Username/Password unused. Custom names = relative comma/newline-separated names (defaults to title); ipv4 and/or ipv6 = one address of that family. At least one address required. All selected Pi-hole hosts share this inventory. Do not duplicate generated host names. [Schema](skillet/crates/pihole/README.md#private-dns-records). |
 
 ## Plex
 
-No vault entries. Claim the server with your Plex account through the loopback-only SSH setup tunnel before public activation. Native server identity stays in application state. [Setup](ublue/skillet/crates/plex/README.md).
+No vault entries. Claim the server with your Plex account through the loopback-only SSH setup tunnel before public activation. Native server identity stays in application state. [Setup](skillet/crates/plex/README.md).
 
 ## Putioarr
 
-Put.io download backend. Requires its own environment-specific account token. [Setup](ublue/skillet/crates/media/README.md).
+Put.io download backend. Requires its own environment-specific account token. [Setup](skillet/crates/media/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/environments/<environment>/hosts/<host>/media/putio-token` | Required | Password = Put.io API token from a dedicated account/application. Test requires an empty dedicated test account; no production fallback. [Media setup](ublue/skillet/crates/media/README.md). |
+| `skillet/environments/<environment>/hosts/<host>/media/putio-token` | Required | Password = Put.io API token from a dedicated account/application. Test requires an empty dedicated test account; no production fallback. [Media setup](skillet/crates/media/README.md). |
 | `skillet/environments/prod/hosts/<host>/media/putioarr-password` | Generated | Password = Skillet-generated Transmission RPC password shared only with the three declared download clients. Ordinary apply reuses it. |
 | `skillet/environments/test/hosts/<host>/instances/<instance>/media/putioarr-password` | Generated | Password = Skillet-generated Transmission RPC password shared only with the three declared download clients. Ordinary apply reuses it. |
 
 ## SABnzbd
 
-Starts paused without a provider. No operator secret is required yet. [Setup](ublue/skillet/crates/sabnzbd/README.md).
+Starts paused without a provider. No operator secret is required yet. [Setup](skillet/crates/sabnzbd/README.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ Starts paused without a provider. No operator secret is required yet. [Setup](ub
 
 ## SMTP
 
-Production-only native Postfix relay credentials; smoke machines use a local sink without these values. [SMTP setup](ublue/skillet/crates/smtp/README.md#setup).
+Production-only native Postfix relay credentials; smoke machines use a local sink without these values. [SMTP setup](skillet/crates/smtp/README.md#setup).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -226,7 +226,7 @@ Production-only native Postfix relay credentials; smoke machines use a local sin
 
 ## Storage
 
-Generated independent LUKS root recovery passphrases. [Enrollment](ublue/skillet/crates/workstation/docs/tpm.md#production-recovery-key). Password contains the printable passphrase; custom luks-uuid and recovery-state fields and the protected root-luks.header attachment are managed by Skillet.
+Generated independent LUKS root recovery passphrases. [Enrollment](skillet/crates/workstation/docs/tpm.md#production-recovery-key). Password contains the printable passphrase; custom luks-uuid and recovery-state fields and the protected root-luks.header attachment are managed by Skillet.
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -239,7 +239,7 @@ No application credential to create for shared or personal instances. Bootstrap 
 
 ## Tailnet UI
 
-Identity authorization for caller-declared private UIs. Uses the existing host-network daemon; no second login. [Setup](ublue/skillet/crates/caddy/README.md#identity-protected-uis).
+Identity authorization for caller-declared private UIs. Uses the existing host-network daemon; no second login. [Setup](skillet/crates/caddy/README.md#identity-protected-uis).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
@@ -247,7 +247,7 @@ Identity authorization for caller-declared private UIs. Uses the existing host-n
 
 ## Tailscale
 
-Create an OAuth client in Tailscale Trust credentials with Auth Keys Write and Devices Core Read/Write, restricted to the provisioner tag. [Tag and scope guide](ublue/skillet/crates/host-profiles/docs/tailscale.md). Skillet mints enrollment keys; do not create per-host auth-key entries.
+Create an OAuth client in Tailscale Trust credentials with Auth Keys Write and Devices Core Read/Write, restricted to the provisioner tag. [Tag and scope guide](skillet/crates/host-profiles/docs/tailscale.md). Skillet mints enrollment keys; do not create per-host auth-key entries.
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
