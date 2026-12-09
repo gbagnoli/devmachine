@@ -1085,20 +1085,7 @@ fn dashboard_links(
                 // avoiding a browser cross-origin request while retaining the
                 // dashboard's tailnet identity gate.
                 endpoint: (site.name == "pihole").then(|| "/pihole-api".to_string()),
-                icon: match site.name.as_str() {
-                    "joplin" => Some("fas fa-book-open"),
-                    "jellyfin" => Some("fas fa-play-circle"),
-                    "plex" => Some("fas fa-play"),
-                    "gokapi" => Some("fas fa-paper-plane"),
-                    "airtrail" => Some("fas fa-plane"),
-                    "prowlarr" => Some("fas fa-search"),
-                    "sonarr" => Some("fas fa-tv"),
-                    "radarr" => Some("fas fa-film"),
-                    "lidarr" => Some("fas fa-music"),
-                    "zigbee2mqtt" => Some("fas fa-broadcast-tower"),
-                    "sabnzbd" => Some("fas fa-download"),
-                    _ => None,
-                },
+                icon: (site.name == "zigbee2mqtt").then_some("fas fa-broadcast-tower"),
                 service_type: match site.name.as_str() {
                     "homeassistant" if sites.homeassistant_api_token.is_some() => {
                         Some("HomeAssistant")
@@ -1108,6 +1095,16 @@ fn dashboard_links(
                 },
                 logo: match site.name.as_str() {
                     "homeassistant" => Some("assets/custom/homeassistant.svg"),
+                    "airtrail" => Some("assets/custom/airtrail.svg"),
+                    "gokapi" => Some("assets/custom/gokapi.png"),
+                    "jellyfin" => Some("assets/custom/jellyfin.svg"),
+                    "joplin" => Some("assets/custom/joplin.svg"),
+                    "lidarr" => Some("assets/custom/lidarr.svg"),
+                    "plex" => Some("assets/custom/plex.svg"),
+                    "prowlarr" => Some("assets/custom/prowlarr.svg"),
+                    "radarr" => Some("assets/custom/radarr.svg"),
+                    "sabnzbd" => Some("assets/custom/sabnzbd.svg"),
+                    "sonarr" => Some("assets/custom/sonarr.svg"),
                     "files" => Some("assets/custom/filebrowser.svg"),
                     "pihole" => Some("assets/custom/pihole.svg"),
                     "syncthing" | "syncthing-personal" => Some("assets/custom/syncthing.svg"),
@@ -1121,11 +1118,11 @@ fn dashboard_links(
         })
         .collect::<Vec<_>>();
     if profile.id.as_str() == "donbot" {
-        for (name, label, icon) in [
-            ("Clamps", "clamps", "fas fa-server"),
-            ("Joey", "joey", "fas fa-server"),
-            ("Roberto", "roberto", "fas fa-server"),
-            ("Home Assistant", "homeassistant.clamps", "fas fa-home"),
+        for (name, label) in [
+            ("Clamps", "clamps"),
+            ("Joey", "joey"),
+            ("Roberto", "roberto"),
+            ("Home Assistant", "homeassistant.clamps"),
         ] {
             links.push(skillet_homer::Link {
                 group: profile.dashboard_group(name),
@@ -1134,8 +1131,8 @@ fn dashboard_links(
                 path: None,
                 endpoint: None,
                 service_type: None,
-                icon: Some(icon),
-                logo: None,
+                icon: (name != "Home Assistant").then_some("fas fa-server"),
+                logo: (name == "Home Assistant").then_some("assets/custom/homeassistant.svg"),
                 api_version: None,
                 api_key: None,
             });
@@ -1154,8 +1151,8 @@ fn dashboard_links(
                 path: None,
                 endpoint: None,
                 service_type: None,
-                icon: Some("fas fa-home"),
-                logo: None,
+                icon: None,
+                logo: Some("assets/custom/homeassistant.svg"),
                 api_version: None,
                 api_key: None,
             });

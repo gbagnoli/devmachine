@@ -20,6 +20,61 @@ pub const IMAGE: &str = "docker.io/b4bz/homer:latest";
 const TEMPLATE: &str = include_str!("template.yml");
 const CONFIG_PATH: &str = "/etc/skillet/homer/assets/config.yml";
 const CUSTOM_ASSET_PATH: &str = "/etc/skillet/homer/assets/custom";
+const CUSTOM_ASSETS: &[(&str, &[u8])] = &[
+    (
+        "homeassistant.svg",
+        include_bytes!("../assets/homeassistant.svg").as_slice(),
+    ),
+    (
+        "filebrowser.svg",
+        include_bytes!("../assets/filebrowser.svg").as_slice(),
+    ),
+    (
+        "pihole.svg",
+        include_bytes!("../assets/pihole.svg").as_slice(),
+    ),
+    (
+        "syncthing.svg",
+        include_bytes!("../assets/syncthing.svg").as_slice(),
+    ),
+    (
+        "airtrail.svg",
+        include_bytes!("../assets/airtrail.svg").as_slice(),
+    ),
+    (
+        "gokapi.png",
+        include_bytes!("../assets/gokapi.png").as_slice(),
+    ),
+    (
+        "jellyfin.svg",
+        include_bytes!("../assets/jellyfin.svg").as_slice(),
+    ),
+    (
+        "joplin.svg",
+        include_bytes!("../assets/joplin.svg").as_slice(),
+    ),
+    (
+        "lidarr.svg",
+        include_bytes!("../assets/lidarr.svg").as_slice(),
+    ),
+    ("plex.svg", include_bytes!("../assets/plex.svg").as_slice()),
+    (
+        "prowlarr.svg",
+        include_bytes!("../assets/prowlarr.svg").as_slice(),
+    ),
+    (
+        "radarr.svg",
+        include_bytes!("../assets/radarr.svg").as_slice(),
+    ),
+    (
+        "sabnzbd.svg",
+        include_bytes!("../assets/sabnzbd.svg").as_slice(),
+    ),
+    (
+        "sonarr.svg",
+        include_bytes!("../assets/sonarr.svg").as_slice(),
+    ),
+];
 
 pub const MEDIA: &str = "Media";
 pub const APPLICATIONS: &str = "Applications";
@@ -178,24 +233,7 @@ where
     files.ensure_directory(Path::new("/etc/skillet/homer"), Some(0o755), &root)?;
     files.ensure_directory(Path::new("/etc/skillet/homer/assets"), Some(0o755), &root)?;
     files.ensure_directory(Path::new(CUSTOM_ASSET_PATH), Some(0o755), &root)?;
-    for (name, bytes) in [
-        (
-            "homeassistant.svg",
-            include_bytes!("../assets/homeassistant.svg").as_slice(),
-        ),
-        (
-            "filebrowser.svg",
-            include_bytes!("../assets/filebrowser.svg").as_slice(),
-        ),
-        (
-            "pihole.svg",
-            include_bytes!("../assets/pihole.svg").as_slice(),
-        ),
-        (
-            "syncthing.svg",
-            include_bytes!("../assets/syncthing.svg").as_slice(),
-        ),
-    ] {
+    for (name, bytes) in CUSTOM_ASSETS {
         files.ensure_file(
             &Path::new(CUSTOM_ASSET_PATH).join(name),
             bytes,

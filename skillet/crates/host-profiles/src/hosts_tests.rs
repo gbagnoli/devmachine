@@ -1492,7 +1492,7 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         gokapi["url"],
         "https://gokapi.donbot.ui.example.invalid/admin"
     );
-    assert_eq!(gokapi["icon"], "fas fa-paper-plane");
+    assert_eq!(gokapi["logo"], "assets/custom/gokapi.png");
     assert_eq!(
         profile.dashboard_card("Gokapi"),
         profile.dashboard_card("gokapi")
@@ -1524,7 +1524,9 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     ] {
         assert!(items(skillet_homer::HOME_INFRA)
             .iter()
-            .any(|item| item["name"] == name && item["url"] == url));
+            .any(|item| item["name"] == name
+                && item["url"] == url
+                && item["logo"] == "assets/custom/homeassistant.svg"));
     }
     assert_donbot_server_panel(items("Server"), items(skillet_homer::HOME_INFRA));
     let pilot = sites
