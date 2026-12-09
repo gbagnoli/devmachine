@@ -437,6 +437,7 @@ fn profile_capabilities_are_the_authority_for_services_credentials_network_and_s
             .collect::<Vec<_>>(),
         [
             "network",
+            "reboot",
             "pihole",
             "tailscale",
             "syncthing",
@@ -1639,7 +1640,12 @@ fn shared_baseline_grants_et_on_available_lans_without_restricting_ssh() {
 fn normal_reboot_is_opt_in_and_installed_without_activation() {
     use skillet_core::files::FileReadResource;
     use skillet_core::system::ServiceResource;
-    for (host, enabled) in [("clamps", true), ("joey", false), ("donbot", false)] {
+    for (host, enabled, calendar) in [
+        ("clamps", true, "*-*-* 06:30:00 Europe/Paris"),
+        ("joey", true, "*-*-* 01:30:00 Europe/Madrid"),
+        ("roberto", true, "*-*-* 03:00:00 Europe/Madrid"),
+        ("donbot", false, "*-*-* 05:30:00 Europe/Madrid"),
+    ] {
         let profile = super::profile_for_name(host).unwrap();
         assert_eq!(profile.supports_service("reboot"), enabled);
         assert!(!profile.supports_service("kexec"));
@@ -1647,6 +1653,12 @@ fn normal_reboot_is_opt_in_and_installed_without_activation() {
         let system = MockSystem::new();
         let files = skillet_core::test_utils::MockFiles::new();
         super::install_kexec(&system, &files, &profile).unwrap();
+        let timer = files
+            .read_file(Path::new(skillet_kexec::service::UPDATE_TIMER_DROPIN))
+            .unwrap()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&timer).contains(&format!("OnCalendar={calendar}")));
+
         let content = files
             .read_file(&Path::new("/etc/systemd/system").join(skillet_kexec::service::NORMAL_UNIT))
             .unwrap();

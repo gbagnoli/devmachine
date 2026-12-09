@@ -526,7 +526,7 @@ fn apply_profile(
     for service in &profile.services {
         match &service.config {
             // These services have base installers or separate credential-gated phases.
-            ServiceConfig::Kexec | ServiceConfig::NormalReboot | ServiceConfig::WeeklyReboot { .. } | ServiceConfig::Ddns { .. }
+            ServiceConfig::Kexec | ServiceConfig::NormalReboot { .. } | ServiceConfig::WeeklyReboot { .. } | ServiceConfig::Ddns { .. }
             | ServiceConfig::Datadog { .. }
             | ServiceConfig::Smtp
             | ServiceConfig::Network(_)
@@ -1367,14 +1367,20 @@ fn install_kexec(
             return Ok(());
         }
     }
-    let mode = match (
-        profile.supports_service("kexec"),
-        profile.supports_service("reboot"),
-    ) {
-        (true, false) => Some(skillet_kexec::service::RebootMode::Kexec),
-        (false, true) => Some(skillet_kexec::service::RebootMode::Normal),
-        (false, false) => None,
-        (true, true) => {
+    let normal_calendar = profile
+        .services
+        .iter()
+        .find_map(|service| match service.config {
+            ServiceConfig::NormalReboot { staging_calendar } => Some(staging_calendar),
+            _ => None,
+        });
+    let mode = match (profile.supports_service("kexec"), normal_calendar) {
+        (true, None) => Some(skillet_kexec::service::RebootMode::Kexec),
+        (false, Some(staging_calendar)) => {
+            Some(skillet_kexec::service::RebootMode::Normal { staging_calendar })
+        }
+        (false, None) => None,
+        (true, Some(_)) => {
             return Err(ApplyError::FixtureInput(
                 "host must select exactly one reboot mode".into(),
             ))

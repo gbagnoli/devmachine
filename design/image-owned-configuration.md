@@ -85,8 +85,9 @@ Runtime apply/credential delivery and unrelated application units keep their own
 
 ## Normal reboot selection
 
-Clamps selects normal firmware reboot after the successful daily 06:30 staging
-check, even without a new image. Physical kexec hangs and no observed speed
+Clamps, Joey, and Roberto select normal firmware reboot after the successful
+daily staging check when an update is staged. Their host profiles declare
+separate overnight staging windows to avoid rebooting together. Physical kexec hangs and no observed speed
 benefit justify retaining kexec only as an explicit optional mode. Both modes
 retain maintenance exclusion, login/inhibitor and backup checks. Normal reboot
 explicitly disables systemd automatic kexec/soft-reboot selection. Apply installs

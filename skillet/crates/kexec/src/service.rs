@@ -11,7 +11,7 @@ pub const WEEKLY_TIMER: &str = "skillet-weekly-update-reboot.timer";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RebootMode {
     Kexec,
-    Normal,
+    Normal { staging_calendar: &'static str },
 }
 
 pub const UNIT: &str = "skillet-kexec-activate.service";
@@ -26,6 +26,9 @@ const MONTHLY: &str = "[Unit]\nDescription=Monthly normal firmware reboot\n[Time
 pub const UPDATE_TIMER_DROPIN: &str =
     "/etc/systemd/system/rpm-ostreed-automatic.timer.d/50-skillet-schedule.conf";
 const UPDATE_CALENDAR: &str = "*-*-* 06:30:00 Europe/Paris";
+
+const STAGED_REBOOT_GUARD: &str =
+    "[Unit]\nAfter=rpm-ostreed-automatic.service\nConditionPathExists=/run/ostree/staged-deployment\n";
 
 const UPDATE_DROPIN_CONTENT: &str = "[Unit]\nOnSuccess=skillet-kexec-activate.service\n";
 
@@ -85,11 +88,15 @@ where
     F: FileMutationResource + FileReadResource + ?Sized,
 {
     render(binary)?;
-    if mode == RebootMode::Normal {
+    if matches!(mode, RebootMode::Normal { .. }) {
         install_normal_unit(system, files, binary)?;
         install_trial_completion(system, files, binary)?;
     }
-    converge_update_timer(system, files, UPDATE_CALENDAR)?;
+    let staging_calendar = match mode {
+        RebootMode::Kexec => UPDATE_CALENDAR,
+        RebootMode::Normal { staging_calendar } => staging_calendar,
+    };
+    converge_update_timer(system, files, staging_calendar)?;
     let owner = Ownership::named(Some("root"), Some("root"));
     files.ensure_directory(
         Path::new("/etc/systemd/system/rpm-ostreed-automatic.service.d"),
@@ -98,7 +105,7 @@ where
     )?;
     let trigger = match mode {
         RebootMode::Kexec => UPDATE_DROPIN_CONTENT.to_owned(),
-        RebootMode::Normal => format!("[Unit]\nConditionPathExists=!/boot/grub2/skillet-trial.env\nConditionPathExists=!{}\nOnSuccess=\nOnSuccess={NORMAL_UNIT}\n", super::boot_trial::QUARANTINE),
+        RebootMode::Normal { .. } => format!("[Unit]\nConditionPathExists=!/boot/grub2/skillet-trial.env\nConditionPathExists=!{}\nOnSuccess=\nOnSuccess={NORMAL_UNIT}\n", super::boot_trial::QUARANTINE),
     };
     let trigger_changed = files.ensure_file(
         Path::new(UPDATE_DROPIN),
@@ -174,13 +181,6 @@ pub fn apply_weekly(
     install_trial_completion(system, files, BINARY)?;
     let root = Ownership::named(Some("root"), Some("root"));
     let directory = Path::new("/etc/systemd/system");
-    let guard = "[Unit]\nAfter=rpm-ostreed-automatic.service\nConditionPathExists=/run/ostree/staged-deployment\n";
-    let changed_guard = files.ensure_file(
-        &directory.join(format!("{NORMAL_UNIT}.d/50-skillet-staged-only.conf")),
-        guard.as_bytes(),
-        Some(0o644),
-        &root,
-    )?;
     let timer = format!("[Unit]\nDescription=Weekly activation of a staged OS update\n[Timer]\nOnCalendar={reboot_calendar}\nAccuracySec=1s\nRandomizedDelaySec=0\nPersistent=false\nUnit={NORMAL_UNIT}\n[Install]\nWantedBy=timers.target\n");
     let changed_timer = files.ensure_file(
         &directory.join(WEEKLY_TIMER),
@@ -189,11 +189,8 @@ pub fn apply_weekly(
         &root,
     )?;
     let receipt = Path::new("/var/lib/skillet/kexec/weekly-timer.applied");
-    let revision = format!("{guard}{timer}");
-    if changed_guard
-        || changed_timer
-        || files.read_file(receipt)?.as_deref() != Some(revision.as_bytes())
-    {
+    let revision = format!("{STAGED_REBOOT_GUARD}{timer}");
+    if changed_timer || files.read_file(receipt)?.as_deref() != Some(revision.as_bytes()) {
         system.daemon_reload()?;
         system.service_enable(WEEKLY_TIMER)?;
         system.service_restart(WEEKLY_TIMER)?;
@@ -253,13 +250,35 @@ where
     S: ServiceResource + ?Sized,
     F: FileMutationResource + FileReadResource + ?Sized,
 {
+    let root = Ownership::named(Some("root"), Some("root"));
+    let dropin = Path::new("/etc/systemd/system").join(format!("{NORMAL_UNIT}.d"));
+    files.ensure_directory(&dropin, Some(0o755), &root)?;
+    let guard_changed = files.ensure_file(
+        &dropin.join("50-skillet-staged-only.conf"),
+        STAGED_REBOOT_GUARD.as_bytes(),
+        Some(0o644),
+        &root,
+    )?;
+    let state_dir = Path::new("/var/lib/skillet/kexec");
+    let guard_receipt = state_dir.join("normal-guard.applied");
+    if guard_changed
+        || files.read_file(&guard_receipt)?.as_deref() != Some(STAGED_REBOOT_GUARD.as_bytes())
+    {
+        system.daemon_reload()?;
+        files.ensure_directory(state_dir, Some(0o755), &root)?;
+        files.ensure_file(
+            &guard_receipt,
+            STAGED_REBOOT_GUARD.as_bytes(),
+            Some(0o600),
+            &root,
+        )?;
+    }
     let units = normal_units(binary);
     let vendor = normal_image_units();
     if skillet_core::vendor_units::reconcile(system, files, "normal-reboot", &vendor, &units, None)?
     {
         return Ok(());
     }
-    let root = Ownership::named(Some("root"), Some("root"));
     files.ensure_directory(Path::new("/etc/systemd/system"), Some(0o755), &root)?;
     let changed = files.ensure_file(
         &Path::new("/etc/systemd/system").join(NORMAL_UNIT),

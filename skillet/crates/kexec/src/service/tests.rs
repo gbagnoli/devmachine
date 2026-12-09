@@ -172,11 +172,14 @@ fn normal_mode_replaces_kexec_hook_without_starting_a_reboot_and_retries_reload(
     let files = MockFiles::new();
     let system = MockSystem::new();
     let binary = "/usr/bin/skillet";
-    apply_with_mode(&system, &files, binary, RebootMode::Normal).unwrap();
+    let mode = RebootMode::Normal {
+        staging_calendar: UPDATE_CALENDAR,
+    };
+    apply_with_mode(&system, &files, binary, mode).unwrap();
     apply(&system, &files, binary).unwrap();
     system.fail_reload_once.store(true, Ordering::SeqCst);
-    assert!(apply_with_mode(&system, &files, binary, RebootMode::Normal).is_err());
-    apply_with_mode(&system, &files, binary, RebootMode::Normal).unwrap();
+    assert!(apply_with_mode(&system, &files, binary, mode).is_err());
+    apply_with_mode(&system, &files, binary, mode).unwrap();
     let trigger = files.read_file(Path::new(UPDATE_DROPIN)).unwrap().unwrap();
     assert_eq!(
         String::from_utf8(trigger.clone()).unwrap(),
@@ -194,6 +197,15 @@ fn normal_mode_replaces_kexec_hook_without_starting_a_reboot_and_retries_reload(
         .unwrap()
         .unwrap();
     let unit = String::from_utf8(unit).unwrap();
+    assert_eq!(
+        files
+            .read_file(Path::new(
+                "/etc/systemd/system/skillet-reboot-activate.service.d/50-skillet-staged-only.conf"
+            ))
+            .unwrap()
+            .as_deref(),
+        Some(STAGED_REBOOT_GUARD.as_bytes())
+    );
     assert!(unit.contains("SYSTEMCTL_SKIP_AUTO_KEXEC=1"));
     assert!(unit.contains("SYSTEMCTL_SKIP_AUTO_SOFT_REBOOT=1"));
     assert!(!unit.contains("ExecStart=/usr/bin/skillet kexec run"));

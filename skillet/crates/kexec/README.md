@@ -18,9 +18,9 @@ retires known runtime overrides and enables the selected host timers without
 starting a reboot. Older images retain the legacy installer until upgraded.
 There is no separate `kexec install` step.
 
-Clamps uses `skillet-reboot-activate.service`: successful completion of the daily
-06:30 Europe/Paris OS update check requests a normal firmware reboot, including
-when no new deployment is available. Apply installs the hook without rebooting.
+Clamps, Joey, and Roberto use `skillet-reboot-activate.service`: successful
+completion of the daily OS update check requests a normal firmware reboot
+only when a deployment is staged. Apply installs the hook without rebooting.
 Both legacy independent reboot timers remain disabled. Logged-in users, shutdown
 inhibitors, active backups and configuration writers defer activation.
 
@@ -32,6 +32,8 @@ sudo systemctl mask --runtime --now skillet-reboot-activate.service
 ```
 
 Unmask that service to resume. Missed staging runs do not catch up at boot.
+Clamps stages at 06:30 Europe/Paris, Joey at 01:30 Europe/Madrid, and Roberto at
+03:00 Europe/Madrid.
 The normal worker uses the retained `kexec firmware-reboot` CLI command, with
 systemd automatic kexec and soft-reboot selection explicitly disabled. Native
 OSTree shutdown handles pending deployment finalization.

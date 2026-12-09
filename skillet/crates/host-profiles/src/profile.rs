@@ -1,4 +1,5 @@
 //! Validated host identity and the single source of host capabilities.
+use skillet_kexec::service::NORMAL_UNIT;
 use std::{borrow::Cow, path::PathBuf};
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -59,7 +60,9 @@ pub struct CredentialConsumer {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ServiceConfig {
     Kexec,
-    NormalReboot,
+    NormalReboot {
+        staging_calendar: &'static str,
+    },
     WeeklyReboot {
         staging_calendar: &'static str,
         reboot_calendar: &'static str,
@@ -144,7 +147,7 @@ impl HostService {
     pub fn name(&self) -> &'static str {
         match self.config {
             ServiceConfig::Kexec => "kexec",
-            ServiceConfig::NormalReboot => "reboot",
+            ServiceConfig::NormalReboot { .. } => "reboot",
             ServiceConfig::WeeklyReboot { .. } => "weekly-reboot",
             ServiceConfig::Pihole(_) => "pihole",
             ServiceConfig::Syncthing { instance, .. } => instance.name(),
@@ -427,7 +430,7 @@ impl HostProfile {
                 if matches!(
                     service.config,
                     ServiceConfig::Kexec
-                        | ServiceConfig::NormalReboot
+                        | ServiceConfig::NormalReboot { .. }
                         | ServiceConfig::WeeklyReboot { .. }
                 ) {
                     return Vec::new();
@@ -781,7 +784,7 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
             health_probe: Some(HealthProbe::Tailscale),
         },
         ServiceConfig::Kexec => host_unit_acceptance(skillet_kexec::service::UNIT),
-        ServiceConfig::NormalReboot => host_unit_acceptance(skillet_kexec::service::NORMAL_UNIT),
+        ServiceConfig::NormalReboot { .. } => host_unit_acceptance(NORMAL_UNIT),
         ServiceConfig::WeeklyReboot { .. } => {
             host_unit_acceptance(skillet_kexec::service::WEEKLY_TIMER)
         }
@@ -940,10 +943,12 @@ const HOMEASSISTANT_UI: UiServiceDeclaration = UiServiceDeclaration {
     aliases: &[],
 };
 
-const REBOOT_SERVICE: HostService = HostService {
-    config: ServiceConfig::NormalReboot,
-    ui: None,
-};
+const fn normal_reboot(staging_calendar: &'static str) -> HostService {
+    HostService {
+        config: ServiceConfig::NormalReboot { staging_calendar },
+        ui: None,
+    }
+}
 
 fn clamps() -> HostProfile {
     HostProfile {
@@ -963,7 +968,7 @@ fn clamps() -> HostProfile {
         },
         requires_data_mount: true,
         services: vec![
-            REBOOT_SERVICE,
+            normal_reboot("*-*-* 06:30:00 Europe/Paris"),
             HostService {
                 config: ServiceConfig::Network(skillet_network::Selection {
                     wired: true,
@@ -1047,6 +1052,7 @@ fn joey() -> HostProfile {
         "ghcr.io/gbagnoli/ucore-joey",
         skillet_pihole::DnsExposure::AllInterfaces,
         "ftwo",
+        "*-*-* 01:30:00 Europe/Madrid",
     );
     profile.services.insert(
         0,
@@ -1067,6 +1073,7 @@ fn roberto() -> HostProfile {
         "ghcr.io/gbagnoli/ucore-roberto",
         skillet_pihole::DnsExposure::TailnetOnly,
         "italy",
+        "*-*-* 03:00:00 Europe/Madrid",
     );
     profile.argon_one = Some(super::argon_one::Config {
         bus: 1,
@@ -1086,6 +1093,7 @@ fn pi_server(
     image: &'static str,
     dns: skillet_pihole::DnsExposure,
     production_region: &'static str,
+    staging_calendar: &'static str,
 ) -> HostProfile {
     HostProfile {
         id: HostId::known(hostname),
@@ -1104,6 +1112,7 @@ fn pi_server(
         },
         requires_data_mount: true,
         services: vec![
+            normal_reboot(staging_calendar),
             HostService {
                 config: ServiceConfig::Pihole(dns),
                 ui: Some(PIHOLE_UI),
