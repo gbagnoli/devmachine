@@ -1,57 +1,40 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-set -eu
+set -euo pipefail
 
-pushd "$(git rev-parse --show-toplevel)" >/dev/null
+repo="$(git rev-parse --show-toplevel)"
+pushd "$repo" >/dev/null
+
 tmpdir="$(mktemp -d)"
-
 trap 'rm -rf "$tmpdir"' EXIT
 
-ruby=()
-python=()
-chef=()
-shell=()
-total=0
-while read -r fname; do
-  total=$((total + 1))
+python_files=()
+shell_files=()
+changed_files=()
+while IFS= read -r fname; do
+  changed_files+=("$fname")
   fullpath="$tmpdir/$fname"
-  if [[ "$fname" == *.rb ]]; then
-    ruby+=("$fullpath")
-  elif [[ "$fname" == *.py ]]; then
-    python+=("$fullpath")
-  fi
-  if [[ "$fname" == site-cookbooks/* ]] || [[ "$fname" == roles/* ]]; then
-    chef+=("$fullpath")
-  fi
-  if [[ "$fname" == *.sh ]]; then
-    shell+=("$fullpath")
-  fi
-done < <(git diff --cached --name-only --diff-filter=ACM)
+  case "$fname" in
+    *.py) python_files+=("$fullpath") ;;
+    *.sh) shell_files+=("$fullpath") ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR)
 
-if [ $total -eq 0 ];then exit 0 ; fi
-
+if ((${#changed_files[@]} == 0)); then
+  exit 0
+fi
 git checkout-index --prefix="$tmpdir"/ -af
-set +e
-ec=0
 
-if [ "${#ruby[@]}" -gt 0 ] || [ "${#chef[@]}" -gt 0 ]; then
-  cinc exec cookstyle "$tmpdir/site-cookbooks"; e=$?; [ $e -ne 0 ] && ec=$e
-fi
-if [ "${#python[@]}" -gt 0 ]; then
-  echo "Running ruff "
-  uv run ruff check --no-fix --diff "${python[@]}"; e=$?; [ $e -ne 0 ] && ec=$e
-  uv run ruff format --diff "${python[@]}"; e=$?; [ $e -ne 0 ] && ec=$e
-  echo -n "Running mypy :"
-  uv run mypy --ignore-missing-imports "${python[@]}"; e=$?; [ $e -ne 0 ] && ec=$e
+if ((${#python_files[@]})); then
+  requirements="$repo/ublue/skillet/tools/requirements-ci.txt"
+  uv run --no-project --with-requirements "$requirements" ruff check \
+    --config "$repo/.ruff.toml" --no-fix --diff "${python_files[@]}"
+  uv run --no-project --with-requirements "$requirements" ruff format \
+    --config "$repo/.ruff.toml" --diff "${python_files[@]}"
+  uv run --no-project --with-requirements "$requirements" mypy \
+    --ignore-missing-imports "${python_files[@]}"
 fi
 
-if [ "${#shell[@]}" -gt 0 ]; then
-  if [ -x "$(command -v shellcheck)" ]; then
-    echo "running shellcheck"
-    shellcheck -x "${shell[@]}"; e=$?; [ $e -ne 0 ] && ec=$e
-  else
-    echo >&2 "Please install shellcheck for your platform"; ec=1
-  fi
+if ((${#shell_files[@]})); then
+  shellcheck -x "${shell_files[@]}"
 fi
-
-exit $ec

@@ -1,16 +1,22 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-set -eu
+set -euo pipefail
 
-pushd "$(git rev-parse --show-toplevel)" >/dev/null
-if command -v cinc >/dev/null 2>&1 && cinc --version >/dev/null 2>&1; then
-  cinc exec cookstyle site-cookbooks roles
-else
-  echo "Skipping Cookstyle: cinc is not installed" >&2
-fi
-uv run ruff check --diff .
-uv run ruff format --diff .
-uv run mypy --ignore-missing-imports site-cookbooks fabfile.py
-git ls-files -z -- "*.sh" | xargs -0 -r shellcheck -x
-shellcheck -x run
+repo="$(git rev-parse --show-toplevel)"
+pushd "$repo" >/dev/null
+requirements="ublue/skillet/tools/requirements-ci.txt"
+
+uv run --no-project --with-requirements "$requirements" ruff check \
+  --config .ruff.toml --diff . ublue/skillet/tools \
+  ublue/skillet/integration_tests/quantum-trial-guest.py
+uv run --no-project --with-requirements "$requirements" ruff format \
+  --config .ruff.toml --diff . ublue/skillet/tools \
+  ublue/skillet/integration_tests/quantum-trial-guest.py
+uv run --no-project --with-requirements "$requirements" mypy \
+  --ignore-missing-imports ublue/skillet/crates/homeassistant ublue/skillet/tools
+uv run --no-project --with-requirements "$requirements" python -m unittest \
+  discover -s ublue/skillet/tools/tests -p 'test_*.py'
+uv run --no-project --with-requirements "$requirements" python -m unittest \
+  discover -s ublue/skillet/crates/homeassistant/tests -p 'test_*.py'
+git ls-files -z -- '*.sh' | xargs -0 -r shellcheck -x
 popd >/dev/null
