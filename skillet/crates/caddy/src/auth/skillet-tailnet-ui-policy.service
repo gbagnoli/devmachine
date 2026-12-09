@@ -6,7 +6,7 @@ Before=skillet-tailnet-ui.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/bin/semodule -i /etc/skillet/selinux/skillet-tailnet-ui.cil
+ExecStart=/usr/bin/flock -w 90 /run/skillet-selinux-policy.lock /usr/bin/semodule -i /etc/skillet/selinux/skillet-tailnet-ui.cil
 ExecStart=/usr/bin/restorecon -iRF /var/lib/skillet/promotion
 ExecStart=/bin/sh -ec 'exec /usr/bin/restorecon -iRF /var/usrlocal/bin/.skillet-promotion-*'
 TimeoutStartSec=120

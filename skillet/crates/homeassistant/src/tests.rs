@@ -125,7 +125,7 @@ fn bluetooth_uses_a_filtered_confined_bus_and_repeat_apply_does_not_restart() {
     let policy_unit =
         String::from_utf8_lossy(&data["/etc/systemd/system/skillet-ha-bluetooth-policy.service"]);
     assert!(policy_unit.contains(
-        "ExecStart=/usr/bin/semodule -i /etc/skillet/homeassistant-bluetooth/skillet-ha-bluetooth.cil"
+        "ExecStart=/usr/bin/flock -w 90 /run/skillet-selinux-policy.lock /usr/bin/semodule -i /etc/skillet/homeassistant-bluetooth/skillet-ha-bluetooth.cil"
     ));
     drop(data);
     let restarts = system

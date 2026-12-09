@@ -23,3 +23,9 @@ uses a host-network cloudflared Quadlet to reach loopback.
 Clamps' Homer dashboard links to the configured control origin under Home &
 Infra. It reads the hostname from the generated recovery settings, so the
 link follows production configuration and requires no separate vault entry.
+
+Skillet's iDRAC recovery, tailnet UI, host UI relay and Home Assistant Bluetooth
+units serialize policy installation with a bounded wait on
+`/run/skillet-selinux-policy.lock`. Each holds the lock for its `semodule`
+transaction. This prevents boot-time contention among Skillet's policy loaders.
+Libsemanage still owns its transaction lock for all other policy writers.

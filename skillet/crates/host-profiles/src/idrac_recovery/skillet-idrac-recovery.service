@@ -12,7 +12,7 @@ Type=oneshot
 RemainAfterExit=yes
 TimeoutStartSec=5min
 ExecStartPre=/usr/bin/loginctl enable-linger idrac-recovery
-ExecStartPre=/usr/bin/semodule -i /etc/skillet/idrac-recovery/skillet-idrac-recovery.cil
+ExecStartPre=/usr/bin/flock -w 90 /run/skillet-selinux-policy.lock /usr/bin/semodule -i /etc/skillet/idrac-recovery/skillet-idrac-recovery.cil
 ExecStart=/usr/bin/systemctl --user --machine=idrac-recovery@.host daemon-reload
 ExecStart=/usr/bin/systemctl --user --machine=idrac-recovery@.host start idrac-recovery.service
 ExecStop=/usr/bin/systemctl --user --machine=idrac-recovery@.host stop idrac-recovery.service
