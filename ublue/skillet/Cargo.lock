@@ -4170,7 +4170,7 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
 name = "skillet"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -4203,7 +4203,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-clamps"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "skillet_cli_common",
@@ -4216,7 +4216,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-donbot"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "skillet_cli_common",
@@ -4224,7 +4224,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-joey"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "skillet_cli_common",
@@ -4232,7 +4232,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-roberto"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "skillet_cli_common",
@@ -4240,7 +4240,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-smoke-fixture"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "skillet_cli_common",
@@ -4251,7 +4251,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-sudo-askpass"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "thiserror 1.0.69",
  "zeroize",
@@ -4259,7 +4259,7 @@ dependencies = [
 
 [[package]]
 name = "skillet-unifi-ready"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "clap",
  "reqwest",
@@ -4270,7 +4270,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_airtrail"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "nix 0.29.0",
  "serde",
@@ -4283,7 +4283,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_btrbk"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hex",
  "sha2 0.10.9",
@@ -4293,7 +4293,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_caddy"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "reqwest",
  "serde",
@@ -4311,7 +4311,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_cli_common"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "chrono",
  "clap",
@@ -4349,7 +4349,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "askama",
  "hex",
@@ -4370,7 +4370,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_datadog"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4383,7 +4383,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_ddns"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4395,7 +4395,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_filebrowser"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hex",
  "reqwest",
@@ -4410,7 +4410,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_gokapi"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4427,7 +4427,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_hardening"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hex",
  "sha2 0.10.9",
@@ -4439,7 +4439,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_homeassistant"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "age",
  "base64 0.22.1",
@@ -4464,7 +4464,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_homer"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "skillet_core",
@@ -4476,7 +4476,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_hosts"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "gpiocdev",
  "i2cdev",
@@ -4513,7 +4513,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_jellyfin"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "quick-xml",
  "serde_json",
@@ -4526,7 +4526,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_joplin"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "skillet_core",
  "skillet_podman",
@@ -4536,7 +4536,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_kexec"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "clap",
  "nix 0.29.0",
@@ -4550,7 +4550,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_media"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "quick-xml",
  "reqwest",
@@ -4565,7 +4565,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_network"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4576,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_nut"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "sha2 0.10.9",
  "skillet_core",
@@ -4588,7 +4588,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_pihole"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "reqwest",
  "serde",
@@ -4606,7 +4606,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_plex"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "quick-xml",
  "skillet_core",
@@ -4618,7 +4618,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_podman"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "askama",
  "hex",
@@ -4631,7 +4631,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_postgres"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "nix 0.29.0",
  "skillet_core",
@@ -4642,7 +4642,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_sabnzbd"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde_json",
  "skillet_core",
@@ -4654,7 +4654,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_smtp"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "askama",
  "hex",
@@ -4667,7 +4667,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_syncthing"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "quick-xml",
  "serde",
@@ -4682,7 +4682,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_unifi"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "nix 0.29.0",
  "sha2 0.10.9",
@@ -4696,7 +4696,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_vm"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hex",
  "nix 0.29.0",
@@ -4714,7 +4714,7 @@ dependencies = [
 
 [[package]]
 name = "skillet_workstation"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "base64 0.22.1",
  "cloudflare",
