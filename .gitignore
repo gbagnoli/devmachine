@@ -7,5 +7,6 @@ butane/images
 butane/ignition/*
 butane/runs/*
 secrets/*.json
+__pycache__
 
 .rubocop-https---raw-githubusercontent-com-xinminlabs-rubocop-config-rufo-master-rubocop-yml
