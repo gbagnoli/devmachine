@@ -16,6 +16,11 @@ apply retaining the prior selection, survival across reboot, manual rollback,
 and automatic retirement on a descendant image. Verify an OS rollback after
 retirement with SELinux enforcing. Native interruption and end-to-end remote
 activation acceptance remain pending.
+Roberto's December 9 reboot exposed a confined broker denial on the promoted
+selector. Verify the repaired labels under enforcing SELinux in a disposable VM
+with an existing promotion, a newly published promotion, and after rollback.
+After each reboot, check that the authorization socket starts and an authorized
+request traverses Caddy.
 
 ## Goal and boundaries
 

@@ -453,6 +453,12 @@ fn promotion_publishes_one_selector_for_both_binaries_and_detaches_cleanup() {
     assert!(calls[..publication]
         .iter()
         .any(|(_, input)| input.as_deref() == Some(selection.as_bytes())));
+    let pending = format!("{STATE_DIR}/pending-{}", runner.token);
+    assert!(calls[..publication].iter().any(|(command, _)| {
+        command
+            .windows(3)
+            .any(|args| args == ["restorecon", "-F", pending.as_str()])
+    }));
     assert!(!calls[..publication]
         .iter()
         .any(|(command, _)| command.iter().any(|arg| arg == "mv")));

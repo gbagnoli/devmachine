@@ -53,6 +53,13 @@ binaries, selected btrbk vendor artifacts, optional maintenance/collector vendor
 units with disabled presets, and `/usr/share/skillet/release.json`
 recording exact source revision and all artifact hashes/modes. A signed
 ancestry artifact built from the full source checkout governs promotion retirement.
+The confined tailnet UI broker reads promotion state through a dedicated SELinux
+label. Its policy loader repairs retained labels before startup, and publication
+labels the pending selector before the atomic rename. A separate executable
+label permits re-exec of the promoted binaries in the same confined domain.
+The broker has no write
+access to the selector.
+
 No apply is executed to discover output, and no private input
 is accepted. CI consumes a full source commit rather than a moving branch; the
 receipt identifies actual binary bytes without promising bit-identical rebuilds.

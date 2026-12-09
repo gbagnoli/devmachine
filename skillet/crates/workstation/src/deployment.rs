@@ -533,6 +533,7 @@ fn stage_promotion(
         ],
         None,
     )?;
+    run_sudo(guest, &["restorecon", "-F", STATE_DIR], None)?;
     run_sudo(guest, &["mkdir", "-m", "0755", &directory], None)?;
     runner.promotion = Some(promotion);
     let generic_path = format!("{directory}/skillet");
@@ -680,6 +681,7 @@ pub fn select_promotion(runner: &mut TemporaryRunner, guest: &impl GuestTranspor
     );
     run_sudo(guest, &["tee", &pending], Some(payload.as_bytes()))?;
     run_sudo(guest, &["chmod", "0644", &pending], None)?;
+    run_sudo(guest, &["restorecon", "-F", &pending], None)?;
     run_sudo(guest, &["sync", &pending], None)?;
     // A disconnected SSH session can hide a successful rename. Keep the pair
     // intact once publication has been attempted, even on an ambiguous error.
