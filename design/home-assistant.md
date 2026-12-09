@@ -123,6 +123,8 @@ appear in logs. The archive includes a versioned checksum manifest and is
 encrypted before atomic publication to Syncthing. Scheduled capture reuses the
 portable Home Assistant backup password. Its systemd unit resumes the bridge
 after interrupted capture only when the run recorded its intent to stop it.
+The Zigbee2MQTT Quadlet gives Podman 60 seconds for graceful shutdown and
+systemd 90 seconds to allow for container cleanup.
 
 References: [Container installation](https://www.home-assistant.io/installation/linux/),
 [backup integration](https://www.home-assistant.io/integrations/backup/),

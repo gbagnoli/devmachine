@@ -155,6 +155,7 @@ where
                     "Container".into(),
                     vec![
                         "ContainerName=zigbee2mqtt".into(),
+                        "StopTimeout=60".into(),
                         format!(
                             "Environment=ZIGBEE2MQTT_CONFIG_SERIAL_PORT=tcp://{}",
                             input.coordinator
@@ -176,7 +177,11 @@ where
                 ),
                 (
                     "Service".into(),
-                    vec!["Restart=on-failure".into(), "RestartSec=15s".into()],
+                    vec![
+                        "Restart=on-failure".into(),
+                        "RestartSec=15s".into(),
+                        "TimeoutStopSec=90".into(),
+                    ],
                 ),
             ]),
         },
@@ -187,6 +192,13 @@ where
         FRONTEND_LOOPBACK_PORT,
         *input.coordinator.ip(),
     )?;
+    enable_companion_backup_timer(system, files)
+}
+
+fn enable_companion_backup_timer(
+    system: &(impl ServiceResource + ?Sized),
+    files: &(impl FileReadResource + ?Sized),
+) -> Result<(), Error> {
     let timer = super::companion_backup::TIMER;
     if files
         .read_file(&Path::new("/usr/lib/systemd/system").join(timer))?
