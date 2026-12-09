@@ -171,8 +171,8 @@ fn provision_with_transport<T: GuestTransport>(
     if !args.publish_public_service.is_empty() {
         let capability = transport.execute(
             &skillet_vm::transport::GuestCommand {
-                program: "/usr/bin/skillet",
-                arguments: &["apply", "--help"],
+                program: "/usr/bin/sudo",
+                arguments: &["-n", "/usr/bin/skillet", "apply", "--help"],
             },
             None,
         )?;

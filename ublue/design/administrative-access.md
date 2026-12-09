@@ -52,8 +52,8 @@ credential with a separate 30-minute fixed-expiry kernel cache. Workstation prov
 askpass helper and a private SSH-forwarded Unix socket, independently of command
 stdin. This prevents sudo from consuming credential payloads or receiving a
 password when its policy does not request one. No password enters argv, environment
-or files, or the vault. The vault keeps its independent three-hour cache. Shared deploy/apply/delivery paths
-use the same adapter; raw disposable automation keeps its noninteractive policy.
+or files, or the vault. The vault keeps its independent three-hour cache. Shared deploy/apply/delivery paths, including image launcher version and
+capability probes against root-only promotion state, use the same adapter; raw disposable automation keeps its noninteractive policy.
 The helper is a separate minimal guest artifact, so the first update does not
 require a newer installed Skillet and does not link workstation vault/provider
 code into the helper. Forwarding uses the existing SSH target/trust/agent options

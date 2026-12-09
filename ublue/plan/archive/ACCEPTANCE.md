@@ -6078,3 +6078,13 @@ and Datadog cloud ingestion remain unverified.
 Formatting, strict workspace Clippy, workspace all-target tests, the Joey
 Fedora base repeat apply with a musl guest binary and a static ARM64 Skillet
 build passed.
+
+### 2026-12-09 — Remote apply version preflight on Roberto
+
+The signed image uses root-only promotion state. The unprivileged launcher
+returned EACCES as both SSH accounts even for `--version`; the same path
+reported the installed version under sudo. The corrected workstation CLI
+printed both image versions through the normal `giacomo` SSH target before
+stopping at the deliberately absent vault. The probe did not deploy or
+apply anything. Formatting, strict workspace Clippy, workspace all-target
+tests on GNU and the Joey Fedora base repeat apply with a musl guest passed.

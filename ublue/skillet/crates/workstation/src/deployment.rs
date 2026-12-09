@@ -911,20 +911,9 @@ pub fn installed_versions(host: &str, guest: &impl GuestTransport) -> Result<Rep
         return Err(DeploymentError::UnknownProfile);
     }
     let read = |path: &str| -> Result<String> {
-        let output = guest.execute(
-            &GuestCommand {
-                program: path,
-                arguments: &["--version"],
-            },
-            None,
-        )?;
-        if !output.status.success() {
-            return Err(VmError::Invalid(format!(
-                "installed binary could not report its version: {path}"
-            ))
-            .into());
-        }
-        Ok(artifacts::version_text(&output.stdout)?)
+        // The image launcher consults root-only promotion state, even for --version.
+        let output = run_sudo(guest, &[path, "--version"], None)?;
+        Ok(artifacts::version_text(&output)?)
     };
     Ok(Report {
         generic_version: read("/usr/bin/skillet")?,

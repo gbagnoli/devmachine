@@ -464,3 +464,36 @@ fn temporary_only_runner_never_publishes_a_selector() {
     assert!(!select_promotion(&mut runner(), &guest).unwrap());
     assert!(guest.calls.borrow().is_empty());
 }
+
+#[test]
+fn version_inspection_uses_the_privileged_image_entry_points() {
+    struct PrivilegedGuest(Cell<usize>);
+    impl GuestTransport for PrivilegedGuest {
+        fn execute(
+            &self,
+            command: &GuestCommand<'_>,
+            input: Option<&[u8]>,
+        ) -> skillet_vm::Result<Output> {
+            let path = ["/usr/bin/skillet", "/usr/bin/skillet-roberto"][self.0.get()];
+            assert_eq!(command.program, "/usr/bin/sudo");
+            assert_eq!(command.arguments, ["-n", path, "--version"]);
+            assert!(input.is_none());
+            self.0.set(self.0.get() + 1);
+            Ok(Output {
+                status: std::process::ExitStatus::from_raw(0),
+                stdout: b"skillet 0.4.1\n".to_vec(),
+                stderr: vec![],
+            })
+        }
+
+        fn upload(&self, _: &Path, _: &str) -> skillet_vm::Result<()> {
+            panic!("version inspection must not upload")
+        }
+    }
+
+    let guest = PrivilegedGuest(Cell::new(0));
+    let report = installed_versions("roberto", &guest).unwrap();
+    assert_eq!(report.generic_version, "skillet 0.4.1");
+    assert_eq!(report.host_version, "skillet 0.4.1");
+    assert_eq!(guest.0.get(), 2);
+}

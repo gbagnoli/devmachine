@@ -173,6 +173,8 @@
   temporary execution scopes, and remove temporary overrides on success and
   failure. Overriding one process does not change the binaries systemd starts
   through its dependencies.
+  Run remote launcher capability and version probes through the same
+  privilege transport as activation when launcher state is root-only.
 - Long-running services declare their own boot activation and dependencies.
   Configuration apply must not be their only startup path; verify reboot with
   already converged configuration as well as initial activation.
