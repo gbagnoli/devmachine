@@ -43,9 +43,9 @@ user=giacomo
 group=giacomo
 
 # we need to fix ubuntu's gid for the ubuntu group to avoid a clash
-getent group ubuntu | grep 1010 -q || sudo groupmod -g 1010 ubuntu
+grep 1010 -q < <(getent group ubuntu) || sudo groupmod -g 1010 ubuntu
 getent group $group &>/dev/null || sudo groupadd -g 1000 $group
-getent group $group | grep 1000 -q || sudo groupmod -g 1000 $group
+grep 1000 -q < <(getent group ubuntu) || sudo groupmod -g 1000 $group
 
 home="$(getent passwd "$user" | cut -d: -f6)"
 chgrp $group "$home"/.ssh
