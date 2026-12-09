@@ -13,6 +13,11 @@ pub(super) struct LocalTransport;
 
 impl GuestTransport for LocalTransport {
     fn execute(&self, command: &GuestCommand<'_>, input: Option<&[u8]>) -> Result<Output> {
+        tracing::debug!(
+            privileged = matches!(command.program, "sudo" | "/usr/bin/sudo"),
+            input_present = input.is_some(),
+            "Executing an apply operation locally"
+        );
         if matches!(command.program, "/usr/bin/sudo" | "sudo")
             && command.arguments.first() == Some(&"-n")
             && !Command::new("/usr/bin/sudo")

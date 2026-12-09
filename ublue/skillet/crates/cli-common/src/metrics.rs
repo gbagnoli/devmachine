@@ -46,16 +46,16 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
             dry_run,
         } => {
             let samples = skillet_datadog::nic::collect(std::path::Path::new("/sys/class/net"))?;
+            tracing::debug!(
+                interfaces = samples.len(),
+                dry_run,
+                "Collected physical Ethernet observations"
+            );
             let packets = skillet_datadog::nic::render(&samples);
             if dry_run {
                 println!("{}", packets.join("\n"));
             } else {
-                let socket = std::os::unix::net::UnixDatagram::unbound()?;
-                socket.set_write_timeout(Some(std::time::Duration::from_secs(2)))?;
-                socket.connect(dogstatsd_socket)?;
-                for packet in packets {
-                    socket.send(packet.as_bytes())?;
-                }
+                send_packets(&dogstatsd_socket, &packets)?;
             }
             if samples
                 .iter()
@@ -74,6 +74,7 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
             let millidegrees = skillet_hosts::argon_one::cpu_temperature(std::path::Path::new(
                 "/sys/class/thermal",
             ))?;
+            tracing::debug!(dry_run, "Read the CPU thermal sensor");
             let packet = format!(
                 "skillet.cpu.temperature_celsius:{}|g",
                 f64::from(millidegrees) / 1000.0
@@ -106,12 +107,7 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
             if dry_run {
                 println!("{}", packets.join("\n"));
             } else {
-                let socket = std::os::unix::net::UnixDatagram::unbound()?;
-                socket.set_write_timeout(Some(std::time::Duration::from_secs(2)))?;
-                socket.connect(dogstatsd_socket)?;
-                for packet in packets {
-                    socket.send(packet.as_bytes())?;
-                }
+                send_packets(&dogstatsd_socket, &packets)?;
             }
             Ok(())
         }
@@ -137,6 +133,16 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
                 .map_err(|error| CliCommonError::Config(error.to_string()))
         }
     }
+}
+
+fn send_packets(path: &std::path::Path, packets: &[String]) -> std::io::Result<()> {
+    let socket = std::os::unix::net::UnixDatagram::unbound()?;
+    socket.set_write_timeout(Some(std::time::Duration::from_secs(2)))?;
+    socket.connect(path)?;
+    for packet in packets {
+        socket.send(packet.as_bytes())?;
+    }
+    Ok(())
 }
 
 pub fn run_argon_fan(host: &str) -> Result<(), CliCommonError> {

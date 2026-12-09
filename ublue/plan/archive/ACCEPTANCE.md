@@ -6088,3 +6088,13 @@ printed both image versions through the normal `giacomo` SSH target before
 stopping at the deliberately absent vault. The probe did not deploy or
 apply anything. Formatting, strict workspace Clippy, workspace all-target
 tests on GNU and the Joey Fedora base repeat apply with a musl guest passed.
+
+### 2026-12-09 — Shared CLI tracing
+
+The generic CLI integration test exercised default INFO, verbose DEBUG and
+quiet WARN filtering. An unavailable NUT fixture emitted only its expected
+service-check packet on stdout, while stderr held filtered command tracing
+and the existing failure diagnostic. The fixture's socket argument was
+absent from tracing. Both CLI entry points use the shared logging setup.
+Formatting, strict workspace Clippy, workspace all-target tests on GNU and
+the Joey Fedora base repeat apply with a musl guest binary passed.

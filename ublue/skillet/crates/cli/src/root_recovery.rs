@@ -11,6 +11,7 @@ use skillet_workstation::{
     vault::Vault,
 };
 pub(super) fn production(args: &RootRecoveryArgs) -> Result<()> {
+    tracing::info!("Verifying the production root recovery target");
     if skillet_hosts::profile_for_name(&args.hostname).is_none() {
         return Err(anyhow!("unknown host profile"));
     }
@@ -28,6 +29,7 @@ pub(super) fn production(args: &RootRecoveryArgs) -> Result<()> {
     )
 }
 pub(super) fn vm(args: &VmRecoveryArgs) -> Result<()> {
+    tracing::info!("Verifying disposable VM ownership for root recovery");
     let butane = butane_root()?;
     let id = RunIdentity::new(&args.target.hostname, &args.target.instance)?;
     let store = ManifestStore::new(&butane.join("runs"), skillet_vm::current_uid())?;

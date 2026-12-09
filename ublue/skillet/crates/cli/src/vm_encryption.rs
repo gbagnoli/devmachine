@@ -16,6 +16,7 @@ use std::{
 use zeroize::Zeroizing;
 
 pub(super) fn check(args: &VmTargetArgs) -> Result<()> {
+    tracing::info!("Checking the disposable VM boot and encrypted-root prerequisites");
     let butane = butane_root()?;
     let identity = RunIdentity::new(&args.hostname, &args.instance)?;
     let store = ManifestStore::new(&butane.join("runs"), skillet_vm::current_uid())?;

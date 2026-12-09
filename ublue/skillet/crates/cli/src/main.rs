@@ -1,9 +1,8 @@
 use anyhow::{anyhow, Context, Result};
-use clap::Parser;
+use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 use skillet_cli_common::hosts::ApplyPhase;
 use std::{fs, io::Write as _, path::PathBuf, process::Command};
-use tracing::{info, Level};
-use tracing_subscriber::FmtSubscriber;
+use tracing::info;
 
 mod apply;
 mod auth;
@@ -21,8 +20,12 @@ mod vm_encryption;
 struct Args {
     #[command(subcommand)]
     command: Commands,
-    #[arg(short, long, global = true)]
+    /// Show debug diagnostics in addition to command progress
+    #[arg(short, long, global = true, conflicts_with = "quiet")]
     verbose: bool,
+    /// Show warnings and errors only
+    #[arg(short, long, global = true)]
+    quiet: bool,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -449,18 +452,16 @@ fn main() -> Result<()> {
         print!("{}", skillet_cli_common::promotion::BUILD_ANCESTRY);
         return Ok(());
     }
-    let args = Args::parse();
-    let subscriber = FmtSubscriber::builder()
-        .with_max_level(if args.verbose {
-            Level::DEBUG
-        } else {
-            Level::INFO
-        })
-        .finish();
-    tracing::subscriber::set_global_default(subscriber)
+    let matches = Args::command().get_matches();
+    let args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    skillet_cli_common::logging::init(args.verbose, args.quiet)
         .context("setting default subscriber failed")?;
+    let command = skillet_cli_common::logging::command_path(&matches);
+    skillet_cli_common::logging::run(&command, || dispatch(args.command))
+}
 
-    match args.command {
+fn dispatch(command: Commands) -> Result<()> {
+    match command {
         Commands::CredentialBatch { unit } => {
             skillet_core::credential_install::install_batch(&unit, false)?;
         }

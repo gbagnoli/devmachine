@@ -18,6 +18,7 @@ pub(super) fn status(args: &VmTargetArgs) -> Result<()> {
     let store = ManifestStore::new(&butane.join("runs"), current_uid())?;
     let run = store.load(&identity)?;
     let backend = VirshBackend::for_run(&run, &butane.join("bin/virsh"))?;
+    tracing::debug!(phase = ?run.phase, "Checking the owned VM domain against its manifest");
     let domain = backend.inspect(&run)?.ok_or_else(|| {
         anyhow!(
             "owned domain is absent; recovery metadata remains at {}",
@@ -59,6 +60,7 @@ pub(super) fn create(args: &VmCreateArgs) -> Result<()> {
     }
     // Check the hardware prerequisite before selecting or starting any
     // workstation libvirt backend, and before creating run metadata.
+    tracing::debug!("Checking KVM availability before allocating VM resources");
     skillet_vm::runtime::validate_kvm_access()?;
     let source_commit = skillet_vm::provisioning::source_revision(&workspace)?;
     let store = ManifestStore::new(&butane.join("runs"), current_uid())?;
@@ -76,6 +78,7 @@ pub(super) fn create(args: &VmCreateArgs) -> Result<()> {
     }
 
     if run.phase == Phase::Preparing {
+        tracing::info!("Preparing guest binaries, Ignition and boot media");
         prepare_guest_artifacts(
             &butane,
             &workspace,
@@ -89,11 +92,14 @@ pub(super) fn create(args: &VmCreateArgs) -> Result<()> {
         ));
     }
 
+    tracing::info!("Starting the owned VM domain");
     create_recorded_domain(&butane, &store, &identity)?;
+    tracing::info!("Waiting for guest boot and SSH readiness");
     if let Err(error) = ready(&VmTargetArgs {
         hostname: args.hostname.clone(),
         instance: args.instance.clone(),
     }) {
+        tracing::warn!("Guest startup reached the domain but readiness failed");
         return Err(anyhow!(
             "VM was started but readiness failed; inspect it with `test-vm {} logs {}` or destroy it with `skillet test vm destroy {} {}`: {error}",
             args.hostname, args.instance, args.hostname, args.instance

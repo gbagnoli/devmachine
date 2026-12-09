@@ -13,7 +13,7 @@ pub(super) fn dispatch(command: &Commands) -> Result<()> {
     match command {
         Commands::Lock => KernelCache::new(SUDO_CACHE_NAMESPACE).clear()?,
     }
-    println!("Cleared cached sudo passwords");
+    tracing::info!("Cleared cached sudo passwords");
     Ok(())
 }
 #[cfg(test)]

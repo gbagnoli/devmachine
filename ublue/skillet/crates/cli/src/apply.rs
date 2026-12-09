@@ -77,6 +77,11 @@ pub(super) fn dispatch(args: &Args) -> Result<()> {
         return provision(args);
     }
     let phase = args.phase.unwrap_or(ApplyPhase::Full);
+    tracing::debug!(
+        ?phase,
+        recording = args.record.is_some(),
+        "Selected guest apply phase"
+    );
     if args.local
         && (args.database.is_some()
             || args.key_file.is_some()
@@ -185,9 +190,12 @@ fn provision_with_transport<T: GuestTransport>(
         }
     }
     let installed = skillet_workstation::deployment::installed_versions(host, transport)?;
-    println!("Current guest defaults:");
-    println!("  {}", installed.generic_version);
-    println!("  {}", installed.host_version);
+    tracing::info!(
+        host,
+        generic_version = installed.generic_version,
+        host_version = installed.host_version,
+        "Read installed guest versions"
+    );
     let path = args.database.clone().map_or_else(Vault::default_path, Ok)?;
     let mut vault = Vault::open(&path, args.key_file.as_deref())?;
     let report = skillet_workstation::secrets::check_with_entries(
@@ -238,11 +246,11 @@ fn apply_remote_services<T: GuestTransport>(
     transport: &T,
 ) -> Result<()> {
     let mut temporary_runner = if args.no_deploy || args.local {
-        println!("Using the current host defaults");
+        tracing::info!(host, "Using installed Skillet binaries");
         skillet_workstation::deployment::prepare_image_apply(transport, args.force)?;
         None
     } else {
-        println!("Building and staging a temporary remote apply runner");
+        tracing::info!(host, "Building and staging the remote apply runner");
         Some(skillet_workstation::deployment::stage_apply_runner(
             host,
             &super::workspace_root()?,
@@ -252,7 +260,11 @@ fn apply_remote_services<T: GuestTransport>(
         )?)
     };
     if let Some(runner) = &temporary_runner {
-        println!("Temporary workstation runner: {}", runner.version());
+        tracing::debug!(
+            host,
+            version = runner.version(),
+            "Verified staged apply runner"
+        );
     }
     let plan = host_apply::steps(profile);
     let apply_result = plan.map_err(anyhow::Error::from).and_then(|plan| {
@@ -274,7 +286,11 @@ fn apply_remote_services<T: GuestTransport>(
     let apply_result = apply_result.and_then(|()| {
         if let Some(runner) = temporary_runner.as_mut() {
             if skillet_workstation::deployment::select_promotion(runner, transport)? {
-                println!("Promoted {} as the host default", runner.version());
+                tracing::info!(
+                    host,
+                    version = runner.version(),
+                    "Promoted Skillet binaries"
+                );
             }
         }
         Ok(())
@@ -286,14 +302,18 @@ fn apply_remote_services<T: GuestTransport>(
     };
     if let Err(error) = apply_result {
         if let Err(cleanup) = cleanup_result {
+            tracing::warn!(
+                host,
+                "Apply failed and the remote runner cleanup also failed"
+            );
             return Err(error.context(format!("remote apply cleanup also failed: {cleanup}")));
         }
         return Err(error);
     }
     cleanup_result?;
-    println!("Applied all declared services for {host}");
+    tracing::info!(host, "Applied all declared services");
     if profile.host_network_selection().is_some() {
-        println!("Network profiles prepared for the next boot; live connections were not switched");
+        tracing::info!(host, "Prepared network profiles for the next boot");
     }
     Ok(())
 }
@@ -320,10 +340,10 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
                     &host, &batch,
                 )?
             {
-                println!("Reusing installed Tailscale enrollment credential");
+                tracing::debug!("Reusing the installed Tailscale enrollment credential");
                 continue;
             }
-            println!("Staging {service} credentials");
+            tracing::info!(service, "Staging service credentials");
             super::secret_delivery::deliver_with_vault(
                 &self.delivery,
                 self.vault,
@@ -332,10 +352,19 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
             )
             .with_context(|| format!("staging {service}"))?;
         }
+        tracing::debug!(
+            services = services.len(),
+            "Installing the prepared credential batch"
+        );
         batch.flush().context("installing staged credentials")
     }
 
     fn activate(&mut self, unit: &'static str) -> Result<()> {
+        tracing::debug!(
+            unit,
+            temporary_runner = self.temporary_token.is_some(),
+            "Selected service activation path"
+        );
         if unit == skillet_homeassistant::zigbee::UNIT
             && !skillet_workstation::credential_delivery::remote_credential_present(
                 &self.delivery.hostname,
@@ -345,7 +374,7 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
         {
             return Ok(());
         }
-        println!("Applying {unit}");
+        tracing::info!(unit, "Applying service unit");
         if let Some(token) = &self.temporary_token {
             let binary = self
                 .temporary_binary
@@ -369,7 +398,7 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
     }
 
     fn wait_for_tailnet(&mut self) -> Result<()> {
-        println!("Waiting for Tailscale enrollment before configuring UI DNS");
+        tracing::info!("Waiting for Tailscale enrollment before configuring UI DNS");
         skillet_workstation::tailscale_enrollment::wait_for_guest_addresses(
             self.transport,
             std::time::Duration::from_mins(2),

@@ -209,7 +209,7 @@ fn deliver_homeassistant_from_vault(
         activation,
     )?;
     if !backup {
-        println!("Home Assistant backup delivery skipped: add the post-onboarding API token to KeePassXC to enable encrypted scheduled backups");
+        tracing::warn!("Home Assistant backup delivery skipped because the post-onboarding API token is missing");
     }
     Ok(zigbee || backup)
 }
@@ -496,6 +496,7 @@ pub(super) fn lock_vault(path: Option<&Path>) -> Result<()> {
 }
 
 pub(super) fn check_vault(args: &SecretCheckArgs) -> Result<()> {
+    tracing::debug!("Checking declared secret requirements against vault metadata");
     let all_profiles = skillet_hosts::profile::declared_profiles();
     let profiles = if let Some(host) = &args.host {
         vec![skillet_hosts::profile_for_name(host)
@@ -621,6 +622,10 @@ fn validate_vm_provision(
 }
 
 pub(super) fn provision_vm(args: &VmProvisionArgs) -> Result<()> {
+    tracing::info!(
+        smtp_only = args.smtp_only,
+        "Verifying disposable VM ownership before provisioning"
+    );
     let profile = skillet_hosts::profile_for_name(&args.hostname)
         .ok_or_else(|| anyhow!("unknown host profile: {}", args.hostname))?;
     validate_vm_provision(args, &profile)?;

@@ -2,6 +2,13 @@
 
 Run Cargo commands from `ublue/skillet`; replace `HOST` and `USER@ADDRESS`.
 
+## Logging
+
+Both Skillet entry points show INFO progress by default. Use `--verbose`
+(`-v`) for DEBUG diagnostics and command timing, or `--quiet` (`-q`) for
+warnings and errors. Tracing writes to stderr. Command results, dry-run metric
+packets, and other data output use stdout.
+
 ## Vault setup
 
 Use a KeePassXC KDBX4 database at `$XDG_DATA_HOME/skillet/secrets.kdbx`, defaulting

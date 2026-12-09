@@ -4719,6 +4719,7 @@ dependencies = [
  "skillet_vm",
  "tempfile",
  "thiserror 1.0.69",
+ "tracing",
  "url",
  "uuid",
  "x509-cert",

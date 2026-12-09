@@ -7,13 +7,13 @@ use skillet_core::system::{LinuxSystemResource, SystemResource};
 use std::fs;
 use std::path::PathBuf;
 use thiserror::Error;
-use tracing::{info, Level};
-use tracing_subscriber::FmtSubscriber;
+use tracing::info;
 
 pub mod access;
 pub mod hosts;
 pub mod unifi_runtime;
 pub use skillet_kexec as kexec;
+pub mod logging;
 mod metrics;
 pub mod promotion;
 pub mod version;
@@ -72,9 +72,13 @@ pub struct HostArgs {
     #[command(subcommand)]
     pub command: HostCommands,
 
-    /// Enable verbose logging
-    #[arg(short, long, global = true)]
+    /// Show debug diagnostics in addition to command progress
+    #[arg(short, long, global = true, conflicts_with = "quiet")]
     pub verbose: bool,
+
+    /// Show warnings and errors only
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -209,17 +213,9 @@ where
     let matches = host_command(hostname).get_matches();
     let args = HostArgs::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
 
-    let subscriber = FmtSubscriber::builder()
-        .with_max_level(if args.verbose {
-            Level::DEBUG
-        } else {
-            Level::INFO
-        })
-        .finish();
-
-    tracing::subscriber::set_global_default(subscriber)?;
-
-    match args.command {
+    logging::init(args.verbose, args.quiet)?;
+    let command = logging::command_path(&matches);
+    logging::run(&command, || match args.command {
         HostCommands::Unifi { command } => unifi_runtime::dispatch(command),
         HostCommands::Btrbk { command } => {
             let config = skillet_hosts::profile_for_name(hostname)
@@ -277,7 +273,7 @@ where
             }
             Ok(())
         }
-    }
+    })
 }
 
 pub fn handle_apply<F>(

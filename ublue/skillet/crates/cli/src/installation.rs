@@ -133,6 +133,7 @@ pub(super) fn dispatch(command: Commands) -> Result<()> {
                 PiHost::Roberto => Profile::Roberto,
             };
             let output = std::path::absolute(output)?;
+            tracing::info!("Compiling private Pi Ignition and preparing selected firmware");
             pi::prepare(&pi::Request {
                 profile,
                 disk: &disk,
@@ -145,6 +146,7 @@ pub(super) fn dispatch(command: Commands) -> Result<()> {
             Ok(())
         }
         Commands::FlashRoberto { bundle, disk } => {
+            tracing::info!("Verifying the firmware bundle before requesting disk confirmation");
             skillet_workstation::installation::pi::install_roberto(&bundle, &disk)?;
             println!("Installed Fedora CoreOS and Pi 4 firmware on {disk}");
             Ok(())
@@ -179,6 +181,7 @@ fn prepare(args: &PrepareArgs) -> Result<()> {
     let butane = super::butane_root()?;
     let workspace = super::workspace_root()?;
     let output = std::path::absolute(&args.output)?;
+    tracing::info!("Building the private installation bundle");
     let iso =
         skillet_workstation::installation::prepare(&skillet_workstation::installation::Request {
             host: &args.host,

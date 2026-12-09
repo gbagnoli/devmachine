@@ -52,3 +52,13 @@ refresh metadata without a clean build; unavailable provenance is explicit.
 Planned after Clamps production acceptance: [image-owned configuration](image-owned-configuration.md)
 will reuse these boundaries for build rendering and a smaller runtime owner.
 Current live deployment/apply semantics remain unchanged until each slice migrates.
+
+
+## CLI tracing
+
+The generic and host-specific entry points share tracing configuration.
+Progress and recovery messages go to stderr, preserving stdout for command
+results and protocols. Command events record the parsed subcommand path,
+completion status and duration. Dependency tracing stays at WARN even in
+verbose mode. Raw arguments, credential values and input payloads are
+excluded from command tracing fields.

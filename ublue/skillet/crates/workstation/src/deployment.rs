@@ -601,7 +601,7 @@ fn promotion_revision(workspace: &Path, guest: &impl GuestTransport) -> Result<O
     )?;
     match output.status.code() {
         Some(1) => {
-            eprintln!("This image does not support persistent promotion yet; applying with a temporary runner.");
+            tracing::warn!("Image lacks persistent promotion support; using a temporary runner");
             return Ok(None);
         }
         Some(0) => {}
@@ -619,7 +619,7 @@ fn promotion_revision(workspace: &Path, guest: &impl GuestTransport) -> Result<O
     }
     let revision = clean_revision(workspace)?;
     if promotion::contains_revision(ancestry, &revision) {
-        println!("The booted image already contains this workstation commit");
+        tracing::info!("The booted image already includes the workstation revision");
         return Ok(None);
     }
     Ok(Some(revision))
@@ -704,9 +704,9 @@ pub fn rollback_promotion(host: &str, guest: &impl GuestTransport, force: bool) 
         match old {
             Ok(Some(old)) => discard_promotion(guest, host, &old)?,
             Ok(None) => {}
-            Err(error) => eprintln!(
-                "Rolled back the selection and retained unverified promotion files: {error}"
-            ),
+            Err(_) => {
+                tracing::warn!("Rolled back the selection and retained unverified promotion files");
+            }
         }
         Ok(())
     })();

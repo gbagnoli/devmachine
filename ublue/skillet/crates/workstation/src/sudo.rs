@@ -244,7 +244,7 @@ impl<T: GuestTransport + ReverseUnixForward + CredentialIdentity + Clone> Drop f
         self.forward.take();
         self.broker.shutdown();
         if !self.cleanup_allowed {
-            eprintln!("SSH identity changed; retained former target's private sudo helper directory {}; no password was stored there", self.directory);
+            tracing::warn!("SSH identity changed during sudo cleanup; retained the former target’s private helper directory");
             return;
         }
         let helper = format!("{}/helper", self.directory);
@@ -253,7 +253,7 @@ impl<T: GuestTransport + ReverseUnixForward + CredentialIdentity + Clone> Drop f
             .and_then(|_| checked(&self.ssh, "rmdir", &[&self.directory]))
             .is_err()
         {
-            eprintln!("Warning: could not remove private sudo helper directory {}; no password was stored there", self.directory);
+            tracing::warn!("Could not remove the private sudo helper directory");
         }
     }
 }

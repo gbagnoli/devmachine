@@ -31,6 +31,12 @@ pub(super) fn transport(
     identity: Option<&Path>,
     known_hosts: Option<&Path>,
 ) -> Result<SudoTransport> {
+    tracing::debug!(
+        explicit_port = port.is_some(),
+        explicit_identity = identity.is_some(),
+        explicit_trust_store = known_hosts.is_some(),
+        "Preparing verified SSH transport"
+    );
     let ssh = SshTransport::workstation(connection(target, port, identity, known_hosts)?)
         .context("validating workstation SSH connection")?;
     let prompt: Option<PasswordPrompt> = std::io::stdin().is_terminal().then(|| {
