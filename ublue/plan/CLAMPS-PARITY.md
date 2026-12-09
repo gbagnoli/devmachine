@@ -38,6 +38,9 @@ exists. Additional private run-list recipes remain an inventory question.
 
 ## Work order
 
+See the [final non-Calculon Chef parity audit](archive/ACCEPTANCE.md#2026-12-09--final-non-calculon-chef-parity-audit)
+for current live status and remaining legacy capabilities.
+
 Follow [clamps migration](CLAMPS-MIGRATION.md) for deployment/cutover sequencing.
 Keep [refactor acceptance](SKILLET-REFACTOR.md) separate from production scopes.
 Replacement 1 TB installation and application delivery are complete. Do not

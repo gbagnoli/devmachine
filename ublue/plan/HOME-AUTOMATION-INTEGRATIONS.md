@@ -103,6 +103,12 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 
 ## 5. Companion backup, restore and monitoring
 
+**Production follow-up, 2026-12-09.** Scheduled Clamps captures repeatedly
+failed the Zigbee2MQTT quiescence check, including the latest 04:30 run.
+Zigbee2MQTT was active during inspection. Compare the effective unit and
+selected binary with the scheduled path, then verify archive freshness after
+a supervised capture. [Audit evidence](archive/ACCEPTANCE.md#2026-12-09--final-non-calculon-chef-parity-audit).
+
 - Implemented manual capture for Mosquitto and Zigbee2MQTT with
   `skillet homeassistant companion-backup`. It requests fresh broker persistence
   and requires a clean, runtime-masked Zigbee2MQTT stop.

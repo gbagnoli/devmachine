@@ -6114,3 +6114,48 @@ The CLI test verified a numeric `+03:00` offset under an explicit test time
 zone. The workstation reported `+01:00` and the Fedora smoke guest reported
 `+00:00`, matching each emitting environment. Formatting, strict Clippy,
 workspace all-target tests on GNU and Joey's musl Fedora repeat apply passed.
+
+### 2026-12-09 — Final non-Calculon Chef parity audit
+
+The operator reported that the Chef hosts are retired. Reviewed the Boxy and
+Rupik role include paths and common server cookbooks against the canonical
+Clamps, Joey and Roberto profiles and shared uCore recipe. Private Chef
+overrides and historical runtime state were unavailable. Calculon was omitted.
+
+- **Implemented or replaced:** Btrfs data and system Podman storage, Pi-hole,
+  Tailscale, Syncthing, btrbk, Eternal Terminal, private web ingress and basic
+  Datadog host monitoring. Caddy, DNS-01 and tailnet identity replace the
+  legacy nginx, certificate and OAuth path for these hosts. Signed OS updates
+  and Podman auto-update replace Chef and Debian update scheduling. Clamps is
+  the selected DDNS writer and UniFi host. Roberto retains the Argon One fan
+  curve and adds CPU temperature reporting.
+- **Unported or conditional:** The shared Chef Pi-hole cookbook could schedule
+  Nebula Sync hourly when configured with a primary and replica. Skillet's
+  declarative custom DNS inventory has no equivalent replication of gravity,
+  groups, clients, leases or wider Pi-hole settings. Chef's cross-host ICMP
+  checks and optional extra TCP targets have no equivalent in the default
+  Agent configuration. The Agent retains local SSH, Btrfs, network and
+  systemd checks. Legacy nginx status is replaced by Caddy process monitoring.
+  Broader Chef OS hardening is not reconciled against uCore defaults. Fleet
+  bootstrap and sudo finalization do not carry the generic Chef per-account
+  creation/removal policy. Chef's per-user Podman graphroot, per-target Wake-on-LAN
+  shortcuts, and legacy Vim plugin bootstrap were not carried over as fleet
+  behavior. The public Wake-on-LAN target map was empty. Confirm historical
+  need before porting private settings or routes.
+- **Intentional scope:** Argon One GPIO power-button and shutdown handling
+  were not ported. The unused-by-default Rupik NAT and alternate DDNS cron
+  recipe was not ported. Avoid creating a second writer or broadening access
+  merely to reproduce an inactive recipe.
+- **Live checks:** Read-only SSH confirmed signed uCore, the Btrfs data mount,
+  and active Eternal Terminal, Tailscale, Pi-hole, Syncthing, File Browser,
+  Caddy, Datadog and btrbk timers on all three hosts. The latest inspected
+  btrbk starts recorded success. Clamps also had active UniFi and DDNS.
+  Joey and Roberto had no failed units. Roberto's fan and temperature timers
+  were active with recent successful runs. Cloud metric ingestion, client DNS,
+  browser login, peer transfers and restores were outside this check.
+- **Clamps exceptions:** Scheduled Home Assistant companion backups failed on
+  successive days through December 9 with the Zigbee2MQTT quiescence check
+  refusing capture. Zigbee2MQTT was active when inspected. The boot-trial
+  completion unit retained a December 4 failure because a boot entry did not
+  identify exactly one matching deployment. The host was reachable on its
+  signed image during the audit. No remediation or reboot was performed.

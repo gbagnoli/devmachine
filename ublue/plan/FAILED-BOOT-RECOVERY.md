@@ -36,6 +36,12 @@ The operator confirmed routine boot and reboot on physical Clamps. Deliberate
 physical fallback, a candidate-only PCR mismatch, and failure after root unlock
 remain separate acceptance scenarios.
 
+On 2026-12-09, physical Clamps was reachable on signed uCore and retained a
+December 4 boot-completion failure. The unit found no unique matching
+deployment for a boot entry. Inspect the retained entries and trial state
+before the next supervised boot-recovery exercise.
+[Audit evidence](archive/ACCEPTANCE.md#2026-12-09--final-non-calculon-chef-parity-audit).
+
 ## Goal and boundary
 
 An unattended update must not leave a host waiting indefinitely for encrypted
