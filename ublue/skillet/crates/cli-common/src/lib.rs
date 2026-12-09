@@ -17,7 +17,7 @@ pub use skillet_kexec as kexec;
 mod metrics;
 pub mod promotion;
 pub mod version;
-pub use metrics::{run_metrics, MetricsCommands};
+pub use metrics::{run_argon_fan, run_metrics, MetricsCommands};
 pub mod airtrail_runtime;
 pub mod gokapi_runtime;
 pub mod homeassistant_runtime;
@@ -122,6 +122,11 @@ pub enum HostCommands {
     Syncthing {
         #[command(subcommand)]
         command: syncthing_runtime::Commands,
+    },
+    /// Reconcile the selected host's Argon One fan duty
+    ArgonFan {
+        #[arg(long)]
+        host: String,
     },
     /// Collect service metrics without workstation credentials
     Metrics {
@@ -244,6 +249,7 @@ where
         HostCommands::Media { command } => media_runtime::dispatch(command),
         HostCommands::UiProxy { command } => host_ui_proxy::dispatch(command),
         HostCommands::Syncthing { command } => syncthing_runtime::dispatch(command),
+        HostCommands::ArgonFan { host } => run_argon_fan(&host),
         HostCommands::Metrics { command } => run_metrics(command),
         HostCommands::TailnetUi { command } => run_tailnet_ui(command),
         HostCommands::Access { command } => access::dispatch(command),

@@ -56,7 +56,7 @@ pub(super) fn install_full(
     Ok(())
 }
 
-fn ensure_units(
+pub(super) fn ensure_units(
     system: &dyn SystemResource,
     files: &dyn FileResource,
     units: &[(&str, &str)],

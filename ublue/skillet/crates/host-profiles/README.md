@@ -45,3 +45,19 @@ Design: [fleet ownership](../../../design/fleet-hosts.md).
 Migration trackers: [plans](../../../plan/README.md).
 
 [Donbot recovery console on Clamps](IDRAC-RECOVERY.md)
+
+
+## Roberto Argon One cooling
+
+Roberto's base apply enables `skillet-argon-fan.timer`. It uses the Argon One
+controller on the declared header I²C adapter. On the Pi 4, boot EDK2 in
+DeviceTree mode and enable `dtparam=i2c_arm=on` in the SSD EFI partition's
+`config.txt`. After reboot, verify `/dev/i2c-1` and the adapter identity.
+Check timer and write failures with:
+
+```bash
+systemctl status skillet-argon-fan.timer
+journalctl -u skillet-argon-fan.service -n 20
+```
+
+[Roberto installation and acceptance](../../../plan/ROBERTO.md#argon-one-fan-control).

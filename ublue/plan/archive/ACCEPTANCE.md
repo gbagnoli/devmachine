@@ -6060,3 +6060,21 @@ and bootstrap regressions passed. The Joey Fedora base repeat-apply check
 also passed with a musl guest binary. Podman removed the test container after
 SIGTERM timed out and it used SIGKILL. The automated physical disk write and
 Pi 4 boot remain unverified.
+
+### 2026-12-09 — Roberto Argon One and CPU temperature
+
+Roberto booted in DeviceTree mode and reported 7.6 GiB usable RAM. The EFI
+setting `dtparam=i2c_arm=on` exposed the declared `/dev/i2c-1` adapter after
+reboot. The physical controller accepted a targeted 100% fan duty write at
+`0x1a`. A temporary static ARM64 Skillet executable ran the automatic fan
+command under systemd with device access confined to that adapter. It also
+read 56.478 °C and sent the CPU temperature gauge through the real Agent's
+Unix socket. With SELinux enforcing and the temporary executable labeled
+like the image entry point, Agent counters showed one new Unix datagram and
+one new metric with no parse errors. An earlier test from a default-labeled
+temporary path was denied. Recurring production timers, visual fan response
+and Datadog cloud ingestion remain unverified.
+
+Formatting, strict workspace Clippy, workspace all-target tests, the Joey
+Fedora base repeat apply with a musl guest binary and a static ARM64 Skillet
+build passed.

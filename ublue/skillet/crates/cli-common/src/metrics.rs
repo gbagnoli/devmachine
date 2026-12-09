@@ -11,6 +11,13 @@ pub enum MetricsCommands {
         #[arg(long)]
         dry_run: bool,
     },
+    /// Read CPU temperature and report it to local `DogStatsD`
+    CpuTemperature {
+        #[arg(long, default_value = skillet_datadog::DOGSTATSD_SOCKET)]
+        dogstatsd_socket: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Report native Home Assistant backup/export freshness to the local Agent
     Homeassistant {
         #[arg(long, default_value = skillet_datadog::DOGSTATSD_SOCKET)]
@@ -57,6 +64,25 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
                 return Err(CliCommonError::Config(
                     "some physical NIC link readings are unavailable".into(),
                 ));
+            }
+            Ok(())
+        }
+        MetricsCommands::CpuTemperature {
+            dogstatsd_socket,
+            dry_run,
+        } => {
+            let millidegrees = skillet_hosts::argon_one::cpu_temperature(std::path::Path::new(
+                "/sys/class/thermal",
+            ))?;
+            let packet = format!(
+                "skillet.cpu.temperature_celsius:{}|g",
+                f64::from(millidegrees) / 1000.0
+            );
+            if dry_run {
+                println!("{packet}");
+            } else {
+                skillet_nut::metrics::submit(&dogstatsd_socket, &[packet])
+                    .map_err(|error| CliCommonError::Config(error.to_string()))?;
             }
             Ok(())
         }
@@ -111,4 +137,14 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
                 .map_err(|error| CliCommonError::Config(error.to_string()))
         }
     }
+}
+
+pub fn run_argon_fan(host: &str) -> Result<(), CliCommonError> {
+    let config = skillet_hosts::profile_for_name(host)
+        .and_then(|profile| profile.argon_one)
+        .ok_or_else(|| {
+            CliCommonError::Config("host does not select Argon One fan control".into())
+        })?;
+    skillet_hosts::argon_one::update_fan(config)?;
+    Ok(())
 }

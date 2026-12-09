@@ -39,3 +39,10 @@ and signed image. Roberto preparation includes verified EDK2 firmware.
 The install command writes CoreOS and adds the bundled firmware after
 explicit disk confirmation.
 [Roberto installation guide](../butane/ROBERTO-PI4.md).
+
+
+Roberto explicitly selects Argon One cooling. DeviceTree and the enabled
+header I²C adapter are physical prerequisites. Fan control uses the selected
+adapter and controller address with the legacy temperature curve. A failed
+temperature observation requests full cooling and reports failure. The
+read-only temperature collector runs independently after Datadog convergence.

@@ -89,6 +89,11 @@ enum Commands {
         #[command(subcommand)]
         command: skillet_cli_common::syncthing_runtime::Commands,
     },
+    /// Reconcile the selected host's Argon One fan duty
+    ArgonFan {
+        #[arg(long)]
+        host: String,
+    },
     /// Collect guest service metrics without unlocking the vault
     Metrics {
         #[command(subcommand)]
@@ -489,6 +494,7 @@ fn main() -> Result<()> {
             skillet_cli_common::syncthing_runtime::dispatch(command)?;
         }
         Commands::Kexec { command } => skillet_cli_common::kexec::runtime::dispatch(command)?,
+        Commands::ArgonFan { host } => skillet_cli_common::run_argon_fan(&host)?,
         Commands::Metrics { command } => skillet_cli_common::run_metrics(command)?,
         Commands::TailnetUi { command } => skillet_cli_common::run_tailnet_ui(command)?,
         Commands::Install { command } => installation::dispatch(command)?,

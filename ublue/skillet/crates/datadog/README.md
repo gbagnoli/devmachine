@@ -156,3 +156,17 @@ Group by host and filter on `@outcome:failed` for failures. Include all outcomes
 when checking whether a host has reported in the last 48 hours. The local
 journal is available with `journalctl --user -u dotfiles-update.service`.
 Existing hosts enroll when their updated dotfiles installer is run once.
+
+
+## Roberto CPU temperature
+
+Roberto's Datadog apply enables `skillet-cpu-temperature.timer` every 30
+seconds. Check the observed Celsius reading without sending telemetry:
+
+```bash
+/usr/bin/skillet metrics cpu-temperature --dry-run
+```
+
+Graph `skillet.cpu.temperature_celsius{host:roberto}` in Datadog. Inspect
+`journalctl -u skillet-cpu-temperature.service` when samples are missing.
+Fan operation remains independent of Agent connectivity.

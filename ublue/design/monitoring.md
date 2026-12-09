@@ -51,6 +51,11 @@ Missing optional measurements are omitted; host/environment/location tags follow
 the Agent. Unix submission proves local receipt, not cloud ingestion. Bounded
 metric/tag inventory controls custom-metric volume.
 
+Roberto's CPU temperature collector reads the DeviceTree CPU thermal zone
+and submits one Celsius gauge over the same Unix socket. A missing or
+unreadable sensor produces a failed sample. Fan control has its own timer
+and remains independent of the Agent.
+
 ## Environment and notification policy
 
 Delivery sets authoritative env:prod or env:test. Production region comes from

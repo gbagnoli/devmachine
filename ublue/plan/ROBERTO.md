@@ -47,17 +47,10 @@ curve as the port's baseline. The case controller receives a fan speed byte
 at I²C address `0x1a`. The legacy GPIO power-button handler is outside the
 fan-control scope.
 
-1. With local console access and a recoverable boot path, verify an EDK2
-   DeviceTree boot on the Pi 4 and confirm that the header I²C bus and CPU
-   sensor are exposed. Enable the header bus in the platform configuration if
-   needed. With ACPI, read-only SSH inspection found a thermal zone and no
-   Linux I²C adapters. Check wired DHCP, USB SSD root, Btrfs data and reboot
-   before adopting any firmware mode change.
-2. Add a Roberto-selected Rust fan service. Use explicit hardware discovery,
-   a stable device identity, and scoped access to the I²C bus. Test the curve,
-   missing hardware, sensor and write failures, and safe behavior after
-   controller or service restart with injected device observations.
-3. Verify effective access under the service identity and security policy.
-   With the real case attached, confirm observed speed changes at declared
-   setpoints and repeat after reboot. Verify the signed-image update path
-   with the selected firmware configuration.
+1. Physical DeviceTree boot exposed wired SSH, the Btrfs data mount and the
+   CPU sensor. With `dtparam=i2c_arm=on` in the EFI firmware configuration, a
+   reboot exposed the declared `/dev/i2c-1` adapter. The targeted 100% write
+   to `0x1a` returned success. Confirm fan rotation at the case.
+2. Deploy the Roberto-selected fan timer and independent Datadog CPU
+   temperature timer using updated Skillet binaries. Verify service access,
+   the declared setpoints, signed-image reboot and remote gauge ingestion.

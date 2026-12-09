@@ -273,6 +273,7 @@ pub struct NetworkPolicy {
 pub struct HostProfile {
     pub id: HostId,
     pub idrac_recovery: bool,
+    pub argon_one: Option<super::argon_one::Config>,
     pub public_et_zone: Option<&'static str>,
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
@@ -947,6 +948,7 @@ fn clamps() -> HostProfile {
     HostProfile {
         id: HostId::known("clamps"),
         idrac_recovery: true,
+        argon_one: None,
         public_et_zone: None,
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
@@ -1058,12 +1060,17 @@ fn joey() -> HostProfile {
 }
 
 fn roberto() -> HostProfile {
-    pi_server(
+    let mut profile = pi_server(
         "roberto",
         "ghcr.io/gbagnoli/ucore-roberto",
         skillet_pihole::DnsExposure::TailnetOnly,
         "italy",
-    )
+    );
+    profile.argon_one = Some(super::argon_one::Config {
+        bus: 1,
+        adapter: "bcm2835 (i2c@7e804000)",
+    });
+    profile
 }
 
 fn pi_server(
@@ -1075,6 +1082,7 @@ fn pi_server(
     HostProfile {
         id: HostId::known(hostname),
         idrac_recovery: false,
+        argon_one: None,
         public_et_zone: None,
         signed_image: Some(image),
         dual_access_services: &[],
@@ -1133,6 +1141,7 @@ fn donbot() -> HostProfile {
     let mut profile = HostProfile {
         id: HostId::known("donbot"),
         idrac_recovery: false,
+        argon_one: None,
         public_et_zone: Some("FedoraServer"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
         dual_access_services: &[
@@ -1436,6 +1445,7 @@ fn agent_baseline() -> HostProfile {
     HostProfile {
         id: HostId::known("agent"),
         idrac_recovery: false,
+        argon_one: None,
         public_et_zone: None,
         signed_image: None,
         dual_access_services: &[],

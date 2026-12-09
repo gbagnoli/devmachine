@@ -11,6 +11,7 @@ use thiserror::Error;
 
 mod application_unit;
 mod apply_units;
+pub mod argon_one;
 pub mod idrac_recovery;
 pub mod profile;
 pub mod tailscale;
@@ -209,6 +210,9 @@ fn apply_base(
     skillet_network::install(system, files)?;
     skillet_syncthing::initial::install(system, files)?;
     apply_units::ensure_dotfiles_linger(system, files)?;
+    if let Some(config) = profile.argon_one {
+        argon_one::install_fan(system, files, profile.id.as_str(), config)?;
+    }
     Ok(())
 }
 
@@ -935,6 +939,9 @@ fn apply_datadog_host(
             monitored_units: &monitored_units,
         },
     )?;
+    if profile.argon_one.is_some() {
+        argon_one::install_temperature_metrics(system, files)?;
+    }
     for service in &profile.services {
         if matches!(service.config, ServiceConfig::HomeAssistant(_)) {
             skillet_homeassistant::metrics::apply(
