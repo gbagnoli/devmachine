@@ -46,3 +46,8 @@ header I²C adapter are physical prerequisites. Fan control uses the selected
 adapter and controller address with the legacy temperature curve. A failed
 temperature observation requests full cooling and reports failure. The
 read-only temperature collector runs independently after Datadog convergence.
+Roberto's GPIO listener checks the declared controller and decodes complete
+BCM GPIO4 pulses using kernel edge timestamps. The double-tap and long-press
+requests go through native systemd shutdown ordering. A Roberto-only image
+hook notifies the case over I²C during final poweroff or halt, after writers
+have stopped. It sends no power-cut command for reboot or kexec.

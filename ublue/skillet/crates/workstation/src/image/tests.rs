@@ -110,3 +110,19 @@ fn real_bundle_repeat_is_noop_and_conflicts_are_preserved() {
     assert!(write(&output, &files).is_err());
     assert_eq!(fs::read(output.join("unexpected")).unwrap(), b"preserve");
 }
+
+#[test]
+fn only_roberto_exports_the_late_argon_shutdown_hook() {
+    let path = "usr/lib/systemd/system-shutdown/skillet-argon-one";
+    let revision = "123456789abc123456789abc123456789abc1234";
+    let version = "0.4.1+git.123456789abc";
+    let payload = binary();
+    let bundle = render("roberto", revision, version, &payload, &payload).unwrap();
+    let hook = bundle.iter().find(|file| file.path == path).unwrap();
+    assert_eq!(hook.mode, 0o755);
+    assert!(std::str::from_utf8(&hook.bytes)
+        .unwrap()
+        .contains("/usr/bin/skillet-roberto argon-power shutdown --host roberto \"$1\""));
+    let joey = render("joey", revision, version, &payload, &payload).unwrap();
+    assert!(!joey.iter().any(|file| file.path == path));
+}

@@ -1,4 +1,5 @@
-//! Argon One fan convergence and the independent CPU temperature observation.
+//! Argon One cooling, power control, and independent CPU temperature observation.
+pub mod power;
 use crate::{apply_units::ensure_units, ApplyError};
 use i2cdev::{core::I2CDevice as _, linux::LinuxI2CDevice};
 use skillet_core::{
@@ -11,6 +12,7 @@ use std::{fs, io, path::Path};
 pub struct Config {
     pub bus: u8,
     pub adapter: &'static str,
+    pub button: power::Button,
 }
 
 pub fn cpu_temperature(thermal: &Path) -> io::Result<i32> {
@@ -55,7 +57,7 @@ fn control(
     temperature.map(|_| ())
 }
 
-pub fn update_fan(config: Config) -> io::Result<()> {
+fn open_controller(config: Config) -> io::Result<LinuxI2CDevice> {
     let adapter = fs::read_to_string(format!("/sys/bus/i2c/devices/i2c-{}/name", config.bus))?;
     if adapter.trim() != config.adapter {
         return Err(io::Error::new(
@@ -63,12 +65,16 @@ pub fn update_fan(config: Config) -> io::Result<()> {
             "selected Argon One adapter identity did not match",
         ));
     }
+    LinuxI2CDevice::new(format!("/dev/i2c-{}", config.bus), 0x1a).map_err(io::Error::other)
+}
+
+pub fn update_fan(config: Config) -> io::Result<()> {
     control(
         cpu_temperature(Path::new("/sys/class/thermal")),
         |percent| {
-            let mut device = LinuxI2CDevice::new(format!("/dev/i2c-{}", config.bus), 0x1a)
-                .map_err(io::Error::other)?;
-            device.write(&[percent]).map_err(io::Error::other)
+            open_controller(config)?
+                .write(&[percent])
+                .map_err(io::Error::other)
         },
     )
 }

@@ -92,6 +92,11 @@ enum Commands {
         #[command(subcommand)]
         command: skillet_cli_common::syncthing_runtime::Commands,
     },
+    /// Handle the Argon One case power button and shutdown signal
+    ArgonPower {
+        #[command(subcommand)]
+        command: skillet_cli_common::argon_power::Commands,
+    },
     /// Reconcile the selected host's Argon One fan duty
     ArgonFan {
         #[arg(long)]
@@ -495,6 +500,7 @@ fn dispatch(command: Commands) -> Result<()> {
             skillet_cli_common::syncthing_runtime::dispatch(command)?;
         }
         Commands::Kexec { command } => skillet_cli_common::kexec::runtime::dispatch(command)?,
+        Commands::ArgonPower { command } => skillet_cli_common::argon_power::dispatch(command)?,
         Commands::ArgonFan { host } => skillet_cli_common::run_argon_fan(&host)?,
         Commands::Metrics { command } => skillet_cli_common::run_metrics(command)?,
         Commands::TailnetUi { command } => skillet_cli_common::run_tailnet_ui(command)?,

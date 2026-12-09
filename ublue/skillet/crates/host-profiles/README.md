@@ -60,4 +60,21 @@ systemctl status skillet-argon-fan.timer
 journalctl -u skillet-argon-fan.service -n 20
 ```
 
-[Roberto installation and acceptance](../../../plan/ROBERTO.md#argon-one-fan-control).
+[Roberto installation and acceptance](../../../plan/ROBERTO.md#argon-one-cooling-and-power).
+
+
+### Roberto case button and poweroff
+
+Base apply enables `skillet-argon-button.service`. It starts when the
+declared GPIO chip and the image shutdown hook are available. Double-tap requests reboot. Hold for about three seconds
+and release to request orderly poweroff. The signed image must include
+`/usr/lib/systemd/system-shutdown/skillet-argon-one` for the late case
+power-cut notification. The case uses UART TX on GPIO14 to detect completion,
+so preserve the Pi firmware's UART configuration.
+
+Check the listener with `systemctl status skillet-argon-button.service` and
+`journalctl -u skillet-argon-button.service`. On an isolated fixture, use
+`argon-power watch --host roberto --observe-only` to check pulse decoding
+without requesting reboot or shutdown. Only one process can claim GPIO4.
+The case MCU can act on its own physical power button independently of the
+software listener.

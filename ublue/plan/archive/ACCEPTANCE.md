@@ -6159,3 +6159,16 @@ overrides and historical runtime state were unavailable. Calculon was omitted.
   completion unit retained a December 4 failure because a boot entry did not
   identify exactly one matching deployment. The host was reachable on its
   signed image during the audit. No remediation or reboot was performed.
+
+### 2026-12-09 — Roberto Argon One power integration
+
+Skillet now watches Roberto's BCM GPIO4 input and decodes the documented short
+reboot and long poweroff pulses. A Roberto-only image hook sends the case's
+power-cut notification only during final poweroff or halt. Formatting, strict
+workspace Clippy, workspace all-target tests, ShellCheck, and an ARM64 musl
+static build passed. Joey's Fedora base repeat-apply smoke passed. On live
+Roberto, a three-second transient run with the production GPIO device policy
+successfully claimed GPIO4 in observe-only mode; no button or power action was
+triggered. The running signed image has not yet been rebuilt with the hook.
+Button-initiated reboot/shutdown and OS poweroff remain physical acceptance
+steps for a supervised maintenance window after that image is installed.

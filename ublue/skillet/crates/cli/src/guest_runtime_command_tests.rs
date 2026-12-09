@@ -3,6 +3,7 @@ use clap::Parser;
 #[test]
 fn image_entrypoint_accepts_application_reconciliation_and_backup_commands() {
     for args in [
+        vec!["skillet", "argon-power", "watch", "--host", "roberto"],
         vec![
             "skillet",
             "media",

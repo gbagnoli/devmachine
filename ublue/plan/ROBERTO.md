@@ -39,13 +39,13 @@ Configuration → Advanced Configuration** and set **Limit RAM to 3GB** to
 and the SSD data mount still work. Record the observed memory after the change.
 [Exact firmware menu steps](https://raw.githubusercontent.com/coreos/fedora-coreos-docs/main/modules/ROOT/pages/provisioning-raspberry-pi4.adoc#edk2-firmware-changing-the-3g-limit).
 
-## Argon One fan control
+## Argon One cooling and power
 
 Rupik's Chef recipe installs the Argon40 vendor script. The tracked fan curve
 is off below 55 °C, 10% at 55 °C, 55% at 60 °C and 100% at 65 °C. Use that
 curve as the port's baseline. The case controller receives a fan speed byte
-at I²C address `0x1a`. The legacy GPIO power-button handler is outside the
-fan-control scope.
+at I²C address `0x1a`. Skillet also handles the GPIO4 reboot/poweroff
+pulses and ships a Roberto-only late-shutdown hook in its image bundle.
 
 1. Physical DeviceTree boot exposed wired SSH, the Btrfs data mount and the
    CPU sensor. With `dtparam=i2c_arm=on` in the EFI firmware configuration, a
@@ -54,3 +54,8 @@ fan-control scope.
 2. Deploy the Roberto-selected fan timer and independent Datadog CPU
    temperature timer using updated Skillet binaries. Verify service access,
    the declared setpoints, signed-image reboot and remote gauge ingestion.
+3. Boot a new signed image with the late hook and apply Roberto. During a
+   supervised maintenance window, verify double-tap reboot, the three-second
+   press and release for orderly shutdown, and startup again from the case.
+   Verify the SSD shutdown completed and the normal reboot path kept power.
+   Check OS-initiated poweroff separately, with the console available.

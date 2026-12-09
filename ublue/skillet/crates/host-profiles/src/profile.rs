@@ -1069,6 +1069,11 @@ fn roberto() -> HostProfile {
     profile.argon_one = Some(super::argon_one::Config {
         bus: 1,
         adapter: "bcm2835 (i2c@7e804000)",
+        button: super::argon_one::power::Button {
+            chip: 0,
+            controller: "fe200000.gpio",
+            line: 4,
+        },
     });
     profile
 }

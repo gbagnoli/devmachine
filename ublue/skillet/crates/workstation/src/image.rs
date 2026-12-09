@@ -106,6 +106,16 @@ fn render(
     )
 }
 
+fn argon_shutdown_hook() -> Output {
+    Output {
+        path: skillet_hosts::argon_one::power::SHUTDOWN_HOOK
+            .trim_start_matches('/')
+            .into(),
+        bytes: include_bytes!("image/argon-one-shutdown.sh").to_vec(),
+        mode: 0o755,
+    }
+}
+
 fn render_with_ancestry(
     host: &str,
     revision: &str,
@@ -154,6 +164,9 @@ fn render_with_ancestry(
                 mode: 0o644,
             });
         }
+    }
+    if profile.argon_one.is_some() {
+        files.push(argon_shutdown_hook());
     }
     let mut units = skillet_kexec::service::image_units()?;
     units.extend(skillet_kexec::service::normal_image_units());

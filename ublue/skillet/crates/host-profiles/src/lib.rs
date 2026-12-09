@@ -212,6 +212,7 @@ fn apply_base(
     apply_units::ensure_dotfiles_linger(system, files)?;
     if let Some(config) = profile.argon_one {
         argon_one::install_fan(system, files, profile.id.as_str(), config)?;
+        argon_one::power::install(system, files, profile.id.as_str(), config.button)?;
     }
     Ok(())
 }

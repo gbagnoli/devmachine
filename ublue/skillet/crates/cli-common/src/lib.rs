@@ -10,6 +10,7 @@ use thiserror::Error;
 use tracing::info;
 
 pub mod access;
+pub mod argon_power;
 pub mod hosts;
 pub mod unifi_runtime;
 pub use skillet_kexec as kexec;
@@ -126,6 +127,11 @@ pub enum HostCommands {
     Syncthing {
         #[command(subcommand)]
         command: syncthing_runtime::Commands,
+    },
+    /// Handle the Argon One case power button and shutdown signal
+    ArgonPower {
+        #[command(subcommand)]
+        command: argon_power::Commands,
     },
     /// Reconcile the selected host's Argon One fan duty
     ArgonFan {
@@ -245,6 +251,7 @@ where
         HostCommands::Media { command } => media_runtime::dispatch(command),
         HostCommands::UiProxy { command } => host_ui_proxy::dispatch(command),
         HostCommands::Syncthing { command } => syncthing_runtime::dispatch(command),
+        HostCommands::ArgonPower { command } => argon_power::dispatch(command),
         HostCommands::ArgonFan { host } => run_argon_fan(&host),
         HostCommands::Metrics { command } => run_metrics(command),
         HostCommands::TailnetUi { command } => run_tailnet_ui(command),
