@@ -5,7 +5,7 @@ use super::{
     },
     tailscale_config, ui_config_for_host, TAILSCALE_AUTH_KEY_CREDENTIAL,
 };
-use skillet_core::system::AccountResource;
+use skillet_core::system::{AccountResource, ServiceResource};
 use skillet_core::{
     credentials::CredentialInputs, files::LocalFileResource, test_utils::MockSystem,
 };
@@ -37,6 +37,18 @@ fn dashboard_groups_follow_selected_service_types_and_allow_host_overrides() {
     service.ui.as_mut().unwrap().dashboard_group = Some("Family");
     assert_eq!(clamps.dashboard_group("homeassistant"), "Family");
     assert_eq!(clamps.dashboard_group("pihole"), "Home & Infra");
+}
+
+#[test]
+fn only_roberto_declares_and_enables_the_local_tty1_getty() {
+    for host in ["clamps", "joey", "donbot"] {
+        assert!(!super::profile_for_name(host).unwrap().tty1_getty);
+    }
+    assert!(super::profile_for_name("roberto").unwrap().tty1_getty);
+
+    let system = MockSystem::new();
+    super::enable_tty1_getty(&system).unwrap();
+    assert!(system.service_is_active("getty@tty1.service").unwrap());
 }
 
 #[test]
@@ -797,6 +809,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
         id: HostId::parse("remote-node").unwrap(),
         idrac_recovery: false,
         argon_one: None,
+        tty1_getty: false,
         signed_image: None,
         dual_access_services: &[],
         masked_units: &[],
@@ -848,6 +861,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
         id: HostId::parse("pihole-node").unwrap(),
         idrac_recovery: false,
         argon_one: None,
+        tty1_getty: false,
         signed_image: None,
         dual_access_services: &[],
         masked_units: &[],

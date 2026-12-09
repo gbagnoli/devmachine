@@ -198,6 +198,9 @@ fn apply_base(
     profile: &HostProfile,
 ) -> Result<(), ApplyError> {
     skillet_hardening::apply(system, files).map_err(|e| ApplyError::Hardening(e.to_string()))?;
+    if profile.tty1_getty {
+        enable_tty1_getty(system)?;
+    }
     // ET is installed on every fleet host. A public-only host has no LAN grant;
     // never make its baseline depend on an RFC1918 address or widen ET to WAN.
     system.ensure_private_ipv4_lan_ports(
@@ -213,6 +216,15 @@ fn apply_base(
     if let Some(config) = profile.argon_one {
         argon_one::install_fan(system, files, profile.id.as_str(), config)?;
         argon_one::power::install(system, files, profile.id.as_str(), config.button)?;
+    }
+    Ok(())
+}
+
+fn enable_tty1_getty(system: &dyn SystemResource) -> Result<(), ApplyError> {
+    const UNIT: &str = "getty@tty1.service";
+    system.service_enable(UNIT)?;
+    if !system.service_is_active(UNIT)? {
+        system.service_start(UNIT)?;
     }
     Ok(())
 }

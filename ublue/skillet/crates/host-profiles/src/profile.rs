@@ -274,6 +274,7 @@ pub struct HostProfile {
     pub id: HostId,
     pub idrac_recovery: bool,
     pub argon_one: Option<super::argon_one::Config>,
+    pub tty1_getty: bool,
     pub public_et_zone: Option<&'static str>,
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
@@ -949,6 +950,7 @@ fn clamps() -> HostProfile {
         id: HostId::known("clamps"),
         idrac_recovery: true,
         argon_one: None,
+        tty1_getty: false,
         public_et_zone: None,
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
@@ -1075,6 +1077,7 @@ fn roberto() -> HostProfile {
             line: 4,
         },
     });
+    profile.tty1_getty = true;
     profile
 }
 
@@ -1088,6 +1091,7 @@ fn pi_server(
         id: HostId::known(hostname),
         idrac_recovery: false,
         argon_one: None,
+        tty1_getty: false,
         public_et_zone: None,
         signed_image: Some(image),
         dual_access_services: &[],
@@ -1147,6 +1151,7 @@ fn donbot() -> HostProfile {
         id: HostId::known("donbot"),
         idrac_recovery: false,
         argon_one: None,
+        tty1_getty: false,
         public_et_zone: Some("FedoraServer"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
         dual_access_services: &[
@@ -1451,6 +1456,7 @@ fn agent_baseline() -> HostProfile {
         id: HostId::known("agent"),
         idrac_recovery: false,
         argon_one: None,
+        tty1_getty: false,
         public_et_zone: None,
         signed_image: None,
         dual_access_services: &[],

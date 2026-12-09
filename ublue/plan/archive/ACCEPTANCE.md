@@ -6172,3 +6172,12 @@ successfully claimed GPIO4 in observe-only mode; no button or power action was
 triggered. The running signed image has not yet been rebuilt with the hook.
 Button-initiated reboot/shutdown and OS poweroff remain physical acceptance
 steps for a supervised maintenance window after that image is installed.
+
+### 2026-12-09 — Roberto HDMI console login
+
+Live inspection found the framebuffer console working but `getty@tty1.service`
+disabled and inactive. Enabled and started it on Roberto; systemd reported the
+unit enabled and active without a reboot. The Roberto host profile now retains
+that setting on base apply. The selected-profile/getty test, formatting, strict
+workspace Clippy, workspace all-target tests, and Joey Fedora base repeat-apply
+smoke passed. The attached display was not available for visual confirmation.
