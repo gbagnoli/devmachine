@@ -7,7 +7,7 @@ use skillet_core::{
 use std::path::Path;
 
 const BASE_UNIT: &str = "skillet-apply.service";
-const UCORE_BASE: &str = "[Unit]\nDescription=Apply Skillet base configuration\nRequires=ucore-bootstrap.service\nAfter=ucore-bootstrap.service\nConditionPathExists=/run/ucore-bootstrap-ready\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base\n\n[Install]\nWantedBy=multi-user.target\n";
+const UCORE_BASE: &str = "[Unit]\nDescription=Apply Skillet base configuration\nRequires=ucore-bootstrap.service firewalld.service\nAfter=ucore-bootstrap.service firewalld.service\nConditionPathExists=/run/ucore-bootstrap-ready\n\n[Service]\nType=oneshot\nExecStartPre=/usr/bin/timeout 60 /bin/sh -ec 'until /usr/bin/busctl --system --timeout=2 status org.fedoraproject.FirewallD1 >/dev/null 2>&1; do sleep 1; done'\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base\n\n[Install]\nWantedBy=multi-user.target\n";
 const MICROOS_BASE: &str = include_str!("../../../../microos/skillet-apply.service");
 
 const UNITS: [(&str, &str); 4] = [

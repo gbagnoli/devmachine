@@ -6,6 +6,11 @@ services; credentials never implicitly enable optional workloads. Local guest
 `apply` retains its phase-based interface, and disposable provisioning retains
 its owned VM lifecycle and test policy.
 
+The uCore boot unit waits up to 60 seconds for firewalld to own its system
+D-Bus name before starting base apply. Systemd can report firewalld started
+before it can handle firewall calls. If the name never appears, base apply
+fails and systemd skips its dependent apply units.
+
 Credential delivery and consumer activation are separate effects. Standalone
 `secrets deliver` stages by default; `--activate` is explicit because a consumer
 may configure multiple applications. Remote apply stages the complete Pi-hole /

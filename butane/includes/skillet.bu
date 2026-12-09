@@ -13,12 +13,13 @@ systemd:
       contents: |
         [Unit]
         Description=Apply Skillet base configuration
-        Requires=ucore-bootstrap.service
-        After=ucore-bootstrap.service
+        Requires=ucore-bootstrap.service firewalld.service
+        After=ucore-bootstrap.service firewalld.service
         ConditionPathExists=/run/ucore-bootstrap-ready
 
         [Service]
         Type=oneshot
+        ExecStartPre=/usr/bin/timeout 60 /bin/sh -ec 'until /usr/bin/busctl --system --timeout=2 status org.fedoraproject.FirewallD1 >/dev/null 2>&1; do sleep 1; done'
         ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase base
 
         [Install]
