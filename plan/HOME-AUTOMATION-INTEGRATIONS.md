@@ -103,18 +103,10 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 
 ## 5. Companion backup, restore and monitoring
 
-- Clamps companion backups failed December 7–9. The December 9 journal shows
-  Podman killed Zigbee2MQTT after 10 seconds during coordinator shutdown, and
-  the backup refused the unclean stop. After deploying the 60-second timeout,
-  verify a clean stop, a new encrypted archive, and a successful bridge restart.
-  The disposable application smoke remains unverified on this workstation,
-  which lacks KVM and libvirt tooling.
-
-**Production follow-up, 2026-12-09.** Scheduled Clamps captures repeatedly
-failed the Zigbee2MQTT quiescence check, including the latest 04:30 run.
-Zigbee2MQTT was active during inspection. Compare the effective unit and
-selected binary with the scheduled path, then verify archive freshness after
-a supervised capture. [Audit evidence](archive/ACCEPTANCE.md#2026-12-09--final-non-calculon-chef-parity-audit).
+- Clamps published encrypted companion archives at 04:30 CET on December
+  10–12. Mosquitto and Zigbee2MQTT were active at inspection. Confirm the
+  newest archive arrives on a separate Syncthing peer and rehearse recovery
+  from that copy. [Live evidence](archive/ACCEPTANCE.md#2026-12-12--clamps-follow-up).
 
 - Implemented manual capture for Mosquitto and Zigbee2MQTT with
   `skillet homeassistant companion-backup`. It requests fresh broker persistence

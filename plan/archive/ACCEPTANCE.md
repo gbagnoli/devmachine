@@ -6195,3 +6195,20 @@ The closeout records operator confirmation at the stated scope. Individual
 fault, provider, restore and hardware scenarios retain their original evidence
 in the archived checklists. The native Home Assistant Companion relay and the
 separately tracked companion backup workflow remain open.
+
+### 2026-12-12 — Clamps follow-up
+
+- The operator confirmed the native Home Assistant Companion relay, Clamps
+  networking and TPM root work in production. This closes their active
+  production acceptance entries at operator-confirmed scope.
+- Read-only SSH inspection found successful 04:30 CET companion captures on
+  December 10, 11 and 12 under
+  `/var/lib/data/syncthing/data/backups/home-automation`. Mosquitto and
+  Zigbee2MQTT were active. Peer receipt and independent-copy restore remain open.
+- Datadog Agent was active. Both switch collectors hit their restart limits
+  after crun failed to open `/run/secrets/switch_config`, leaving ports 9500
+  and 9501 without listeners and failing Datadog apply.
+- The CyberPower UPS was visible over USB. Its NUT driver repeatedly reported
+  `Can't chdir to /run/nut: Permission denied`. The NUT server and monitor
+  were inactive. UPS metrics got connection refused, and full apply had failed
+  while starting the driver.

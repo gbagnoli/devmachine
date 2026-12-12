@@ -10,15 +10,13 @@ commands and [design](../design/README.md) for architecture. The
 | Work | Next open step |
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
-| [Home Assistant Companion](HOME-ASSISTANT.md#native-companion-relay) | Verify deployment, then accept the relay through Clamps and Donbot on cellular. |
 
 ## Remaining acceptance and operations
 
 | Area | Open checks |
 | --- | --- |
-| [Host networking](HOST-NETWORKING.md) | Physical profile adoption and recovery. |
-| [TPM root](TPM-ENCRYPTED-ROOT.md) | Offline boot, rollback and independent recovery on the replacement SSD. |
-| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Verify scheduled capture and independent-copy recovery for companion data. |
+| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Verify Syncthing peer receipt and restore from an independently received archive. |
+| [Clamps monitoring](CLAMPS-DATADOG.md) | Investigate boot failures in the switch collectors and UPS stack. |
 
 ## Deferred investigations and future work
 
