@@ -6181,3 +6181,17 @@ unit enabled and active without a reboot. The Roberto host profile now retains
 that setting on base apply. The selected-profile/getty test, formatting, strict
 workspace Clippy, workspace all-target tests, and Joey Fedora base repeat-apply
 smoke passed. The attached display was not available for visual confirmation.
+
+### 2026-12-12 — Operator acceptance closeout
+
+- The operator confirmed Roberto was checked and closed its deployment plan.
+- The operator confirmed Joey works and completed warm and cold boots, closing
+  its deployment follow-up.
+- The operator confirmed Clamps services checked out, private UIs were checked,
+  and image-owned configuration was satisfactory. These confirmations close the
+  corresponding acceptance queues.
+
+The closeout records operator confirmation at the stated scope. Individual
+fault, provider, restore and hardware scenarios retain their original evidence
+in the archived checklists. The native Home Assistant Companion relay and the
+separately tracked companion backup workflow remain open.

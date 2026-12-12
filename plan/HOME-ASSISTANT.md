@@ -20,6 +20,11 @@ Read the [Home Assistant decision](../design/home-assistant.md),
 [secrets](../design/secrets.md), [monitoring](../design/monitoring.md),
 and [VM lifecycle](../design/smoke-vms.md).
 
+The operator closed routine Clamps service acceptance on December 12. The
+[native relay](#native-companion-relay) and the separate
+[companion backup workflow](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring)
+remain open. The sections below retain their original acceptance scope.
+
 ## Native Companion relay
 
 The Donbot-to-Clamps relay is implemented and passed isolated Caddy checks.

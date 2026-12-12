@@ -1,15 +1,6 @@
 # File Browser Quantum acceptance
 
-Quantum replaced Mikochi in the shared Syncthing composition. The pinned
-consumer passed proxy login, file mutations, ownership, path containment and
-PDF byte-range tests. The named disposable VM passed full test provisioning,
-ACME staging, repeat apply and reboot. The operator confirmed phone PDF preview
-after the exact-path proxy policy fix.
+File Browser Quantum acceptance is closed by operator confirmation.
 
-- Confirm phone uploads and multipage PDF behavior.
-- Record production activation and host-specific browser/file acceptance where
-  still unverified. Keep these results distinct from the disposable trial.
-
-See the [operating guide](../skillet/crates/filebrowser/README.md),
-[archived rollout](archive/FILEBROWSER-QUANTUM.md) and
-[acceptance log](archive/ACCEPTANCE.md).
+See the [acceptance record](archive/ACCEPTANCE.md#2026-12-12--operator-acceptance-closeout)
+and the [historical checklist](archive/FILEBROWSER-QUANTUM-CLOSED-2026-12-12.md).
