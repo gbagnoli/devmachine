@@ -15,7 +15,7 @@ commands and [design](../design/README.md) for architecture. The
 
 | Area | Open checks |
 | --- | --- |
-| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Verify Syncthing peer receipt and restore from an independently received archive. |
+| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Rehearse restore from an independently received archive. |
 | [Clamps monitoring](CLAMPS-DATADOG.md) | Investigate boot failures in the switch collectors and UPS stack. |
 
 ## Deferred investigations and future work

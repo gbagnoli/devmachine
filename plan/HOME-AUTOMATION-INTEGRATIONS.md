@@ -104,9 +104,8 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 ## 5. Companion backup, restore and monitoring
 
 - Clamps published encrypted companion archives at 04:30 CET on December
-  10–12. Mosquitto and Zigbee2MQTT were active at inspection. Confirm the
-  newest archive arrives on a separate Syncthing peer and rehearse recovery
-  from that copy. [Live evidence](archive/ACCEPTANCE.md#2026-12-12--clamps-follow-up).
+  10–12. Mosquitto and Zigbee2MQTT were active at inspection. The operator confirmed Syncthing peer receipt. Rehearse recovery from
+  the received copy. [Live evidence](archive/ACCEPTANCE.md#2026-12-12--clamps-follow-up).
 
 - Implemented manual capture for Mosquitto and Zigbee2MQTT with
   `skillet homeassistant companion-backup`. It requests fresh broker persistence

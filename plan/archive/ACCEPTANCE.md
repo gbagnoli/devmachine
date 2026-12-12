@@ -6212,3 +6212,8 @@ separately tracked companion backup workflow remain open.
   `Can't chdir to /run/nut: Permission denied`. The NUT server and monitor
   were inactive. UPS metrics got connection refused, and full apply had failed
   while starting the driver.
+
+### 2026-12-12 — Home automation backup replication
+
+The operator confirmed Syncthing receipt of the home automation companion
+backups. Restore from the independently received copy remains open.
