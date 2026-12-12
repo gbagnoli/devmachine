@@ -6217,3 +6217,17 @@ separately tracked companion backup workflow remain open.
 
 The operator confirmed Syncthing receipt of the home automation companion
 backups. Restore from the independently received copy remains open.
+
+### 2026-12-12 — Clamps monitoring repair validation
+
+Podman 6.2.1 with crun failed to start the read-only collector with an absolute
+secret target. The relative target mounted and exposed a synthetic secret at
+`/run/secrets/switch_config` as UID/GID 65534 on the published collector image
+with networking disabled. No switch credential was needed for this test.
+
+The packaged Fedora NUT test passed with the generated runtime-directory
+preparation applied after vendor tmpfiles. Formatting, strict workspace Clippy,
+workspace all-target tests, and the Joey Fedora base repeat-apply smoke passed.
+The named Clamps smoke failed before guest startup because `/dev/kvm` is absent
+on the workstation. Live Clamps activation and reboot validation remain open.
+The SSH session on Clamps requires interactive sudo for changes.

@@ -321,6 +321,20 @@ fn real_fedora_nut_accepts_config_and_monitors_a_safe_dummy_ups() {
         "--create",
         "/usr/lib/tmpfiles.d/nut-common-tmpfiles.conf",
     ]);
+    for unit in ["nut-driver@cyberpower.service", "nut-server.service"] {
+        let dropin = std::fs::read_to_string(
+            temp.path()
+                .join(format!("systemd/system/{unit}.d/skillet.conf")),
+        )
+        .unwrap();
+        let prepare = dropin
+            .lines()
+            .find_map(|line| line.strip_prefix("ExecStartPre=+"))
+            .unwrap();
+        let mut args = vec!["exec", &name];
+        args.extend(prepare.split_ascii_whitespace());
+        command(&args);
+    }
     verify_consumer_units(&name);
     command(&["exec", &name, "upsdrvctl", "-t", "start", "cyberpower"]);
     let selected = command(&[

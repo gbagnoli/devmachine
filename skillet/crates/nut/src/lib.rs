@@ -204,10 +204,15 @@ fn unit_dropins(config: Config, driver: &str) -> Vec<(String, String)> {
      ("nut-server.service", format!("Requires={driver}\nAfter={driver}\n")),
      ("nut-monitor.service", "Requires=nut-server.service\nAfter=nut-server.service\n".into())]
         .into_iter().map(|(unit, dependencies)| {
-            // Fedora's NUT PID directory is nut:dialout 0770. The root
-            // supervisor needs group write access without DAC override.
-            let groups = if unit == "nut-monitor.service" { "SupplementaryGroups=dialout\n" } else { "" };
-            (unit.to_string(), format!("[Unit]\n{condition}{dependencies}\n[Service]\n{groups}ExecStartPre=/usr/sbin/restorecon -RF /etc/ups\n"))
+            // The packaged driver and server run vendor tmpfiles before these
+            // drop-ins. The daemons drop to nut, and the monitor supervisor
+            // retains dialout access for the power-down flag.
+            let (groups, prepare) = if unit == "nut-monitor.service" {
+                ("SupplementaryGroups=dialout\n", "")
+            } else {
+                ("", "ExecStartPre=+/usr/bin/install -d -m 0770 -o nut -g dialout /run/nut\n")
+            };
+            (unit.to_string(), format!("[Unit]\n{condition}{dependencies}\n[Service]\n{groups}{prepare}ExecStartPre=/usr/sbin/restorecon -RF /etc/ups\n"))
         })
         .collect()
 }

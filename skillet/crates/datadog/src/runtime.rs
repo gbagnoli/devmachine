@@ -643,7 +643,7 @@ where
                 secrets: vec![QuadletSecret {
                     secret_name: name.clone(),
                     target: SecretTarget::File {
-                        target_path: "/run/secrets/switch_config".into(),
+                        target_path: "switch_config".into(),
                         mode: Some("0400".into()),
                         uid: Some(65534),
                         gid: Some(65534),

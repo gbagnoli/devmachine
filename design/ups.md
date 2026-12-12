@@ -17,6 +17,10 @@ Use the packaged driver/server/monitor and late shutdown hook. `upsmon` powers
 off the host on critical battery state, not on every brief outage. Its power-down
 flag lives under `/run/nut` so an old flag cannot persist across reboots. Actual
 UPS turn-off delays and firmware restart-after-power-loss need hardware acceptance.
+The driver and server preparation restores `nut:dialout` ownership and mode
+`0770` on `/run/nut` after the packaged tmpfiles command. The daemons need
+access after dropping to `nut`, and the monitor supervisor uses the existing
+`dialout` group to write its power-down flag.
 
 The generic USB resource inspects sysfs and refreshes scoped udev rules.
 A matching USB device gets a stable alias and starts the monitor dependency

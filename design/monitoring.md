@@ -83,6 +83,11 @@ Sources: [collector](https://github.com/DataDog/datadog-agent/blob/8e795c5e/comp
 
 ## Planned switch collectors
 
+The read-only switch collector uses a relative Podman secret target.
+Podman mounts it at `/run/secrets/switch_config`. Podman 6.2.1 with crun
+fails at container creation when that same target is supplied as an
+absolute path.
+
 Clamps will collect optional NETGEAR Plus telemetry through per-device Podman
 collectors containing pinned `py-netgear-plus` dependencies. Private OpenMetrics
 endpoints feed the existing Agent; collectors receive only their switch password
