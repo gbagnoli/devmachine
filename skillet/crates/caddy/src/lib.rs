@@ -143,6 +143,9 @@ pub struct CaddySites {
     pub acme_staging: bool,
     pub machine_hostname: String,
     pub services: Vec<CaddySite>,
+    /// Guest-owned proxy policy selected after validating the encrypted sites.
+    #[serde(skip)]
+    arr_manager_services: std::collections::BTreeSet<String>,
     #[serde(default)]
     pub tailnet_users: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -164,6 +167,7 @@ impl std::fmt::Debug for CaddySites {
             .field("zone_domain", &self.zone_domain)
             .field("acme_staging", &self.acme_staging)
             .field("machine_hostname", &self.machine_hostname)
+            .field("arr_manager_services", &self.arr_manager_services)
             .field("services", &self.services)
             .field("tailnet_users", &self.tailnet_users)
             .field(
@@ -312,6 +316,7 @@ impl CaddySites {
             acme_staging: environment.acme_staging,
             machine_hostname,
             services: sites,
+            arr_manager_services: std::collections::BTreeSet::new(),
             tailnet_users: Vec::new(),
             homeassistant_api_token: None,
             google_oauth: None,
@@ -409,6 +414,21 @@ impl CaddySites {
         };
         self.public_dns_mode = Some(mode);
         Ok(self)
+    }
+
+    /// Select machine access from the guest's canonical host declaration.
+    pub fn enable_arr_manager(&mut self, names: &[&str]) -> Result<(), CaddyError> {
+        for name in names {
+            if !self.services.iter().any(|site| {
+                site.name == *name && site.tailnet_identity && site.access == SiteAccess::Tailnet
+            }) {
+                return Err(CaddyError::InvalidConfiguration(format!(
+                    "Arr manager access requires a private identity site: {name}"
+                )));
+            }
+        }
+        self.arr_manager_services = names.iter().map(|name| (*name).to_owned()).collect();
+        Ok(())
     }
 
     /// TLS routes and DNS publication deliberately have independent scopes.
@@ -687,9 +707,16 @@ fn render_site(
         }
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
-    config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
+    config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
     if service.tailnet_identity {
-        render_identity_policy(&mut config, service, hostname, homer_origins, dual_access);
+        render_identity_policy(
+            &mut config,
+            service,
+            hostname,
+            homer_origins,
+            dual_access,
+            sites.arr_manager_services.contains(&service.name),
+        );
         if service.anonymous_token_refresh {
             // No application identity/token is minted. NO_AUTH backends ignore
             // this marker; Caddy must authorize every subsequent request too.
@@ -743,6 +770,7 @@ fn render_identity_policy(
     hostname: &str,
     homer_origins: &[String],
     dual_access: Option<&dual_access::DnsInventory>,
+    arr_manager: bool,
 ) {
     use std::fmt::Write as _;
 
@@ -836,6 +864,7 @@ fn render_identity_policy(
             hostname,
             &plan.login_hostname,
             dual_access::landing_path(&service.name),
+            arr_manager,
         ));
     } else if service.name == "homeassistant" {
         let _ = writeln!(
@@ -847,7 +876,11 @@ fn render_identity_policy(
         config.push_str("        forward_auth @ha_mcp unix//run/skillet-tailnet-ui/auth.sock {\n            uri /auth/ha-mcp?\n            header_up X-Skillet-Peer {http.request.remote}\n        }\n");
         config.push_str("        forward_auth @human_ui unix//run/skillet-tailnet-ui/auth.sock {\n            uri /auth?\n            header_up X-Skillet-Peer {http.request.remote}\n            copy_headers X-Skillet-User\n        }\n");
     } else {
-        config.push_str("        forward_auth unix//run/skillet-tailnet-ui/auth.sock {\n            uri /auth?\n            header_up X-Skillet-Peer {http.request.remote}\n            copy_headers X-Skillet-User\n        }\n");
+        let scope = auth::arr_manager_header(arr_manager);
+        let _ = writeln!(
+            config,
+            "        forward_auth unix//run/skillet-tailnet-ui/auth.sock {{\n            uri /auth?\n            header_up X-Skillet-Peer {{http.request.remote}}\n{scope}            copy_headers X-Skillet-User\n        }}"
+        );
     }
 }
 

@@ -121,13 +121,23 @@ For caller-declared identity protection:
    `tcp:443`. Tag ownership alone does not grant connectivity.
 3. Audit the vault, then redeliver Caddy credentials after changing the allowlist.
 
-Requests from unknown, tagged or disallowed clients are denied for browser UIs.
+Requests from unknown or disallowed clients are denied. Tagged devices require
+a caller-declared machine grant.
 For Home Assistant only, `tag:ha-assistant` can access the exact `/api/mcp`
 endpoint. Grant that tag connectivity to the HA host on `tcp:443` in Tailscale
 and configure the assistant with its own HA authentication token. The proxy
 preserves `Authorization`; the tag grants no access to other paths or UIs.
 Do not place the tag in the human `ui-users` allowlist.
- The authorization
+
+On Donbot, the `tag:arr-manager` grant covers Sonarr, Radarr, Lidarr, Prowlarr
+and SABnzbd through their existing HTTPS hostnames. Define the tag in
+Tailscale Access controls, assign it to the intended machines and grant it
+`tcp:443` to Donbot's tailnet address. Use the existing application API keys
+when calling native APIs. The guest needs the updated Caddy configuration and
+a running Skillet broker that supports the new scope. Verify a tagged client
+can reach the selected services and receives a denial on an unrelated UI.
+
+The authorization
 socket is `/run/skillet-tailnet-ui/auth.sock`; tailscaled's socket is
 `/run/skillet-tailscale/tailscaled.sock`. Do not forward private backend ports or
 mount these sockets into unrelated containers. On SELinux hosts, inspect

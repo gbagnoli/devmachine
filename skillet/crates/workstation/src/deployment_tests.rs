@@ -282,52 +282,51 @@ fn personal_syncthing_temporary_command_keeps_its_instance_selector() {
 }
 
 #[test]
-fn current_runner_wraps_native_initializer_dependencies_and_cleans_both_units() {
-    for fail_start in [false, true] {
-        let guest = ActivationGuest {
-            fail_start,
-            ..ActivationGuest::default()
-        };
-        let runner = runner();
-        let result = activate_with_runner(
-            &guest,
+fn current_runner_wraps_native_dependencies_and_cleans_up() {
+    for (consumer, dependency) in [
+        (
             "skillet-gokapi-apply.service",
-            runner.path(),
-            runner.token(),
-            crate::host_apply::temporary_arguments("skillet-gokapi-apply.service").unwrap(),
-        );
-        assert_eq!(result.is_err(), fail_start);
-        let calls = guest.calls.borrow();
-        for unit in [
-            "skillet-apply.service",
             "skillet-gokapi-initialize.service",
-            "skillet-gokapi-apply.service",
-        ] {
-            let path = format!(
-                "/run/systemd/system/{unit}.d/zzzz-skillet-remote-apply-{}.conf",
-                runner.token()
+        ),
+        ("skillet-caddy-apply.service", "skillet-tailnet-ui.service"),
+    ] {
+        for fail_start in [false, true] {
+            let guest = ActivationGuest {
+                fail_start,
+                ..ActivationGuest::default()
+            };
+            let runner = runner();
+            let result = activate_with_runner(
+                &guest,
+                consumer,
+                runner.path(),
+                runner.token(),
+                crate::host_apply::temporary_arguments(consumer).unwrap(),
             );
-            assert!(calls
+            assert_eq!(result.is_err(), fail_start);
+            let calls = guest.calls.borrow();
+            for unit in ["skillet-apply.service", dependency, consumer] {
+                let path = format!(
+                    "/run/systemd/system/{unit}.d/zzzz-skillet-remote-apply-{}.conf",
+                    runner.token()
+                );
+                assert!(calls
+                    .iter()
+                    .any(|(args, input)| args[1..] == ["-n", "tee", &path] && input.is_some()));
+                assert!(calls
+                    .iter()
+                    .any(|(args, _)| args[1..] == ["-n", "rm", "-f", &path]));
+            }
+            let initializer = calls
                 .iter()
-                .any(|(args, input)| args[1..] == ["-n", "tee", &path] && input.is_some()));
-            assert!(calls
+                .position(|(args, _)| args.iter().any(|v| v.contains(&format!("{dependency}.d/"))))
+                .unwrap();
+            let start = calls
                 .iter()
-                .any(|(args, _)| args[1..] == ["-n", "rm", "-f", &path]));
+                .position(|(args, _)| args[1..] == ["-n", "systemctl", "start", consumer])
+                .unwrap();
+            assert!(initializer < start);
         }
-        let initializer = calls
-            .iter()
-            .position(|(args, _)| {
-                args.iter()
-                    .any(|v| v.contains("skillet-gokapi-initialize.service.d/"))
-            })
-            .unwrap();
-        let start = calls
-            .iter()
-            .position(|(args, _)| {
-                args[1..] == ["-n", "systemctl", "start", "skillet-gokapi-apply.service"]
-            })
-            .unwrap();
-        assert!(initializer < start);
     }
 }
 

@@ -813,6 +813,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
         tty1_getty: false,
         signed_image: None,
         dual_access_services: &[],
+        arr_manager_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -865,6 +866,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
         tty1_getty: false,
         signed_image: None,
         dual_access_services: &[],
+        arr_manager_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -1933,4 +1935,70 @@ fn roberto_reuses_joeys_services_with_dhcp_and_tailnet_dns() {
             ..
         }
     )));
+}
+
+#[test]
+fn donbot_arr_manager_scope_is_guest_owned_and_limited_to_media_tools() {
+    let profile = super::profile_for_name("donbot").unwrap();
+    let services = profile.ui_services();
+    let mut sites = skillet_caddy::CaddySites::from_host_with_zone(
+        "donbot",
+        &skillet_caddy::UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &services,
+        Some("example.invalid"),
+    )
+    .unwrap();
+    let payload = serde_json::to_string(&sites).unwrap();
+    sites
+        .enable_arr_manager(profile.arr_manager_services)
+        .unwrap();
+    assert_eq!(serde_json::to_string(&sites).unwrap(), payload);
+    assert!(skillet_caddy::CaddySites::parse(&payload, "donbot", &services).is_ok());
+    let header = "header_up X-Skillet-Tag-Scope arr-manager";
+    for rendered in [
+        sites.render(),
+        sites
+            .render_dual_access(profile.dual_access_services)
+            .unwrap(),
+    ] {
+        for service in [
+            "sonarr",
+            "radarr",
+            "lidarr",
+            "prowlarr",
+            "sabnzbd",
+            "homer",
+            "airtrail",
+            "files",
+            "syncthing",
+        ] {
+            let site = rendered
+                .split_once(&format!("\n{service}.donbot.ui.example.invalid {{"))
+                .unwrap()
+                .1
+                .split("\n}\n")
+                .next()
+                .unwrap();
+            assert!(
+                site.contains("request_header -X-Skillet-Tag-Scope"),
+                "{service}"
+            );
+            assert_eq!(
+                site.contains(header),
+                profile.arr_manager_services.contains(&service),
+                "{service}"
+            );
+            if let Some((before_google, google)) = site.split_once("reverse_proxy @dual_public") {
+                assert_eq!(
+                    before_google.contains(header),
+                    profile.arr_manager_services.contains(&service)
+                );
+                assert!(!google.contains(header));
+            }
+        }
+    }
+    assert!(sites.enable_arr_manager(&["plex"]).is_err());
 }

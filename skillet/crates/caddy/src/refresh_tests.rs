@@ -18,6 +18,10 @@ struct HttpStub {
 }
 impl HttpStub {
     fn new(authorization: bool) -> Self {
+        Self::with_scope(authorization, None)
+    }
+
+    fn with_scope(authorization: bool, expected_scope: Option<&'static str>) -> Self {
         let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").unwrap());
         let address = server.server_addr().to_ip().unwrap();
         let allowed = Arc::new(AtomicBool::new(true));
@@ -50,6 +54,13 @@ impl HttpStub {
                     let response = if authorization {
                         assert_eq!(request.method(), &tiny_http::Method::Get);
                         assert!(matches!(request.url(), "/auth" | "/auth?"));
+                        let scope = request
+                            .headers()
+                            .iter()
+                            .filter(|header| header.field.equiv("X-Skillet-Tag-Scope"))
+                            .map(|header| header.value.as_str())
+                            .collect::<Vec<_>>();
+                        assert!(scope.into_iter().eq(expected_scope));
                         let status = if thread_allowed.load(Ordering::SeqCst) {
                             204
                         } else {
@@ -351,6 +362,59 @@ fn real_caddy_zigbee_websocket_requires_identity_and_matching_origin() {
     assert_eq!(upgrade(origin).unwrap().status().as_u16(), 403);
 }
 
+#[test]
+#[ignore = "requires Podman and the Caddy container image"]
+fn real_caddy_sets_arr_manager_scope_only_on_declared_routes() {
+    let backend = HttpStub::new(false);
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    for (service, scope) in [("sonarr", Some("arr-manager")), ("files", None)] {
+        let temp = tempfile::tempdir().unwrap();
+        let auth = HttpStub::with_scope(true, scope);
+        let (_container, address) = start_caddy(
+            temp.path(),
+            service,
+            false,
+            &backend.address.to_string(),
+            auth.address,
+        );
+        let url = format!("http://{address}/api/v3/command?term=test");
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        let response = loop {
+            match client
+                .post(&url)
+                .header("X-Skillet-Tag-Scope", "forged")
+                .send()
+            {
+                Ok(response) => break response,
+                Err(error) => {
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "Caddy not ready: {error}"
+                    );
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
+        };
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.text().unwrap(), "POST /api/v3/command?term=test");
+        assert_eq!(
+            client
+                .post(&url)
+                .header("Origin", "https://foreign.example.invalid")
+                .send()
+                .unwrap()
+                .status(),
+            403
+        );
+        auth.allowed.store(false, Ordering::SeqCst);
+        assert_eq!(client.post(&url).send().unwrap().status(), 403);
+    }
+}
+
 fn start_caddy(
     root: &Path,
     service: &str,
@@ -378,7 +442,7 @@ fn start_caddy(
         homer.anonymous_token_refresh = false;
         services.push(homer);
     }
-    let sites = CaddySites::from_host(
+    let mut sites = CaddySites::from_host(
         "fixture",
         &UiEnvironment {
             ui_domain: "ui.example.invalid".into(),
@@ -387,6 +451,9 @@ fn start_caddy(
         &services,
     )
     .unwrap();
+    if service == "sonarr" {
+        sites.enable_arr_manager(&[service]).unwrap();
+    }
     let rendered = sites.render();
     // Loopback-only TCP fixtures avoid granting container processes access to
     // host-domain Unix sockets on enforcing hosts. This exercises HTTP guards;

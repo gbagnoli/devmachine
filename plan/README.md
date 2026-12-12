@@ -10,6 +10,7 @@ commands and [design](../design/README.md) for architecture. The
 | Work | Next open step |
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
+| [Donbot Arr manager access](DONBOT-DUAL-UI.md#arr-manager-machine-access) | Deploy the proxy and broker changes, then verify access from a tagged machine. |
 
 ## Remaining acceptance and operations
 

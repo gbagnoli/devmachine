@@ -15,6 +15,18 @@ use std::{
 };
 use thiserror::Error;
 
+pub(crate) const ARR_MANAGER_TAG: &str = "tag:arr-manager";
+const ARR_MANAGER_SCOPE: &str = "arr-manager";
+const TAG_SCOPE_HEADER: &str = "X-Skillet-Tag-Scope";
+
+pub(crate) fn arr_manager_header(enabled: bool) -> &'static str {
+    if enabled {
+        "            header_up X-Skillet-Tag-Scope arr-manager\n"
+    } else {
+        ""
+    }
+}
+
 pub const HA_ASSISTANT_TAG: &str = "tag:ha-assistant";
 pub const HA_RELAY_TAG: &str = "tag:ha-relay";
 pub const HA_MCP_PATH: &str = "/api/mcp";
@@ -162,22 +174,24 @@ pub(crate) fn is_tailnet_ip(ip: IpAddr) -> bool {
 /// This endpoint trusts only Caddy's private Unix socket connection. Caddy must
 /// overwrite the peer header with the original TCP peer, never forwarded input.
 pub fn authorize_peer(policy: &Policy, peer: &str, api: &LocalApi) -> Option<String> {
-    authorize_scoped_peer(policy, peer, api, false)
+    authorize_scoped_peer(policy, peer, api, None)
 }
 
 fn authorize_scoped_peer(
     policy: &Policy,
     peer: &str,
     api: &LocalApi,
-    ha_mcp: bool,
+    allowed_tag: Option<&str>,
 ) -> Option<String> {
     let peer: SocketAddr = peer.parse().ok()?;
     if !tailnet_peer(peer) {
         return None;
     }
     let identity = api.whois(peer).ok()?;
-    if ha_mcp && identity.node.tags.iter().any(|tag| tag == HA_ASSISTANT_TAG) {
-        return Some(HA_ASSISTANT_TAG.into());
+    if let Some(tag) =
+        allowed_tag.filter(|tag| identity.node.tags.iter().any(|value| value == *tag))
+    {
+        return Some(tag.into());
     }
     policy
         .authorize(&identity)
@@ -226,16 +240,25 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
         .iter()
         .filter(|header| header.field.equiv("X-Skillet-Peer"));
     let peer = peers.next().map(|header| header.value.as_str());
-    let relay_node = request
-        .url()
-        .strip_suffix('?')
-        .unwrap_or(request.url())
-        .strip_prefix("/auth/ha-relay/");
+    let path = request.url().strip_suffix('?').unwrap_or(request.url());
+    let relay_node = path.strip_prefix("/auth/ha-relay/");
+    let mut scopes = request
+        .headers()
+        .iter()
+        .filter(|header| header.field.equiv(TAG_SCOPE_HEADER));
+    let scope = scopes.next().map(|header| header.value.as_str());
+    let allowed_tag = match (path, scope) {
+        ("/auth", Some(ARR_MANAGER_SCOPE)) => Some(ARR_MANAGER_TAG),
+        ("/auth/ha-mcp", None) => Some(HA_ASSISTANT_TAG),
+        _ => None,
+    };
     let user = if request.method() == &tiny_http::Method::Get
         // Caddy clears the application's query, but Go's URL.ForceQuery can
         // preserve a bare '?' (Mikochi sends /api/browse/?). Both forms have
         // the same empty query; keep rejecting all nonempty queries.
-        && (relay_node.is_some() || matches!(request.url(), "/auth" | "/auth?" | "/auth/ha-mcp" | "/auth/ha-mcp?"))
+        && (relay_node.is_some() || matches!(path, "/auth" | "/auth/ha-mcp"))
+        && (scope.is_none() || allowed_tag == Some(ARR_MANAGER_TAG))
+        && scopes.next().is_none()
         && peers.next().is_none()
     {
         std::fs::read(policy_file)
@@ -248,12 +271,7 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
                 if let Some(node) = relay_node {
                     return authorize_relay(peer?, node, api);
                 }
-                authorize_scoped_peer(
-                    &policy,
-                    peer?,
-                    api,
-                    matches!(request.url(), "/auth/ha-mcp" | "/auth/ha-mcp?"),
-                )
+                authorize_scoped_peer(&policy, peer?, api, allowed_tag)
             })
     } else {
         None
@@ -264,7 +282,9 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
         "Access denied by Skillet identity policy"
     })
     .with_status_code(if user.is_some() { 204 } else { 403 });
-    if let Some(user) = user {
+    if let Some(user) =
+        user.filter(|user| allowed_tag != Some(ARR_MANAGER_TAG) || user != ARR_MANAGER_TAG)
+    {
         if let Ok(header) = tiny_http::Header::from_bytes("X-Skillet-User", user) {
             response.add_header(header);
         } else {
@@ -300,6 +320,7 @@ where
     revision.update(&payload);
     revision.update(unit);
     revision.update(SOCKET_POLICY);
+    revision.update(b"arr-manager-scope-v1");
     activate(
         system,
         files,

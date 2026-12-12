@@ -88,6 +88,9 @@ pub fn temporary_arguments(unit: &str) -> Option<&'static [&'static str]> {
 /// Native helper started inside an apply transaction, rather than by its SSH caller.
 pub fn temporary_dependency(unit: &str) -> Option<(&'static str, &'static [&'static str])> {
     match unit {
+        "skillet-caddy-apply.service" => {
+            Some(("skillet-tailnet-ui.service", &["tailnet-ui", "serve"]))
+        }
         "skillet-gokapi-apply.service" => Some((
             "skillet-gokapi-initialize.service",
             &["gokapi", "initialize", "--host-file", "/etc/skillet/host"],

@@ -8,8 +8,8 @@ source. An address-range gate alone supplies no user identity.
 
 Authenticate the actual connection through the existing host-network tailscaled
 LocalAPI WhoIs. Require a user-owned device and an explicitly allowed complete
-user identity; reject anonymous/unknown/tagged sources and lookup failures for
-browser UI access. A separate machine scope is described below.
+user identity for human access. Anonymous or unknown sources and failed
+lookups are denied. Explicit machine scopes are described below.
 Private authenticated hostnames resolve to tailnet addresses: a browser using
 the public IP does not supply a tailnet identity merely because Tailscale is
 running. For Gokapi, prefer a private admin hostname and a public sharing hostname
@@ -120,7 +120,7 @@ explicit; temporary native API tokens remain in memory. See the
 
 The HA caller's identity-protected site permits `tag:ha-assistant` only on the
 exact `/api/mcp` path. Caddy selects a separate private broker endpoint for that
-path; all other HA paths and other applications retain the human-only gate.
+path. All other HA paths retain the human-only gate.
 The broker checks fresh WhoIs tags on every request, including ephemeral nodes;
 unknown identities, tag-prefix matches and lookup failures deny access. A tagged
 node need not have a human UserProfile. Machine tags are never treated as people.
@@ -132,3 +132,19 @@ inject the shared owner/backup token. Native MCP token creation, entity exposure
 and Tailscale connectivity grants remain operator responsibilities. Removing the
 tag revokes proxy access on the next request; already-open streams are not
 periodically reauthorized. No browser CORS exception or public route is added.
+
+## Donbot Arr manager access
+
+Donbot declares machine access for Sonarr, Radarr, Lidarr, Prowlarr and SABnzbd.
+After validating the encrypted sites, the guest applies this host policy to
+the selected private routes. The existing wire format carries no machine
+grants. Caddy removes any client-supplied scope header and sets the Arr scope
+only in the private broker subrequest on the tailnet branch. The broker checks
+the actual peer for exact `tag:arr-manager` membership on each request. It
+authorizes the machine without forwarding a human identity header.
+Removing the tag revokes access on the next request.
+
+This grant covers the selected UIs and their APIs. Requests retain browser
+origin guards and native application authentication, including API keys.
+The public Google branch, unrelated UI routes and direct backends retain their
+existing access policies.

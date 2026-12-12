@@ -372,3 +372,81 @@ fn homeassistant_relay_checks_both_the_tailnet_name_and_dedicated_tag() {
     assert!(super::authorize_relay("100.64.0.1:1234", "donbot", &api).is_none());
     worker.join().unwrap();
 }
+
+#[test]
+fn arr_manager_requires_a_trusted_scope_and_fresh_exact_tag() {
+    let temp = tempfile::tempdir().unwrap();
+    let daemon = temp.path().join("daemon.sock");
+    let auth = temp.path().join("auth.sock");
+    let policy = temp.path().join("policy.json");
+    std::fs::write(&policy, br#"{"users":["alice@example.invalid"]}"#).unwrap();
+
+    let api_server = tiny_http::Server::http_unix(&daemon).unwrap();
+    let api_thread = std::thread::spawn(move || {
+        for tag in [
+            ARR_MANAGER_TAG,
+            ARR_MANAGER_TAG,
+            "tag:arr-manager-other",
+            "tag:other",
+        ] {
+            let request = api_server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            let body = serde_json::json!({"Node": {"Tags": [tag]}});
+            request
+                .respond(tiny_http::Response::from_string(body.to_string()))
+                .unwrap();
+        }
+    });
+    let server = tiny_http::Server::http_unix(&auth).unwrap();
+    let api = LocalApi::new(&daemon).unwrap();
+    let cases = [
+        ("/auth", "100.100.100.1:1234", None, 403),
+        ("/auth?", "100.100.100.1:1234", Some(ARR_MANAGER_SCOPE), 204),
+        ("/auth", "100.100.100.1:1234", Some(ARR_MANAGER_SCOPE), 403),
+        ("/auth", "100.100.100.1:1234", Some(ARR_MANAGER_SCOPE), 403),
+        ("/auth", "100.100.100.1:1234", Some(ARR_MANAGER_SCOPE), 403), // daemon outage
+        ("/auth", "192.0.2.1:1234", Some(ARR_MANAGER_SCOPE), 403),
+        (
+            "/auth/ha-mcp",
+            "100.100.100.1:1234",
+            Some(ARR_MANAGER_SCOPE),
+            403,
+        ),
+        (
+            "/auth?forged=1",
+            "100.100.100.1:1234",
+            Some(ARR_MANAGER_SCOPE),
+            403,
+        ),
+    ];
+    let auth_thread = std::thread::spawn(move || {
+        for _ in cases {
+            let request = server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            respond(request, &api, &policy);
+        }
+    });
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .unix_socket(auth)
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    for (path, peer, scope, status) in cases {
+        let mut request = client
+            .get(format!("http://auth.local{path}"))
+            .header("X-Skillet-Peer", peer);
+        if let Some(scope) = scope {
+            request = request.header(TAG_SCOPE_HEADER, scope);
+        }
+        let response = request.send().unwrap();
+        assert_eq!(response.status(), status, "{path} {peer} {scope:?}");
+        assert!(!response.headers().contains_key("X-Skillet-User"));
+    }
+    auth_thread.join().unwrap();
+    api_thread.join().unwrap();
+}

@@ -6231,3 +6231,23 @@ workspace all-target tests, and the Joey Fedora base repeat-apply smoke passed.
 The named Clamps smoke failed before guest startup because `/dev/kvm` is absent
 on the workstation. Live Clamps activation and reboot validation remain open.
 The SSH session on Clamps requires interactive sudo for changes.
+
+### 2026-12-12 — Donbot Arr manager access validation
+
+The caller selects Sonarr, Radarr, Lidarr, Prowlarr and SABnzbd for machine
+access. Workspace tests covered the exact tag, a missing or revoked tag,
+scope separation, non-tailnet peers and WhoIs failure. The real Caddy Arr
+fixture verified that a client-supplied scope is stripped, the selected route
+sets its own scope, and application method and query survive authorization.
+The broker's temporary deployment override is covered on success and failure.
+Formatting, strict workspace Clippy, workspace all-target tests, Joey Fedora
+base repeat apply, generated Caddy configuration validation, and pinned
+workflow lint passed.
+
+The named Donbot VM smoke could not start because this workstation lacks
+`/dev/kvm`. Donbot requires interactive sudo for the production apply.
+Tagged-device end-to-end access and tailnet policy connectivity remain open.
+
+Two broader Caddy fixtures also failed on the unchanged revision in separately
+built baseline runs. The static cache fixture did not report a hit, and the
+public native-auth fixture timed out waiting for readiness.

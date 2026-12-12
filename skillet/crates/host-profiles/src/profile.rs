@@ -282,6 +282,7 @@ pub struct HostProfile {
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
     pub dual_access_services: &'static [&'static str],
+    pub arr_manager_services: &'static [&'static str],
     pub network: NetworkPolicy,
     pub requires_data_mount: bool,
     pub services: Vec<HostService>,
@@ -959,6 +960,7 @@ fn clamps() -> HostProfile {
         public_et_zone: None,
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
+        arr_manager_services: &[],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1103,6 +1105,7 @@ fn pi_server(
         public_et_zone: None,
         signed_image: Some(image),
         dual_access_services: &[],
+        arr_manager_services: &[],
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1163,6 +1166,7 @@ fn donbot() -> HostProfile {
         tty1_getty: false,
         public_et_zone: Some("FedoraServer"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
+        arr_manager_services: &["sonarr", "radarr", "lidarr", "prowlarr", "sabnzbd"],
         dual_access_services: &[
             "homer",
             "files",
@@ -1469,6 +1473,7 @@ fn agent_baseline() -> HostProfile {
         public_et_zone: None,
         signed_image: None,
         dual_access_services: &[],
+        arr_manager_services: &[],
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",

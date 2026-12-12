@@ -1038,6 +1038,7 @@ fn apply_caddy_host(
         ));
     }
     project_ui_readiness(&profile, files, &mut sites)?;
+    sites.enable_arr_manager(profile.arr_manager_services)?;
     let token = credentials
         .require(CLOUDFLARE_ACME_TOKEN_CREDENTIAL)?
         .to_string();

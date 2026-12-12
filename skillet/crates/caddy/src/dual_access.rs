@@ -196,21 +196,29 @@ pub(crate) fn landing_path(service: &str) -> &'static str {
     }
 }
 
-pub(crate) fn render_auth(hostname: &str, login_hostname: &str, landing: &str) -> String {
-    let tailnet = r"
+pub(crate) fn render_auth(
+    hostname: &str,
+    login_hostname: &str,
+    landing: &str,
+    arr_manager: bool,
+) -> String {
+    let scope = crate::auth::arr_manager_header(arr_manager);
+    let tailnet = format!(
+        r"
         header Cache-Control no-store
         request_header -X-Auth-Request-Email
         request_header -X-Forwarded-Email
         request_header -X-Forwarded-User
         @dual_tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
         @dual_public not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
-        forward_auth @dual_tailnet unix//run/skillet-tailnet-ui/auth.sock {
+        forward_auth @dual_tailnet unix//run/skillet-tailnet-ui/auth.sock {{
             uri /auth?
-            header_up X-Skillet-Peer {http.request.remote}
-            copy_headers X-Skillet-User
-        }
-";
-    tailnet.to_string() + &render_google_auth(hostname, login_hostname, landing, "@dual_public ")
+            header_up X-Skillet-Peer {{http.request.remote}}
+{scope}            copy_headers X-Skillet-User
+        }}
+"
+    );
+    tailnet + &render_google_auth(hostname, login_hostname, landing, "@dual_public ")
 }
 
 pub(crate) fn render_google_auth(
