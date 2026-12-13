@@ -6365,6 +6365,27 @@ container accepted exact-domain creation and deletion.
 Formatting, strict workspace Clippy, workspace all-target tests, pinned
 workflow lint and Joey Fedora base repeat apply passed. The retained Donbot
 Caddy payload also decoded without creating the new dashboard route. The
-named Donbot VM smoke could not start because this workstation lacks
-`/dev/kvm`. Production browser access and peer ingress remain unverified.
+initial Donbot smoke invocation had no named VM manifest. The sandbox
+hid `/dev/kvm`, which is available with host access. Production browser
+access and peer ingress remain unverified.
 The workstation did not observe `tag:pihole-home` on Donbot at inspection.
+
+### 2026-12-13 — Donbot VM host-access retry
+
+Host-side execution opened `/dev/kvm` read-write. The initial named smoke
+had no run manifest. Skillet then created `donbot-double-pihole-pilot` on
+the Flatpak backend, booted Fedora CoreOS and established SSH. The guest
+failed before signed boot while importing uCore because the 10 GiB source
+disk hit OSTree's minimum free-space threshold. The test-scoped Donbot
+vault audit reported no missing or invalid entries. A separate
+`double-pihole-roomy` run uses a 48 GiB derivative of the same source
+image, prepared in an owner-private directory.
+
+The 48 GiB run reached signed uCore and completed base and user readiness.
+`skillet test smoke donbot --instance double-pihole-roomy` passed the
+credential-free fixture before and after reboot and returned the run to
+Ready. The fixture evidence remains under `/var/lib/skillet-smoke` in the
+owned guest. The undersized first run was disposed after recording its
+failure. Test UI provisioning with the disposable bridge gateway stopped at
+the expired workstation vault unlock. The authenticated dashboard and peer
+API checks remain open, and the 48 GiB VM is retained for them.
