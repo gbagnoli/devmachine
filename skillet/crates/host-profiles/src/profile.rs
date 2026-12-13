@@ -171,10 +171,23 @@ impl HostService {
         }
     }
 
+    pub(crate) fn private_backend_name(&self) -> Option<&'static str> {
+        self.ui
+            .filter(|ui| ui.tailnet_identity)
+            .map(|ui| ui.name)
+            .or(match self.config {
+                ServiceConfig::Syncthing {
+                    instance: skillet_syncthing::Instance::Magiusstaff,
+                    ..
+                } => Some(self.name()),
+                _ => None,
+            })
+    }
+
     fn backend_network(&self, host: &str) -> String {
-        self.ui.filter(|ui| ui.tailnet_identity).map_or_else(
+        self.private_backend_name().map_or_else(
             || host.into(),
-            |ui| skillet_caddy::private_network(host, ui.name).unit_name,
+            |name| skillet_caddy::private_network(host, name).unit_name,
         )
     }
 

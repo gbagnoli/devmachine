@@ -331,6 +331,8 @@ skillet/
   attaching the database to a shared ingress network. Application activation must
   create its own declared database network independently of proxy policy; verify
   fresh composition as well as the real route.
+  Derive runtime attachment and acceptance expectations from the same
+  service network selection, including private services without a UI declaration.
 - Public applications requiring a native ownership claim must retain a private
   initial setup path. Derive public readiness from host-owned application state, never a
   workstation-supplied credential flag, and deny routing until setup is complete.

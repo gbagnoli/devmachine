@@ -6432,3 +6432,19 @@ apply. The application smoke log remains in the owned VM run directory.
 Starting Caddy with its retained configuration restored the dashboard on
 the same boot. A workstation retest confirmed the page, local blocking
 and query reads, foreign-origin denial, and configuration-write denial.
+
+### 2026-12-13 — Donbot Magiusstaff smoke expectation
+
+The Donbot acceptance plan now derives Magiusstaff's dedicated bridge from
+the same selection as runtime setup. Formatting, strict workspace Clippy,
+workspace all-target tests and Joey's Fedora base repeat apply passed.
+Workspace tests ran on the host because the sandbox denied the NUT tests'
+loopback sockets.
+
+The application smoke on `double-pihole-roomy` passed both fixture phases,
+the native Pi-hole listener and blocking checks, and the Magiusstaff runtime
+checks. The fixture evidence remains under `/var/lib/skillet-smoke` in the
+owned guest.
+The application smoke stopped at `gokapi.service`, which stayed inactive
+for 120 seconds after reboot. Full host repeat apply and dashboard ingress
+recovery remain unverified.

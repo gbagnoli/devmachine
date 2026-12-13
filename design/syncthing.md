@@ -31,6 +31,9 @@ a source server's live identity into a disposable VM.
 The bridged container can limit LAN discovery compared with host networking.
 This follows the existing Chef port-published container and keeps service-name
 DNS available; real peer connectivity is separate from bridge configuration.
+The Magiusstaff instance keeps its dedicated bridge even without a private UI
+declaration. Application smoke derives the expected bridge from the same
+selection as runtime setup.
 
 References: [official Syncthing container guidance](https://github.com/syncthing/syncthing/blob/main/README-Docker.md),
 [shared storage design](storage.md), [Pi-hole network design](pihole-network.md).

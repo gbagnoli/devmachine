@@ -67,8 +67,10 @@ cycle, foreign-origin denial and configuration-write denial.
 [Disposable ingress evidence](archive/ACCEPTANCE.md#2026-12-13--donbot-disposable-private-ingress)
 
 Automatic ingress recovery still needs a booted Skillet build that knows
-the dashboard declaration. The full application smoke also needs the
-Syncthing network mismatch resolved before it can verify repeat apply.
+the dashboard declaration. The application smoke now takes its expected
+Magiusstaff bridge from the same service declaration as runtime setup.
+The named VM passed that check and then reached a Gokapi startup timeout,
+before repeat apply. [Runtime evidence](archive/ACCEPTANCE.md#2026-12-13--donbot-magiusstaff-smoke-expectation)
 
 1. Complete named disposable runtime and browser acceptance using the
    published image and native Pi-hole v6 with synthetic identities, names and data. Validate AMD64

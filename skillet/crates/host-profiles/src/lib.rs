@@ -382,14 +382,7 @@ fn apply_syncthing(
             "syncthing apply received an incompatible service declaration".to_string(),
         ));
     };
-    let private_name = service
-        .ui
-        .filter(|ui| ui.tailnet_identity)
-        .map(|ui| ui.name)
-        .or_else(|| {
-            (instance == skillet_syncthing::Instance::Magiusstaff).then(|| instance.name())
-        });
-    let network_name = if let Some(name) = private_name {
+    let network_name = if let Some(name) = service.private_backend_name() {
         let network = skillet_caddy::private_network(profile.id.as_str(), name);
         skillet_podman::ensure_network(system, files, &network)?;
         network.unit_name

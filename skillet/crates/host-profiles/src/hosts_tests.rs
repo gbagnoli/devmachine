@@ -117,6 +117,20 @@ fn jellyfin_uses_arr_library_sources_and_both_zone_root_public_names() {
 }
 
 #[test]
+fn donbot_acceptance_expects_the_dedicated_magiusstaff_bridge() {
+    let plan = super::profile_for_name("donbot").unwrap().acceptance_plan();
+    let service = plan
+        .services
+        .iter()
+        .find(|service| service.unit == "syncthing-magiusstaff.service")
+        .unwrap();
+    assert_eq!(
+        service.network_mode.as_deref(),
+        Some("donbot-syncthing-magiusstaff")
+    );
+}
+
+#[test]
 fn donbot_shares_the_yoga_library_across_media_and_file_services() {
     let library = "/var/lib/data/media/files/library/yoga-pilates";
     let plan = super::profile_for_name("donbot").unwrap().acceptance_plan();
