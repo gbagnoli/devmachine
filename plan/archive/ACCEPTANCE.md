@@ -6334,3 +6334,20 @@ upstream `9437b6f`. Node validated the inline script and exercised the
 one-instance configuration, native SID handling, proxy mode without a SID,
 denial and recovery. No real Pi-hole, browser, dashboard image or Tailscale
 Service was used in this check. See the [rollout plan](../DOUBLE-PIHOLE.md).
+
+### 2026-12-13 — Double Pi-hole Donbot preflight
+
+Public GHCR manifest inspection verified
+`ghcr.io/gbagnoli/dobbelt-pi-hole:sha-d010fc433f16902db4e08d5b48e73ff01238a9bd`
+at index digest `sha256:1d1a8e2f44eb91df8a3f7542fb3c3afa86fd54042d36a08f4d5fc6b76e5530f5`
+with Linux AMD64 and ARM64 entries. Read-only SSH found that Donbot is
+AMD64 and its Tailscale, Caddy, Skillet identity broker and Pi-hole units
+are active. The dashboard unit was absent. Noninteractive sudo required a
+password. The [pilot plan](../DOUBLE-PIHOLE.md) records the remaining
+implementation, verification and activation.
+
+A local Podman smoke used the pinned AMD64 image with a temporary read-only
+index override. It served the three named members with proxy authentication
+enabled, loaded Chart.js, and returned 404 for the bare container API path.
+This verifies packaging and configuration injection. The smoke did not
+exercise a Pi-hole API, tailnet authorization or Donbot deployment.
