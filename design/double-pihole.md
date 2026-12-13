@@ -57,6 +57,11 @@ automation, and test session continuity across replicas. Pi-hole documents
 source-IP binding for sessions, so a change of proxy can require re-login.
 [Pi-hole API authentication](https://docs.pi-hole.net/api/auth/)
 
+The dashboard container registers the hostname used by Caddy on its
+private bridge. After authorization and method/path validation, both
+native Pi-hole hops set the same Pi-hole Host and Origin as its private
+UI. The hop between nodes uses the peer's HTTPS hostname.
+
 The dashboard offers per-instance administration and explicit writes across
 selected members. Such writes can partially succeed. Report outcomes per
 member and confirm state before retrying an ambiguous write. Skillet keeps

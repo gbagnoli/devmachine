@@ -6389,3 +6389,46 @@ owned guest. The undersized first run was disposed after recording its
 failure. Test UI provisioning with the disposable bridge gateway stopped at
 the expired workstation vault unlock. The authenticated dashboard and peer
 API checks remain open, and the 48 GiB VM is retained for them.
+
+### 2026-12-13 — Donbot disposable private ingress
+
+After vault unlock, test UI provisioning completed on `double-pihole-roomy`.
+The private dashboard returned 502 from the workstation. The container
+and nginx were running, and Caddy logged a lookup failure for the dashboard
+hostname. Quadlet had created the container under its systemd-prefixed
+default name. The native private Pi-hole route reported blocking enabled,
+while the dashboard API returned a Pi-hole 401. Foreign browser origins
+were denied with 403.
+
+The correction explicitly registers the dashboard container name and
+sets the native Pi-hole Host and Origin on the local and receiver hops.
+Formatting, strict workspace Clippy, workspace all-target tests, Joey
+Fedora base repeat apply and the packaged Caddy/nginx configuration checks
+passed.
+
+The corrected disposable origin resolved to the expected guest. A workstation
+HTTPS client using the staging certificate exception received the dashboard
+with all three labels and proxy authentication enabled. Donbot's local
+blocking status and a query-bearing read succeeded. The native API created
+and deleted a unique exact deny entry under `.invalid`, with inventory
+readback after each operation. A foreign Origin and a configuration PATCH
+were denied with 403.
+
+The application smoke initially stopped during fixture upload because
+the 48 GiB guest filesystem was full. The owned disk and its existing
+Btrfs partition were expanded in place to 96 GiB, leaving 48 GiB free
+before the retry.
+
+The retry passed both fixture phases and Pi-hole's IPv4/IPv6 TCP/UDP
+listener and blocking checks. The host application smoke stopped at
+`syncthing-magiusstaff` because its network attachment differed from the
+acceptance plan. The dashboard container was active after reboot, but the
+booted signed image's Skillet (`b7fa848e1c0e)) rejected the new UI
+declaration and Caddy did not start. The temporary workstation runner
+had been removed as intended at the end of provisioning. This run does
+not establish automatic dashboard ingress recovery or a full host repeat
+apply. The application smoke log remains in the owned VM run directory.
+
+Starting Caddy with its retained configuration restored the dashboard on
+the same boot. A workstation retest confirmed the page, local blocking
+and query reads, foreign-origin denial, and configuration-write denial.

@@ -47,6 +47,8 @@ fn selects_private_dashboard_and_peers_without_changing_the_wire_format() {
         .unwrap();
     assert!(route.find("uri /auth?").unwrap() < route.find("handle /api1/*").unwrap());
     assert!(route.contains("reverse_proxy pihole:8088"));
+    assert!(route.contains("header_up Host pi.hole"));
+    assert!(route.contains("header_up Origin http://pi.hole"));
     assert!(route.contains("https://pihole.clamps.ui.example.invalid"));
     assert!(route.contains("https://pihole.joey.ui.example.invalid"));
     for role in [

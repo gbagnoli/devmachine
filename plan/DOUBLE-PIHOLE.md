@@ -61,6 +61,15 @@ another Pi-hole or claim atomicity for multi-member changes.
 
 ## Validate and deploy
 
+The named Donbot VM served the pinned three-panel dashboard over the private
+origin. Donbot's local panel passed API reads, one exact-domain add/remove
+cycle, foreign-origin denial and configuration-write denial.
+[Disposable ingress evidence](archive/ACCEPTANCE.md#2026-12-13--donbot-disposable-private-ingress)
+
+Automatic ingress recovery still needs a booted Skillet build that knows
+the dashboard declaration. The full application smoke also needs the
+Syncthing network mismatch resolved before it can verify repeat apply.
+
 1. Complete named disposable runtime and browser acceptance using the
    published image and native Pi-hole v6 with synthetic identities, names and data. Validate AMD64
    assets, Podman/Caddy wiring, browser proxy-auth behavior and API method,

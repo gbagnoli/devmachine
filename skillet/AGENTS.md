@@ -274,6 +274,9 @@ skillet/
 - Identity-protected UI aliases, backend network selection and runtime acceptance
   must derive from the same caller declaration. Do not leave a shared backend
   attachment that bypasses the proxy's authentication decision.
+- Match the proxy's backend hostname to the container's actual registered
+  name. Preserve the native consumer's Host and Origin requirements and
+  verify the page and API through the deployed proxy.
 - Ingress naming, DNS destinations and proxy access must share the caller's
   explicit exposure declaration. Never infer public routing from private
   addresses or UI prefixes. Retained payload migration must preserve its private

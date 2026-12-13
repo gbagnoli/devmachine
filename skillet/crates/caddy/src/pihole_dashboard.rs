@@ -88,6 +88,7 @@ where
                 (
                     "Container".into(),
                     vec![
+                        format!("ContainerName={SERVICE}"),
                         "ReadOnly=true".into(),
                         "NoNewPrivileges=true".into(),
                         "DropCapability=all".into(),
@@ -172,11 +173,16 @@ fn write_route(
                         }}"
         );
     }
+    let upstream_headers = if upstream_prefix == "/api" {
+        "header_up Host pi.hole\n                            header_up Origin http://pi.hole"
+    } else {
+        "header_up Host {upstream_hostport}"
+    };
     let _ = writeln!(
         config,
         r"                        rewrite * {upstream_prefix}{{uri}}
                         reverse_proxy {upstream} {{
-                            header_up Host {{upstream_hostport}}
+                            {upstream_headers}
                             header_up -X-Skillet-User
                             header_up -Authorization
                             header_up -Cookie
