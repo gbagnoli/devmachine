@@ -341,36 +341,38 @@ fn tagged_assistant_is_scoped_to_mcp_and_revocation_is_immediate() {
 }
 
 #[test]
-fn homeassistant_relay_checks_both_the_tailnet_name_and_dedicated_tag() {
-    let temp = tempfile::tempdir().unwrap();
-    let socket = temp.path().join("daemon.sock");
-    let server = tiny_http::Server::http_unix(&socket).unwrap();
-    let worker = std::thread::spawn(move || {
-        for node in [
-            serde_json::json!({"Name":"donbot.example.ts.net.","Tags":[HA_RELAY_TAG]}),
-            serde_json::json!({"Name":"other.example.ts.net.","Tags":[HA_RELAY_TAG]}),
-            serde_json::json!({"Name":"donbot.example.ts.net.","Tags":["tag:skillet-server"]}),
-        ] {
-            let request = server
-                .recv_timeout(Duration::from_secs(5))
-                .unwrap()
-                .unwrap();
-            request
-                .respond(tiny_http::Response::from_string(
-                    serde_json::json!({"Node":node}).to_string(),
-                ))
-                .unwrap();
+fn machine_relays_check_both_the_tailnet_name_and_dedicated_tag() {
+    for tag in [HA_RELAY_TAG, crate::pihole_dashboard::HOME_TAG] {
+        let temp = tempfile::tempdir().unwrap();
+        let socket = temp.path().join("daemon.sock");
+        let server = tiny_http::Server::http_unix(&socket).unwrap();
+        let worker = std::thread::spawn(move || {
+            for node in [
+                serde_json::json!({"Name":"donbot.example.ts.net.","Tags":[tag]}),
+                serde_json::json!({"Name":"other.example.ts.net.","Tags":[tag]}),
+                serde_json::json!({"Name":"donbot.example.ts.net.","Tags":["tag:skillet-server"]}),
+            ] {
+                let request = server
+                    .recv_timeout(Duration::from_secs(5))
+                    .unwrap()
+                    .unwrap();
+                request
+                    .respond(tiny_http::Response::from_string(
+                        serde_json::json!({"Node":node}).to_string(),
+                    ))
+                    .unwrap();
+            }
+        });
+        let api = LocalApi::new(&socket).unwrap();
+        assert!(super::authorize_tagged_node("192.0.2.1:1234", "donbot", tag, &api).is_none());
+        for expected in [Some(tag), None, None] {
+            assert_eq!(
+                super::authorize_tagged_node("100.64.0.1:1234", "donbot", tag, &api).as_deref(),
+                expected,
+            );
         }
-    });
-    let api = LocalApi::new(&socket).unwrap();
-    assert!(super::authorize_relay("192.0.2.1:1234", "donbot", &api).is_none());
-    assert_eq!(
-        super::authorize_relay("100.64.0.1:1234", "donbot", &api).as_deref(),
-        Some(HA_RELAY_TAG)
-    );
-    assert!(super::authorize_relay("100.64.0.1:1234", "donbot", &api).is_none());
-    assert!(super::authorize_relay("100.64.0.1:1234", "donbot", &api).is_none());
-    worker.join().unwrap();
+        worker.join().unwrap();
+    }
 }
 
 #[test]

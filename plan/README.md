@@ -10,7 +10,7 @@ commands and [design](../design/README.md) for architecture. The
 | Work | Next open step |
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
-| [Double Pi-hole](DOUBLE-PIHOLE.md) | Implement and validate one private dashboard on Donbot for Donbot, Clamps and Joey. |
+| [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |
 
 ## Remaining acceptance and operations
 

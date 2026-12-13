@@ -758,10 +758,10 @@ fn apply_media_host(
 
     let mut names = Vec::new();
     if config.has_backend(skillet_media::DownloadBackend::Sabnzbd) {
-        let sites = skillet_caddy::CaddySites::parse(
+        let sites = parse_profile_caddy_sites(
             credentials.require(CADDY_SITES_CREDENTIAL)?,
-            hostname,
-            &profile.ui_services(),
+            &profile,
+            Vec::new(),
         )?;
         let site = sites
             .services
@@ -794,11 +794,10 @@ fn apply_joplin_host(
             _ => None,
         })
         .ok_or_else(|| ApplyError::FixtureInput("host does not declare Joplin".into()))?;
-    let services = profile.ui_services();
-    let sites = skillet_caddy::CaddySites::parse(
+    let sites = parse_profile_caddy_sites(
         credentials.require(CADDY_SITES_CREDENTIAL)?,
-        hostname,
-        &services,
+        &profile,
+        Vec::new(),
     )?;
     let site = sites
         .services
@@ -844,11 +843,10 @@ fn apply_airtrail_host(
             _ => None,
         })
         .ok_or_else(|| ApplyError::FixtureInput("host does not declare AirTrail".into()))?;
-    let services = profile.ui_services();
-    let sites = skillet_caddy::CaddySites::parse(
+    let sites = parse_profile_caddy_sites(
         credentials.require(CADDY_SITES_CREDENTIAL)?,
-        hostname,
-        &services,
+        &profile,
+        Vec::new(),
     )?;
     let origin = sites
         .services
@@ -988,6 +986,24 @@ fn apply_datadog_host(
     Ok(())
 }
 
+fn parse_profile_caddy_sites(
+    contents: &str,
+    profile: &HostProfile,
+    mut optional: Vec<skillet_caddy::UiService>,
+) -> Result<skillet_caddy::CaddySites, skillet_caddy::CaddyError> {
+    let (required, dashboard): (Vec<_>, Vec<_>) = profile
+        .ui_services()
+        .into_iter()
+        .partition(|site| site.name != skillet_caddy::pihole_dashboard::SERVICE);
+    optional.extend(dashboard);
+    skillet_caddy::CaddySites::parse_with_optional(
+        contents,
+        profile.id.as_str(),
+        &required,
+        &optional,
+    )
+}
+
 fn apply_caddy_host(
     hostname: &str,
     system: &dyn SystemResource,
@@ -996,16 +1012,11 @@ fn apply_caddy_host(
 ) -> Result<(), ApplyError> {
     let profile =
         profile_for_name(hostname).ok_or_else(|| ApplyError::UnknownHost(hostname.to_string()))?;
-    let services = profile.ui_services();
-    if services.is_empty() {
+    if profile.ui_services().is_empty() {
         return Err(ApplyError::FixtureInput(format!(
             "host {hostname} declares no UI services"
         )));
     }
-    let ui_config = HostUiConfig {
-        network_name: profile.id.as_str().to_string(),
-        services,
-    };
     if profile.requires_data_mount {
         files.require_btrfs_subvolume_mount(
             std::path::Path::new("/var/lib/data"),
@@ -1026,11 +1037,10 @@ fn apply_caddy_host(
             [current, retained]
         })
         .collect::<Vec<_>>();
-    let mut sites = skillet_caddy::CaddySites::parse_with_optional(
+    let mut sites = parse_profile_caddy_sites(
         credentials.require(CADDY_SITES_CREDENTIAL)?,
-        hostname,
-        &ui_config.services,
-        &optional,
+        &profile,
+        optional,
     )?;
     if sites.tenant.is_some() && !profile.supports_service(skillet_caddy::tenant::SERVICE) {
         return Err(ApplyError::FixtureInput(
@@ -1039,6 +1049,7 @@ fn apply_caddy_host(
     }
     project_ui_readiness(&profile, files, &mut sites)?;
     sites.enable_arr_manager(profile.arr_manager_services)?;
+    sites.select_pihole_dashboard(profile.pihole_dashboard)?;
     let token = credentials
         .require(CLOUDFLARE_ACME_TOKEN_CREDENTIAL)?
         .to_string();
@@ -1057,7 +1068,7 @@ fn apply_caddy_host(
             system,
             files,
             &sites,
-            &ui_config.network_name,
+            profile.id.as_str(),
             profile.dual_access_services,
             google,
         )?;
@@ -1066,11 +1077,11 @@ fn apply_caddy_host(
             system,
             files,
             &sites,
-            &ui_config.network_name,
+            profile.id.as_str(),
             peer,
         )?;
     } else {
-        skillet_caddy::apply(system, files, &sites, &ui_config.network_name)?;
+        skillet_caddy::apply(system, files, &sites, profile.id.as_str())?;
     }
     Ok(())
 }
@@ -1254,10 +1265,10 @@ fn apply_plex_host(
             _ => None,
         })
         .ok_or_else(|| ApplyError::FixtureInput("host does not declare Plex".into()))?;
-    let sites = skillet_caddy::CaddySites::parse(
+    let sites = parse_profile_caddy_sites(
         credentials.require(CADDY_SITES_CREDENTIAL)?,
-        hostname,
-        &profile.ui_services(),
+        &profile,
+        Vec::new(),
     )?;
     let site = sites
         .services
@@ -1317,10 +1328,10 @@ fn apply_gokapi_host(
             _ => None,
         })
         .ok_or_else(|| ApplyError::FixtureInput("host does not declare Gokapi".into()))?;
-    let sites = skillet_caddy::CaddySites::parse(
+    let sites = parse_profile_caddy_sites(
         credentials.require(CADDY_SITES_CREDENTIAL)?,
-        hostname,
-        &profile.ui_services(),
+        &profile,
+        Vec::new(),
     )?;
     let settings = gokapi_settings(
         &sites,

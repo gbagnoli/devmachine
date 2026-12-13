@@ -17,6 +17,7 @@ pub mod cache;
 pub mod dual_access;
 mod homeassistant_relay;
 pub mod host_proxy;
+pub mod pihole_dashboard;
 pub mod sharing;
 pub mod tenant;
 
@@ -146,6 +147,8 @@ pub struct CaddySites {
     /// Guest-owned proxy policy selected after validating the encrypted sites.
     #[serde(skip)]
     arr_manager_services: std::collections::BTreeSet<String>,
+    #[serde(skip)]
+    pihole_dashboard: pihole_dashboard::Role,
     #[serde(default)]
     pub tailnet_users: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -168,6 +171,7 @@ impl std::fmt::Debug for CaddySites {
             .field("acme_staging", &self.acme_staging)
             .field("machine_hostname", &self.machine_hostname)
             .field("arr_manager_services", &self.arr_manager_services)
+            .field("pihole_dashboard", &self.pihole_dashboard)
             .field("services", &self.services)
             .field("tailnet_users", &self.tailnet_users)
             .field(
@@ -317,6 +321,7 @@ impl CaddySites {
             machine_hostname,
             services: sites,
             arr_manager_services: std::collections::BTreeSet::new(),
+            pihole_dashboard: pihole_dashboard::Role::Disabled,
             tailnet_users: Vec::new(),
             homeassistant_api_token: None,
             google_oauth: None,
@@ -428,6 +433,39 @@ impl CaddySites {
             }
         }
         self.arr_manager_services = names.iter().map(|name| (*name).to_owned()).collect();
+        Ok(())
+    }
+
+    /// Apply the canonical guest role to validated private sites.
+    pub fn select_pihole_dashboard(
+        &mut self,
+        role: pihole_dashboard::Role,
+    ) -> Result<(), CaddyError> {
+        let private = |name| {
+            self.services.iter().any(|site| {
+                site.name == name && site.tailnet_identity && site.access == SiteAccess::Tailnet
+            })
+        };
+        self.pihole_dashboard = match role {
+            pihole_dashboard::Role::Disabled => role,
+            pihole_dashboard::Role::Dashboard if private("pihole") => {
+                if private(pihole_dashboard::SERVICE) {
+                    role
+                } else {
+                    // An older retained Caddy payload carries no dashboard site.
+                    pihole_dashboard::Role::Disabled
+                }
+            }
+            pihole_dashboard::Role::Receiver { dashboard } if private("pihole") => {
+                validate_label(dashboard, "Pi-hole dashboard peer")?;
+                role
+            }
+            _ => {
+                return Err(CaddyError::InvalidConfiguration(
+                    "Double Pi-hole requires a private identity-protected Pi-hole site".into(),
+                ))
+            }
+        };
         Ok(())
     }
 
@@ -708,6 +746,14 @@ fn render_site(
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
+    if let pihole_dashboard::Role::Receiver { dashboard } = sites.pihole_dashboard {
+        if service.name == "pihole"
+            && service.tailnet_identity
+            && service.access == SiteAccess::Tailnet
+        {
+            config.push_str(&pihole_dashboard::receiver_route(dashboard));
+        }
+    }
     if service.tailnet_identity {
         render_identity_policy(
             &mut config,
@@ -752,6 +798,14 @@ fn render_site(
         ));
         config.push_str("    }\n}\n");
         return config;
+    }
+    if service.name == pihole_dashboard::SERVICE
+        && sites.pihole_dashboard == pihole_dashboard::Role::Dashboard
+    {
+        config.push_str(&pihole_dashboard::dashboard_routes(
+            &sites.host,
+            &sites.ui_domain,
+        ));
     }
     if service.name == "homer" {
         render_homer_routes(&mut config, sites);
@@ -1301,6 +1355,9 @@ where
     S: AccountLookupResource + AccountResource + PodmanSecretResource + ServiceResource + ?Sized,
     F: FileMutationResource + FileReadResource + ?Sized,
 {
+    if sites.pihole_dashboard == pihole_dashboard::Role::Dashboard {
+        pihole_dashboard::apply(system, files, &sites.host)?;
+    }
     let (mut networks, auth_volumes) = backend_resources(system, files, sites, network_name)?;
     let redirect = dual_access
         .map(|inventory| inventory.files_redirect(sites))

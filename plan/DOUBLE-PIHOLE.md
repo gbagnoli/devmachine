@@ -19,45 +19,29 @@ Caddy, identity broker and Pi-hole units were active at preflight. Its
 dashboard unit was absent and production changes require interactive sudo.
 [Preflight evidence](archive/ACCEPTANCE.md#2026-12-13--double-pi-hole-donbot-preflight)
 
-## Implementation order
+## Implemented pilot slice
 
-1. **Declare the pilot.** Add an explicit Donbot dashboard capability in the
-   canonical caller. Declare Home peer receivers on Clamps and Joey and
-   the stable map below. Carry environment-resolved UI names through the
-   existing Caddy credential delivery. Keep approved peer identities and
-   bubble tags in reviewed caller policy. Resolve current overlay addresses
-   from bounded, read-only Tailscale observations and keep offline members
-   in their slots. Check that the selected address is the intended tagged
-   peer before delivering administrative traffic.
-2. **Package the private replica.** Add a digest-pinned, read-only Quadlet
-   on a dedicated strict backend bridge shared with Caddy. Stage the
-   configured index with Home's labels, count three and proxy auth enabled.
-   Verify the exact pinned asset layout and the generated config before
-   activation. Publish no container port. Use the existing DNS-only UI
-   hostname lifecycle for `double-pihole.donbot.<ui-domain>`, with identity
-   authorization and browser origin checks on assets and API requests.
-   Keep the hostname out of Donbot's public Google route selection.
-3. **Implement and constrain API routing.** Resolve the fixed paths below
-   through the Donbot Caddy site. Authorize the human on every request.
-   Route remote slots over verified HTTPS to a dedicated private route
-   on each target. Each receiver uses fresh WhoIs on the actual peer,
-   requires the approved Donbot identity and exact `tag:pihole-home`, and
-   passes only allowed requests to its local Pi-hole from the existing
-   private bridge. Use tailnet grants scoped to Donbot and the two peer
-   HTTPS endpoints. Strip client-supplied identity headers and never
-   put management credentials in dashboard assets.
-4. **Wire staging, readiness and rollback.** Deliver the complete Caddy
-   configuration before starting a new consumer and retain older encrypted
-   site payload compatibility. Converge the dashboard at boot and on repeat
-   apply. A failed member gets a per-slot error and can recover without
-   changing the slot map. Removal withdraws only the dashboard and peer
-   routes. Keep native Pi-hole access available for recovery.
+- Donbot declares the digest-pinned, read-only dashboard Quadlet. Caddy uses
+  a dedicated strict backend bridge and the normal private UI credential
+  delivery. The Quadlet installs for boot. A retained Caddy payload without
+  the dashboard site remains valid until fresh Caddy credentials arrive.
+- The pinned dashboard assets are configured through the mounted nginx
+  configuration. Donbot's route uses the normal per-request identity and
+  browser origin checks and is outside the public Google route selection.
+- Clamps and Joey accept the versioned peer API path on their existing
+  private Pi-hole HTTPS origins. The broker checks the real peer's WhoIs
+  node name and exact `tag:pihole-home`. Browse and exact allow/deny
+  operations use the same method/path allowlist on Donbot and the receivers.
+
+The pilot uses the selected hosts' existing private UI DNS names for remote
+routing. Stable node-ID inventory and tag-based address discovery remain
+follow-ups before more replicas can join the bubble.
 
 | Dashboard slot | Member | Upstream path |
 | --- | --- | --- |
 | `/api1/` | Donbot | Local Pi-hole private bridge, `/api/` |
-| `/api2/` | Clamps | Clamps private peer HTTPS route, `/api/` |
-| `/api3/` | Joey | Joey private peer HTTPS route, `/api/` |
+| `/api2/` | Clamps | Clamps private Pi-hole HTTPS origin, `/skillet-pihole-peer/v1/` |
+| `/api3/` | Joey | Joey private Pi-hole HTTPS origin, `/skillet-pihole-peer/v1/` |
 
 ### Pilot API boundary
 
@@ -77,18 +61,18 @@ another Pi-hole or claim atomicity for multi-member changes.
 
 ## Validate and deploy
 
-1. In a named disposable runtime, use the published image and native
-   Pi-hole v6 with synthetic identities, names and data. Validate AMD64
+1. Complete named disposable runtime and browser acceptance using the
+   published image and native Pi-hole v6 with synthetic identities, names and data. Validate AMD64
    assets, Podman/Caddy wiring, browser proxy-auth behavior and API method,
    body and query preservation. Exercise valid and denied operations,
    encoded paths, forged identity, wrong tags, identity lookup outage,
    cross-origin requests, one peer offline and safe recovery. Run required
    workspace checks and capture the runtime evidence.
-2. Approve Home membership and Tailscale grants. Activate the private peer
-   receivers on Clamps and Joey through normal authenticated Skillet apply.
-   Verify those routes from Donbot and verify unrelated clients are denied.
-   Apply the sole dashboard on Donbot, then verify all three panels and the
-   native recovery UIs through the real tailnet paths.
+2. Apply Donbot and test its local panel at the private dashboard origin.
+   To test all three panels, add `tag:pihole-home` to Donbot alongside its
+   other tags, grant it HTTPS connectivity to Clamps and Joey, and apply
+   the two peer host profiles. Verify Donbot's access to both receiver
+   routes and denial for unrelated clients through the actual tailnet path.
 3. Verify reversible per-member administration and failure reporting using
    approved test data. Reapply and check reboot recovery, unchanged DNS
    service, and direct backend denial over IPv4 and IPv6. Record each result
@@ -96,8 +80,8 @@ another Pi-hole or claim atomicity for multi-member changes.
 
 ## After the pilot
 
-Add replicas and `svc:pihole-home` advertisement, readiness, drain and
-recovery. Validate trusted client identity over the shared ingress, distinct
+Add stable node-ID inventory and tag-based address discovery. Add replicas
+and `svc:pihole-home` advertisement, readiness, drain and recovery. Validate trusted client identity over the shared ingress, distinct
 host and dashboard failures, and repeat boot. Define the Service and grants
 in the tailnet admin console. Roll out Roberto independently after
 single-member runtime acceptance.

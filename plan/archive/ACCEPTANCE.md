@@ -6351,3 +6351,20 @@ index override. It served the three named members with proxy authentication
 enabled, loaded Chart.js, and returned 404 for the bare container API path.
 This verifies packaging and configuration injection. The smoke did not
 exercise a Pi-hole API, tailnet authorization or Donbot deployment.
+
+### 2026-12-13 — Double Pi-hole pilot implementation checks
+
+The pinned AMD64 dashboard served the three labels and enabled proxy mode
+through the read-only nginx configuration. Generated dashboard and peer
+Caddy configurations validated with the packaged consumer. The real Caddy
+fixture forwarded a query and the permitted exact-domain methods, denied
+managed writes and an encoded separator, and denied requests after fixture
+authorization was withdrawn. A separate disposable native Pi-hole v6
+container accepted exact-domain creation and deletion.
+
+Formatting, strict workspace Clippy, workspace all-target tests, pinned
+workflow lint and Joey Fedora base repeat apply passed. The retained Donbot
+Caddy payload also decoded without creating the new dashboard route. The
+named Donbot VM smoke could not start because this workstation lacks
+`/dev/kvm`. Production browser access and peer ingress remain unverified.
+The workstation did not observe `tag:pihole-home` on Donbot at inspection.

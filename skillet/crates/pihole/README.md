@@ -111,3 +111,17 @@ leaves client assignments to the operator.
 Check **Lists** after apply for a successful Gravity download. Pi-hole's usual
 Gravity schedule refreshes the subscriptions thereafter. See the
 [Pi-hole design](../../../design/pihole-network.md#fleet-adlists).
+
+## Donbot Double Pi-hole pilot
+
+The private dashboard is at `https://double-pihole.donbot.<ui-domain>/`.
+From the Skillet workspace, apply Donbot to start the dashboard and test
+its local panel. For remote panels, add `tag:pihole-home` to Donbot's
+Tailscale tags, grant it HTTPS connectivity to Clamps and Joey, and apply
+both peer profiles to install their private API receivers.
+
+The dashboard authenticates through Caddy. It can read all three selected
+Pi-holes and add or remove exact allow/deny domains. Other dashboard write
+operations return a denial during the pilot. Use the existing native Pi-hole
+UIs for recovery and operations outside the pilot. The [rollout plan](../../../plan/DOUBLE-PIHOLE.md)
+tracks the remaining runtime and failover checks.

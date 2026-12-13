@@ -168,6 +168,8 @@ jobs:
           cargo test -p skillet_caddy generated_identity_caddyfile_validates_with_the_real_consumer -- --ignored
           cargo test -p skillet_caddy real_caddy_no_auth_refresh_stays_behind_identity_gate -- --ignored
           cargo test -p skillet_caddy real_caddy_authorizes_empty_queries_and_preserves_backend_uri -- --ignored
+          cargo test -p skillet_caddy generated_pilot_configs_pass_the_real_consumers -- --ignored
+          cargo test -p skillet_caddy real_caddy_double_pihole_enforces_pilot_api_methods_and_paths -- --ignored
           cargo test -p skillet_caddy real_caddy_sets_arr_manager_scope_only_on_declared_routes -- --ignored
           cargo test -p skillet_caddy real_caddy_homeassistant_navigation_retains_identity_and_origin_guards -- --ignored
           cargo test -p skillet_caddy real_caddy_public_native_auth_and_private_denial_share_the_same_listener -- --ignored

@@ -507,7 +507,8 @@ fn donbot_declares_joplin_and_airtrail_uis_that_register_with_homer_and_caddy() 
             "lidarr",
             "sabnzbd",
             "files",
-            "homer"
+            "homer",
+            skillet_caddy::pihole_dashboard::SERVICE,
         ]
     );
     assert!(
@@ -814,6 +815,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
         signed_image: None,
         dual_access_services: &[],
         arr_manager_services: &[],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Disabled,
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -867,6 +869,7 @@ fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
         signed_image: None,
         dual_access_services: &[],
         arr_manager_services: &[],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Disabled,
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "192.0.2.0/24",
@@ -1779,12 +1782,15 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     use skillet_caddy::{dual_access::DnsInventory, CaddySites, UiEnvironment};
     let donbot = super::profile_for_name("donbot").unwrap();
     let pilot = &["homer", "files"];
+    assert!(!donbot
+        .dual_access_services
+        .contains(&skillet_caddy::pihole_dashboard::SERVICE));
     assert_eq!(
         donbot.dual_access_services.len() - 1,
         donbot
             .ui_services()
             .iter()
-            .filter(|ui| ui.tailnet_identity)
+            .filter(|ui| ui.tailnet_identity && ui.name != skillet_caddy::pihole_dashboard::SERVICE)
             .count()
     );
     let mut sites = CaddySites::from_host_with_zone(
@@ -2001,4 +2007,33 @@ fn donbot_arr_manager_scope_is_guest_owned_and_limited_to_media_tools() {
         }
     }
     assert!(sites.enable_arr_manager(&["plex"]).is_err());
+}
+
+#[test]
+fn donbot_accepts_caddy_payloads_from_before_the_pihole_dashboard() {
+    use skillet_caddy::{pihole_dashboard, CaddySites, UiEnvironment};
+    let profile = super::profile_for_name("donbot").unwrap();
+    let mut services = profile.ui_services();
+    for includes_dashboard in [true, false] {
+        let sites = CaddySites::from_host_with_zone(
+            "donbot",
+            &UiEnvironment {
+                ui_domain: "ui.example.invalid".into(),
+                acme_staging: true,
+            },
+            &services,
+            Some("example.invalid"),
+        )
+        .unwrap();
+        let payload = serde_json::to_string(&sites).unwrap();
+        let mut parsed = super::parse_profile_caddy_sites(&payload, &profile, Vec::new()).unwrap();
+        parsed
+            .select_pihole_dashboard(profile.pihole_dashboard)
+            .unwrap();
+        assert_eq!(
+            parsed.render().contains("handle /api1/*"),
+            includes_dashboard
+        );
+        services.retain(|service| service.name != pihole_dashboard::SERVICE);
+    }
 }

@@ -221,17 +221,20 @@ pub fn serve(socket: &Path, daemon: &Path, policy_file: &Path) -> Result<(), Aut
     Ok(())
 }
 
-fn authorize_relay(peer: &str, expected_node: &str, api: &LocalApi) -> Option<String> {
+fn authorize_tagged_node(
+    peer: &str,
+    expected_node: &str,
+    tag: &str,
+    api: &LocalApi,
+) -> Option<String> {
     let peer: SocketAddr = peer.parse().ok()?;
-    if !tailnet_peer(peer)
-        || super::validate_label(expected_node, "Home Assistant relay peer").is_err()
-    {
+    if !tailnet_peer(peer) || super::validate_label(expected_node, "tailnet relay peer").is_err() {
         return None;
     }
     let identity = api.whois(peer).ok()?;
     (identity.node.name.split('.').next() == Some(expected_node)
-        && identity.node.tags.iter().any(|tag| tag == HA_RELAY_TAG))
-    .then(|| HA_RELAY_TAG.into())
+        && identity.node.tags.iter().any(|value| value == tag))
+    .then(|| tag.into())
 }
 
 fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
@@ -241,7 +244,13 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
         .filter(|header| header.field.equiv("X-Skillet-Peer"));
     let peer = peers.next().map(|header| header.value.as_str());
     let path = request.url().strip_suffix('?').unwrap_or(request.url());
-    let relay_node = path.strip_prefix("/auth/ha-relay/");
+    let relay = path
+        .strip_prefix("/auth/ha-relay/")
+        .map(|node| (node, HA_RELAY_TAG))
+        .or_else(|| {
+            path.strip_prefix(super::pihole_dashboard::PEER_AUTH_PREFIX)
+                .map(|node| (node, super::pihole_dashboard::HOME_TAG))
+        });
     let mut scopes = request
         .headers()
         .iter()
@@ -256,7 +265,7 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
         // Caddy clears the application's query, but Go's URL.ForceQuery can
         // preserve a bare '?' (Mikochi sends /api/browse/?). Both forms have
         // the same empty query; keep rejecting all nonempty queries.
-        && (relay_node.is_some() || matches!(path, "/auth" | "/auth/ha-mcp"))
+        && (relay.is_some() || matches!(path, "/auth" | "/auth/ha-mcp"))
         && (scope.is_none() || allowed_tag == Some(ARR_MANAGER_TAG))
         && scopes.next().is_none()
         && peers.next().is_none()
@@ -268,8 +277,8 @@ fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
             .and_then(|policy| {
                 // Deserialization must not bypass validation.
                 let policy = Policy::new(policy.users.into_iter().collect()).ok()?;
-                if let Some(node) = relay_node {
-                    return authorize_relay(peer?, node, api);
+                if let Some((node, tag)) = relay {
+                    return authorize_tagged_node(peer?, node, tag, api);
                 }
                 authorize_scoped_peer(&policy, peer?, api, allowed_tag)
             })
@@ -320,7 +329,7 @@ where
     revision.update(&payload);
     revision.update(unit);
     revision.update(SOCKET_POLICY);
-    revision.update(b"arr-manager-scope-v1");
+    revision.update(b"pihole-peer-scope-v1");
     activate(
         system,
         files,

@@ -415,6 +415,79 @@ fn real_caddy_sets_arr_manager_scope_only_on_declared_routes() {
     }
 }
 
+#[test]
+#[ignore = "requires Podman and the Caddy container image"]
+fn real_caddy_double_pihole_enforces_pilot_api_methods_and_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let backend = HttpStub::new(false);
+    let auth = HttpStub::new(true);
+    let (_container, address) = start_caddy(
+        temp.path(),
+        crate::pihole_dashboard::SERVICE,
+        false,
+        &backend.address.to_string(),
+        auth.address,
+    );
+    let base = format!("http://{address}");
+    let client = reqwest::blocking::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let response = loop {
+        match client.get(format!("{base}/api1/queries?length=100")).send() {
+            Ok(response) => break response,
+            Err(error) => {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "Caddy not ready: {error}"
+                );
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+    };
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.text().unwrap(), "GET /api/queries?length=100");
+    for (method, path, status) in [
+        (reqwest::Method::POST, "/api1/domains/allow/exact", 200),
+        (
+            reqwest::Method::DELETE,
+            "/api1/domains/deny/exact/example.invalid",
+            200,
+        ),
+        (reqwest::Method::PATCH, "/api1/config", 403),
+        (reqwest::Method::POST, "/api1/action/gravity", 403),
+        (
+            reqwest::Method::DELETE,
+            "/api1/domains/deny/exact/example%2Finvalid",
+            403,
+        ),
+        (reqwest::Method::GET, "/api1/stats/summary-more", 403),
+    ] {
+        let response = client
+            .request(method.clone(), format!("{base}{path}"))
+            .send()
+            .unwrap();
+        assert_eq!(response.status(), status, "{method} {path}");
+        if status == 200 {
+            assert_eq!(
+                response.text().unwrap(),
+                format!("{method} /api{}", &path[5..])
+            );
+        }
+    }
+    auth.allowed.store(false, Ordering::SeqCst);
+    assert_eq!(
+        client
+            .get(format!("{base}/api1/dns/blocking"))
+            .send()
+            .unwrap()
+            .status(),
+        403
+    );
+}
+
 fn start_caddy(
     root: &Path,
     service: &str,
@@ -422,46 +495,14 @@ fn start_caddy(
     upstream: &str,
     authorization: std::net::SocketAddr,
 ) -> (Container, std::net::SocketAddr) {
-    let mut services = vec![UiService {
-        origin_policy: crate::OriginPolicy::Equivalent,
-        public_names: Vec::new(),
-        cache: None,
-        name: service.into(),
-        upstream: "backend".into(),
-        transport: crate::UpstreamTransport::Bridge,
-        port: 8080,
-        aliases: Vec::new(),
-        tailnet_identity: true,
-        anonymous_token_refresh: service == "files",
-        cross_site_get_paths: Vec::new(),
-        sharing: None,
-    }];
-    if with_homer {
-        let mut homer = services[0].clone();
-        homer.name = "homer".into();
-        homer.anonymous_token_refresh = false;
-        services.push(homer);
-    }
-    let mut sites = CaddySites::from_host(
-        "fixture",
-        &UiEnvironment {
-            ui_domain: "ui.example.invalid".into(),
-            acme_staging: true,
-        },
-        &services,
-    )
-    .unwrap();
-    if service == "sonarr" {
-        sites.enable_arr_manager(&[service]).unwrap();
-    }
-    let rendered = sites.render();
+    let (host, rendered) = fixture_sites(service, with_homer);
     // Loopback-only TCP fixtures avoid granting container processes access to
     // host-domain Unix sockets on enforcing hosts. This exercises HTTP guards;
     // production Unix transport and real WhoIs policy have separate acceptance.
     let reservation = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = reservation.local_addr().unwrap();
     let site = rendered
-        .split(&format!("\n{service}.fixture.ui.example.invalid {{"))
+        .split(&format!("\n{service}.{host}.ui.example.invalid {{"))
         .nth(1)
         .unwrap()
         .split("\nhomer.fixture.ui.example.invalid {")
@@ -481,6 +522,10 @@ fn start_caddy(
             "reverse_proxy backend:8080",
             &format!("reverse_proxy {upstream}"),
         );
+    let configuration = configuration.replace(
+        "reverse_proxy pihole:8088",
+        &format!("reverse_proxy {upstream}"),
+    );
     std::fs::write(root.join("Caddyfile"), configuration).unwrap();
     drop(reservation);
     let container = Container(format!(
@@ -515,4 +560,54 @@ fn start_caddy(
     );
     assert!(address.ip().is_loopback());
     (container, address)
+}
+
+fn fixture_sites(service: &str, with_homer: bool) -> (&'static str, String) {
+    let is_pihole = service == crate::pihole_dashboard::SERVICE;
+    let host = if is_pihole { "donbot" } else { "fixture" };
+    let mut services = vec![UiService {
+        origin_policy: crate::OriginPolicy::Equivalent,
+        public_names: Vec::new(),
+        cache: None,
+        name: service.into(),
+        upstream: "backend".into(),
+        transport: crate::UpstreamTransport::Bridge,
+        port: 8080,
+        aliases: Vec::new(),
+        tailnet_identity: true,
+        anonymous_token_refresh: service == "files",
+        cross_site_get_paths: Vec::new(),
+        sharing: None,
+    }];
+    if is_pihole {
+        let mut pihole = services[0].clone();
+        pihole.name = "pihole".into();
+        pihole.upstream = "pihole".into();
+        pihole.port = 8088;
+        services.insert(0, pihole);
+    }
+    if with_homer {
+        let mut homer = services[0].clone();
+        homer.name = "homer".into();
+        homer.anonymous_token_refresh = false;
+        services.push(homer);
+    }
+    let mut sites = CaddySites::from_host(
+        host,
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &services,
+    )
+    .unwrap();
+    if service == "sonarr" {
+        sites.enable_arr_manager(&[service]).unwrap();
+    }
+    if is_pihole {
+        sites
+            .select_pihole_dashboard(crate::pihole_dashboard::Role::Dashboard)
+            .unwrap();
+    }
+    (host, sites.render())
 }

@@ -1,6 +1,6 @@
 # Double Pi-hole bubbles
 
-Proposed design. A bubble is a named group of Pi-hole instances with one
+A bubble is a named group of Pi-hole instances with one
 dashboard origin and a dashboard replica on each participating host. Pi-hole
 continues to answer DNS independently on each host.
 
@@ -11,24 +11,28 @@ continues to answer DNS independently on each host.
 
 [Upstream Double Pi-hole](https://github.com/tursoe/Dobbelt-Pi-hole) serves a
 static browser app and uses numbered same-origin API routes for two to four
-Pi-hole v6 instances. Home fits that contract. The dashboard branch adds single-instance support for Italy. Keep its origin
-distinct and use the native UI until the new build passes acceptance.
+Pi-hole v6 instances. Home fits that contract. The dashboard branch adds
+single-instance support for Italy. Keep its origin distinct and use the native
+UI until the new build passes acceptance.
 
 ## Membership and routing
 
 Skillet declares each bubble's tag, stable host identities and numbered
 routes. Every replica gets the same mapping, initially `/api1` Donbot,
-`/api2` Clamps and `/api3` Joey. Use Tailscale discovery to resolve the
-approved nodes' current overlay addresses and verify their exact bubble tag.
+`/api2` Clamps and `/api3` Joey. The first replica uses the existing private
+UI DNS names. Before expanding the deployment, use Tailscale discovery to
+resolve approved nodes' overlay
+addresses and verify their exact bubble tag.
 An unapproved node with the tag, ambiguous identity or conflicting bubble
 membership stays out. Discovery can change the address of a known member.
 Adding a member or reassigning a slot requires a reviewed declaration change.
 
 Each replica serves the same pinned UI assets and proxies each numbered route
 to its specific Pi-hole, using the existing local private bridge for its own
-instance and a dedicated private HTTPS API route for each remote member. Those
-routes verify the actual caller as an approved dashboard node with the exact
-bubble tag, and their network grants cover only the intended peers and port.
+instance and a dedicated path on each remote member's private Pi-hole HTTPS origin.
+The pilot verifies the actual caller through WhoIs using the selected Donbot
+node name and exact bubble tag. Network grants cover the intended peers and
+HTTPS port.
 Use a bounded, read-only discovery interface. Keep Pi-hole web ports private.
 An unavailable member keeps its slot and returns a clear per-instance failure.
 It never receives writes intended for another member.

@@ -283,6 +283,7 @@ pub struct HostProfile {
     pub masked_units: &'static [&'static str],
     pub dual_access_services: &'static [&'static str],
     pub arr_manager_services: &'static [&'static str],
+    pub pihole_dashboard: skillet_caddy::pihole_dashboard::Role,
     pub network: NetworkPolicy,
     pub requires_data_mount: bool,
     pub services: Vec<HostService>,
@@ -337,6 +338,7 @@ pub enum HealthProbe {
 
 const DASHBOARD_LABELS: &[(&str, &str)] = &[
     ("gokapi", "Send and Receive"),
+    ("double-pihole", "Double Pi-hole"),
     ("joplin", "Joplin (Notes)"),
     ("prowlarr", "Prowlarr (Indexer)"),
     ("sonarr", "Sonarr (Series)"),
@@ -472,6 +474,18 @@ impl HostProfile {
                     health_probe: None,
                 });
             }
+        }
+        if self.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard {
+            let service = skillet_caddy::pihole_dashboard::SERVICE;
+            services.push(AcceptanceService {
+                unit: format!("{service}.service"),
+                container: Some(service.into()),
+                network_mode: Some(format!("{}-{service}", self.id.as_str())),
+                bind_paths: vec![skillet_caddy::pihole_dashboard::CONFIG_DIR.into()],
+                owner: None,
+                listeners: Vec::new(),
+                health_probe: None,
+            });
         }
         HostAcceptancePlan {
             requires_data_mount: self.requires_data_mount,
@@ -616,7 +630,28 @@ impl HostProfile {
                     .map(|alias| (*alias).to_string())
                     .collect(),
             })
+            .chain(self.pihole_dashboard_ui())
             .collect()
+    }
+
+    fn pihole_dashboard_ui(&self) -> Option<skillet_caddy::UiService> {
+        use skillet_caddy::pihole_dashboard;
+        (self.pihole_dashboard == pihole_dashboard::Role::Dashboard).then(|| {
+            skillet_caddy::UiService {
+                name: pihole_dashboard::SERVICE.into(),
+                upstream: pihole_dashboard::SERVICE.into(),
+                port: pihole_dashboard::PORT,
+                transport: skillet_caddy::UpstreamTransport::Bridge,
+                tailnet_identity: true,
+                origin_policy: skillet_caddy::OriginPolicy::Equivalent,
+                aliases: Vec::new(),
+                public_names: Vec::new(),
+                anonymous_token_refresh: false,
+                cross_site_get_paths: Vec::new(),
+                cache: None,
+                sharing: None,
+            }
+        })
     }
 
     pub fn credential_consumers(&self) -> Vec<CredentialConsumer> {
@@ -961,6 +996,9 @@ fn clamps() -> HostProfile {
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
         arr_manager_services: &[],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Receiver {
+            dashboard: "donbot",
+        },
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1056,6 +1094,9 @@ fn joey() -> HostProfile {
         "ftwo",
         "*-*-* 01:30:00 Europe/Madrid",
     );
+    profile.pihole_dashboard = skillet_caddy::pihole_dashboard::Role::Receiver {
+        dashboard: "donbot",
+    };
     profile.services.insert(
         0,
         HostService {
@@ -1106,6 +1147,7 @@ fn pi_server(
         signed_image: Some(image),
         dual_access_services: &[],
         arr_manager_services: &[],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Disabled,
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1167,6 +1209,7 @@ fn donbot() -> HostProfile {
         public_et_zone: Some("FedoraServer"),
         signed_image: Some("ghcr.io/gbagnoli/ucore-donbot"),
         arr_manager_services: &["sonarr", "radarr", "lidarr", "prowlarr", "sabnzbd"],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Dashboard,
         dual_access_services: &[
             "homer",
             "files",
@@ -1474,6 +1517,7 @@ fn agent_baseline() -> HostProfile {
         signed_image: None,
         dual_access_services: &[],
         arr_manager_services: &[],
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Disabled,
         masked_units: &[],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
