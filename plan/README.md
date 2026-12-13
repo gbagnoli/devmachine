@@ -10,6 +10,7 @@ commands and [design](../design/README.md) for architecture. The
 | Work | Next open step |
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
+| [Double Pi-hole](DOUBLE-PIHOLE.md) | Package and validate the dashboard branch, then implement private API routing and Tailscale Service hosting. |
 
 ## Remaining acceptance and operations
 

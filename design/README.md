@@ -13,7 +13,7 @@ These documents describe decisions, rationale and constraints. Commands live in
 - Access: [private UIs](private-ui-access.md), [identity](tailnet-ui-authentication.md),
   [file browsing](file-browsing.md), [public services](public-service-access.md)
 - Network: [host profiles](host-networking.md), [Tailscale](tailscale.md),
-  [Pi-hole](pihole-network.md), [Cloudflare UI lifecycle](cloudflare-ui-lifecycle.md),
+  [Pi-hole](pihole-network.md), [Double Pi-hole bubbles](double-pihole.md), [Cloudflare UI lifecycle](cloudflare-ui-lifecycle.md),
   [DDNS](cloudflare-ddns.md)
 - Services: [monitoring](monitoring.md), [mail](email-delivery.md),
   [UniFi](unifi.md), [UPS](ups.md), [Home Assistant](home-assistant.md),

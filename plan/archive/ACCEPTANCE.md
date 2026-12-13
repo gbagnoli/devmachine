@@ -6326,3 +6326,11 @@ and payload records before and after restart. The input database and received
 encrypted archive were byte-identical to their pre-restore copies. The
 decrypted working copy was removed and the owned VM disposed. Zigbee2MQTT,
 guest reboot and snapshot-copy recovery were outside this test.
+
+### 2026-12-13 — Double Pi-hole dashboard compatibility
+
+Dashboard branch `feat/proxy-auth-single-instance` at `2c6eb51`, based on
+upstream `9437b6f`. Node validated the inline script and exercised the
+one-instance configuration, native SID handling, proxy mode without a SID,
+denial and recovery. No real Pi-hole, browser, dashboard image or Tailscale
+Service was used in this check. See the [rollout plan](../DOUBLE-PIHOLE.md).
