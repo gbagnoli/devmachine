@@ -230,6 +230,12 @@ pub fn deliver(
         }
         append_pilot_records(&mut input, inventory, addresses)?;
     }
+    if policy.environment() == Environment::Production
+        && profile.pihole_dashboard != skillet_caddy::pihole_dashboard::Role::Disabled
+    {
+        let credentials = crate::tailscale::tailscale_credentials(vault)?;
+        append_tailnet_devices(&mut input, crate::tailscale::dns_devices(&credentials)?)?;
+    }
     skillet_vm::credential::install(
         guest,
         host,
@@ -240,6 +246,45 @@ pub fn deliver(
     )?;
     Ok(())
 }
+fn append_tailnet_devices(
+    input: &mut Input,
+    devices: Vec<crate::tailscale::DnsDevice>,
+) -> Result<(), Error> {
+    let mut seen = std::collections::BTreeSet::new();
+    for device in devices {
+        if !device.authorized
+            || device.is_external
+            || device
+                .tags
+                .iter()
+                .any(|tag| tag == crate::tailscale::SMOKE_TAG)
+        {
+            continue;
+        }
+        let name = device.name.trim_end_matches('.').to_ascii_lowercase();
+        if !name.ends_with(".ts.net")
+            || !skillet_pihole::dns::valid_name(&name)
+            || device
+                .addresses
+                .iter()
+                .any(|ip| !skillet_caddy::auth::is_tailnet_ip(*ip) || !seen.insert(*ip))
+        {
+            return Err(Error::Entry(
+                "invalid or ambiguous Tailscale DNS inventory".into(),
+            ));
+        }
+        input.records.push(Record {
+            names: vec![name],
+            addresses: device.addresses,
+        });
+    }
+    if seen.is_empty() {
+        return Err(Error::Entry("Tailscale DNS inventory is empty".into()));
+    }
+    input.validate()?;
+    Ok(())
+}
+
 fn append_pilot_records(
     input: &mut Input,
     inventory: skillet_caddy::dual_access::DnsInventory,

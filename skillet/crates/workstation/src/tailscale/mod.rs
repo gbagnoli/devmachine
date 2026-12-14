@@ -348,6 +348,33 @@ pub fn find_device(
     }
 }
 
+/// Read the complete tailnet inventory, including temporarily offline clients.
+pub fn dns_devices(credentials: &OAuthCredentials) -> Result<Vec<DnsDevice>> {
+    #[derive(Deserialize)]
+    struct Inventory {
+        devices: Vec<DnsDevice>,
+    }
+    let token = credentials.access_token("devices:core")?;
+    let response = credentials.api.request(
+        reqwest::Method::GET,
+        "/tailnet/-/devices",
+        Some(&token),
+        None,
+    )?;
+    Ok(serde_json::from_value::<Inventory>(response)?.devices)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DnsDevice {
+    pub name: String,
+    pub addresses: Vec<std::net::IpAddr>,
+    pub authorized: bool,
+    pub is_external: bool,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
 pub fn find_device_by_hostname(
     credentials: &OAuthCredentials,
     expected_hostname: &str,

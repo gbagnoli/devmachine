@@ -153,3 +153,42 @@ fn pilot_dns_preserves_existing_entries_and_rejects_conflicts() {
         == "100.64.0.1 files.fixture.ui.example.invalid auth.fixture.ui.example.invalid"));
     assert!(super::append_pilot_records(&mut input, inventory(), addresses).is_err());
 }
+
+#[test]
+fn tailnet_hosts_use_magicdns_names_and_exclude_external_unapproved_and_smoke_devices() {
+    let device = |authorized, is_external, tags| crate::tailscale::DnsDevice {
+        name: "Phone.tail123.ts.net.".into(),
+        addresses: vec![
+            "100.64.0.4".parse().unwrap(),
+            "fd7a:115c:a1e0::4".parse().unwrap(),
+        ],
+        authorized,
+        is_external,
+        tags,
+    };
+    let mut input = Input {
+        version: 1,
+        records: vec![],
+    };
+    append_tailnet_devices(
+        &mut input,
+        vec![
+            device(true, false, vec![]),
+            device(false, false, vec![]),
+            device(true, true, vec![]),
+            device(true, false, vec![crate::tailscale::SMOKE_TAG.into()]),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        input.hosts().unwrap(),
+        [
+            "100.64.0.4 phone.tail123.ts.net",
+            "fd7a:115c:a1e0::4 phone.tail123.ts.net"
+        ]
+    );
+    assert!(append_tailnet_devices(&mut input, vec![]).is_err());
+    let mut foreign = device(true, false, vec![]);
+    foreign.name = "example.com".into();
+    assert!(append_tailnet_devices(&mut input, vec![foreign]).is_err());
+}

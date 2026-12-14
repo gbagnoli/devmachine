@@ -164,7 +164,7 @@ fn tailnet_peer(peer: SocketAddr) -> bool {
     is_tailnet_ip(peer.ip())
 }
 
-pub(crate) fn is_tailnet_ip(ip: IpAddr) -> bool {
+pub fn is_tailnet_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(ip) => ip.octets()[0] == 100 && (64..=127).contains(&ip.octets()[1]),
         IpAddr::V6(ip) => ip.segments()[..3] == [0xfd7a, 0x115c, 0xa1e0],

@@ -69,6 +69,16 @@ after success, so interrupted starts are retryable. All selected resolvers recei
 the same environment inventory. Manual GUI edits to this managed list are
 replaced. Independent off-machine backups remain necessary.
 
+### Tailscale client names
+
+Production home resolvers add the current Tailscale device inventory to
+the encrypted DNS input at apply time. Use authorized, tailnet-owned
+devices including offline members, excluding disposable smoke nodes.
+The full MagicDNS name provides forward and reverse resolution for each
+assigned overlay address without claiming unqualified LAN names. Reject
+ambiguous addresses or names before delivery. Refresh the snapshot on
+the next apply so removed devices age out without a background API client.
+
 ## Fleet adlists
 
 Full guest apply reconciles fleet subscriptions through Pi-hole v6's HTTP API
