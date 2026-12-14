@@ -47,13 +47,13 @@ follow-ups before more replicas can join the bubble.
 
 Derive the method and path allowlist from the pinned dashboard and the actual
 Pi-hole v6 consumer. Start with the dashboard's statistics, query, blocking,
-and inventory reads plus add and remove of individual exact allow/deny
+and inventory reads, enable/disable blocking, plus add and remove of individual exact allow/deny
 domains. Verify the supported operations on each instance. Keep the remaining
 dashboard mutations unavailable during this pilot and make denied operations
 visible in the interface.
 
 Deny generic config writes, local DNS and CNAME writes, adlist and group
-mutations, bulk imports, Teleporter import and DNS service actions. Skillet
+mutations, bulk imports, Teleporter import and DNS service restarts. Skillet
 owns the declared private DNS records and fleet adlists. Broader administration
 requires an explicit ownership decision and compatible API validation. Route
 unavailable requests to their own failure response. Never retry a write on

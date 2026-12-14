@@ -62,6 +62,7 @@ private bridge. After authorization and method/path validation, both
 native Pi-hole hops set the same Pi-hole Host and Origin as its private
 UI. The hop between nodes uses the peer's HTTPS hostname.
 
+The dashboard permits POST to the exact blocking endpoint for each member.
 The dashboard offers per-instance administration and explicit writes across
 selected members. Such writes can partially succeed. Report outcomes per
 member and confirm state before retrying an ambiguous write. Skillet keeps

@@ -450,6 +450,9 @@ fn real_caddy_double_pihole_enforces_pilot_api_methods_and_paths() {
     assert_eq!(response.status(), 200);
     assert_eq!(response.text().unwrap(), "GET /api/queries?length=100");
     for (method, path, status) in [
+        (reqwest::Method::POST, "/api1/dns/blocking", 200),
+        (reqwest::Method::POST, "/api1/dns/blocking/extra", 403),
+        (reqwest::Method::DELETE, "/api1/dns/blocking", 403),
         (reqwest::Method::POST, "/api1/domains/allow/exact", 200),
         (
             reqwest::Method::DELETE,

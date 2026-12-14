@@ -6448,3 +6448,12 @@ owned guest.
 The application smoke stopped at `gokapi.service`, which stayed inactive
 for 120 seconds after reboot. Full host repeat apply and dashboard ingress
 recovery remain unverified.
+
+### 2026-12-14 — Donbot blocking control
+
+Live Donbot had active Caddy and Double Pi-hole units. The deployed Caddy
+expression allowed blocking reads and denied the dashboard's blocking POST.
+The pinned client sends a JSON boolean. The corrected real Caddy fixture
+forwarded the exact POST and denied DELETE and a longer path. A separate
+disposable Pi-hole v6 accepted the client payloads, with readback of disabled
+and then enabled. Production blocking state was untouched.
