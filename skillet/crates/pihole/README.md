@@ -114,14 +114,23 @@ Gravity schedule refreshes the subscriptions thereafter. See the
 
 ## Donbot Double Pi-hole pilot
 
-The private dashboard is at `https://double-pihole.donbot.<ui-domain>/`.
-From the Skillet workspace, apply Donbot to start the dashboard and test
-its local panel. For remote panels, add `tag:pihole-home` to Donbot's
-Tailscale tags, grant it HTTPS connectivity to Clamps and Joey, and apply
-both peer profiles to install their private API receivers.
+With Donbot's existing Homer dual access configured, open
+`https://pihole.<zone>/`. Skillet publishes the alias through Cloudflare
+and redirects to `https://double-pihole.donbot.<ui-domain>/`. Public
+requests use the existing Google sign-in. Donbot's split DNS resolves
+the canonical name to the Tailscale Service addresses.
+
+Give the [provisioner](../host-profiles/docs/tailscale.md) Services
+Read/Write alongside Devices Core and Auth Keys. Let the provisioner own
+`tag:pihole-home`, retain `tag:skillet-server` on Donbot, and add
+`tag:pihole-home`. Grant intended users TCP 443 to `svc:pihole-home`.
+Apply Donbot with the same public targets and publication settings as
+Homer. Skillet creates the Service, starts `skillet-pihole-home.service`
+and approves the host. For remote panels, allow Donbot HTTPS to Clamps
+and Joey and apply their profiles to update both API receivers.
 
 The dashboard authenticates through Caddy. It can read all three selected
-Pi-holes and add or remove exact allow/deny domains. Other dashboard write
+Pi-holes, toggle blocking and add or remove exact allow/deny domains. Other dashboard write
 operations return a denial during the pilot. Use the existing native Pi-hole
 UIs for recovery and operations outside the pilot. The [rollout plan](../../../plan/DOUBLE-PIHOLE.md)
 tracks the remaining runtime and failover checks.

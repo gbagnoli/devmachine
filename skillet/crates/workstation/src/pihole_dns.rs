@@ -10,6 +10,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error(transparent)]
+    Tailscale(#[from] crate::tailscale::TailscaleError),
     #[error("missing or invalid private DNS configuration at {0}; see the Pi-hole README")]
     Entry(String),
     #[error(transparent)]
@@ -188,7 +190,7 @@ pub fn deliver(
             &profile.ui_services(),
             Some(&zone.name),
         )?;
-        let inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
+        let mut inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
             &sites,
             profile.dual_access_services,
         )?;
@@ -209,6 +211,23 @@ pub fn deliver(
             .map(str::parse::<IpAddr>)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| Error::Entry("invalid guest tailnet address".into()))?;
+        if policy.environment() == Environment::Production
+            && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
+        {
+            let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
+            let name = format!(
+                "{}.{}",
+                skillet_caddy::pihole_dashboard::SERVICE,
+                inventory.suffix
+            );
+            if !inventory.ui_hostnames.remove(&name) {
+                return Err(Error::Entry("dashboard split DNS name missing".into()));
+            }
+            input.records.push(Record {
+                names: vec![name],
+                addresses: vec![service.ipv4.into(), service.ipv6.into()],
+            });
+        }
         append_pilot_records(&mut input, inventory, addresses)?;
     }
     skillet_vm::credential::install(

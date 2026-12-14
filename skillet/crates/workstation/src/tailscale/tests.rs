@@ -200,3 +200,40 @@ fn api_errors_keep_status_context() {
     assert!(error.to_string().contains("denied"));
     server.join().expect("fixture thread");
 }
+
+#[test]
+fn dashboard_service_creates_once_and_approves_only_the_selected_device() {
+    const TOKEN: &str = r#"{"access_token":"sample"}"#;
+    const DEVICES: &str = r#"{"devices":[{"id":"dev1","hostname":"donbot","addresses":["100.70.0.2"],"tags":["tag:skillet-server","tag:pihole-home"]}]}"#;
+    const DEVICE: &str = r#"{"id":"dev1","hostname":"donbot","addresses":["100.70.0.2"],"tags":["tag:skillet-server","tag:pihole-home"]}"#;
+    const SERVICE: &str = r#"{"name":"svc:pihole-home","comment":"skillet:prod:double-pihole:home","tags":["tag:pihole-home"],"ports":["tcp:443"],"addrs":["100.75.0.2","fd7a:115c:a1e0::2"]}"#;
+    let mut replies = Vec::new();
+    for step in 0..3 {
+        replies.extend([(200, TOKEN), (200, TOKEN), (200, DEVICES), (200, DEVICE)]);
+        if step == 0 {
+            replies.push((404, "{}"));
+        }
+        replies.push((200, SERVICE));
+    }
+    replies.extend([
+        (200, r#"{"approved":false}"#),
+        (200, r#"{"approved":true}"#),
+        (200, r#"{"approved":true}"#),
+    ]);
+    let (base, server) = fixture(replies);
+    let oauth = OAuthCredentials::with_api_base("id".into(), "secret".into(), &base).unwrap();
+    let addresses = oauth.ensure_dashboard_service("donbot").unwrap();
+    assert_eq!(addresses.ipv4.to_string(), "100.75.0.2");
+    assert_eq!(oauth.ensure_dashboard_service("donbot").unwrap(), addresses);
+    oauth.approve_dashboard_host("donbot").unwrap();
+    let calls = server.join().unwrap();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|request| request.starts_with("PUT "))
+            .count(),
+        1
+    );
+    assert!(calls.iter().any(|request| request
+        .starts_with("POST /api/v2/tailnet/-/services/svc:pihole-home/device/dev1/approved ")));
+}

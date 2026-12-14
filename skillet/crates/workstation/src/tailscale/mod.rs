@@ -1,3 +1,4 @@
+mod service;
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,6 +17,8 @@ pub const SMOKE_TAG: &str = "tag:skillet-smoke";
 
 #[derive(Debug, Error)]
 pub enum TailscaleError {
+    #[error("Tailscale Service is absent")]
+    ServiceAbsent,
     #[error("{context}: {source}")]
     Source {
         context: String,
@@ -108,6 +111,15 @@ impl ApiClient {
         let response = request.send().context("sending Tailscale API request")?;
         let status = response.status();
         let payload = response.text().context("reading Tailscale API response")?;
+        if status == reqwest::StatusCode::NOT_FOUND
+            && path
+                == format!(
+                    "/tailnet/-/services/{}",
+                    skillet_caddy::pihole_dashboard::HOME_SERVICE
+                )
+        {
+            return Err(TailscaleError::ServiceAbsent);
+        }
         if !status.is_success() {
             let message = serde_json::from_str::<Value>(&payload)
                 .ok()
@@ -479,6 +491,26 @@ fn path_segment(value: &str) -> Result<String> {
         ));
     }
     Ok(value.to_owned())
+}
+
+pub fn tailscale_credentials(vault: &crate::vault::Vault) -> Result<OAuthCredentials> {
+    let client_id = vault
+        .get("skillet/tailscale/provisioner-client-id")
+        .context("reading Tailscale provisioner credential")?
+        .ok_or_else(|| {
+            TailscaleError::Invalid(
+                "KeePassXC entry skillet/tailscale/provisioner-client-id is missing".into(),
+            )
+        })?;
+    let client_secret = vault
+        .get("skillet/tailscale/provisioner-client-secret")
+        .context("reading Tailscale provisioner credential")?
+        .ok_or_else(|| {
+            TailscaleError::Invalid(
+                "KeePassXC entry skillet/tailscale/provisioner-client-secret is missing".into(),
+            )
+        })?;
+    OAuthCredentials::new(client_id, client_secret)
 }
 
 #[cfg(test)]

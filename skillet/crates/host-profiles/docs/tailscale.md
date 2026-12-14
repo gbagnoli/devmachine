@@ -10,7 +10,9 @@ The caller selects a rootful host-network Tailscale container. State is under
    server/smoke tags. Give smoke devices only the intended test access.
 2. In Trust credentials, create an OAuth client restricted to the provisioner
    tag with Auth Keys Write (`auth_keys`) and Devices Core Read/Write
-   (`devices:core`). DNS-management scopes are unnecessary.
+   (`devices:core`). For the [Double Pi-hole dashboard](../../pihole/README.md#donbot-double-pi-hole-pilot)
+   also enable Services Read/Write (`services`) and allow the provisioner
+   to manage `tag:pihole-home`. DNS-management scopes are unnecessary.
 3. Store Client ID in Password at `skillet/tailscale/provisioner-client-id` and
    Client secret in Password at `skillet/tailscale/provisioner-client-secret`.
    Keep the OAuth client on the workstation; only a one-use key reaches the host.

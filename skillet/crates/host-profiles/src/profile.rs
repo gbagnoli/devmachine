@@ -1225,6 +1225,7 @@ fn donbot() -> HostProfile {
         pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Dashboard,
         dual_access_services: &[
             "homer",
+            skillet_caddy::pihole_dashboard::SERVICE,
             "files",
             "homeassistant@clamps",
             "pihole",

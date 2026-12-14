@@ -1796,7 +1796,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
     use skillet_caddy::{dual_access::DnsInventory, CaddySites, UiEnvironment};
     let donbot = super::profile_for_name("donbot").unwrap();
     let pilot = &["homer", "files"];
-    assert!(!donbot
+    assert!(donbot
         .dual_access_services
         .contains(&skillet_caddy::pihole_dashboard::SERVICE));
     assert_eq!(
@@ -1804,7 +1804,7 @@ fn donbot_dual_access_inventory_is_limited_to_the_pilot_suffix() {
         donbot
             .ui_services()
             .iter()
-            .filter(|ui| ui.tailnet_identity && ui.name != skillet_caddy::pihole_dashboard::SERVICE)
+            .filter(|ui| ui.tailnet_identity)
             .count()
     );
     let mut sites = CaddySites::from_host_with_zone(

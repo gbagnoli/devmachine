@@ -217,6 +217,14 @@ impl UiCloudflareProvider for cloudflare::Cloudflare {
 }
 
 pub trait UiTailscaleProvider {
+    fn dashboard_service(
+        &self,
+        _host: &str,
+    ) -> Result<skillet_caddy::pihole_dashboard::ServiceAddresses, TailscaleError> {
+        Err(TailscaleError::Invalid(
+            "dashboard Service provider unavailable".into(),
+        ))
+    }
     fn find_device_by_hostname(
         &self,
         hostname: &str,
@@ -225,6 +233,12 @@ pub trait UiTailscaleProvider {
 }
 
 impl UiTailscaleProvider for OAuthCredentials {
+    fn dashboard_service(
+        &self,
+        host: &str,
+    ) -> Result<skillet_caddy::pihole_dashboard::ServiceAddresses, TailscaleError> {
+        self.ensure_dashboard_service(host)
+    }
     fn find_device_by_hostname(
         &self,
         hostname: &str,
@@ -485,6 +499,13 @@ pub fn deliver_persistent_ui(
     plan.sites.tailnet_users = request.tailnet_users.to_vec();
     configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
     configure_tenant(&mut plan, request, &profile)?;
+    if request.policy.environment() == Environment::Production
+        && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
+        && request.google_oauth.is_some()
+    {
+        plan.sites.dashboard_vips = Some(tailnet.dashboard_service(request.host)?);
+        plan.sites.version = 13;
+    }
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")
             || !skillet_homeassistant::backup::valid_token(token)

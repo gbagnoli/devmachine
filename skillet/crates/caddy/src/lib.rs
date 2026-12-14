@@ -143,6 +143,8 @@ pub struct CaddySites {
     pub zone_domain: Option<String>,
     pub acme_staging: bool,
     pub machine_hostname: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dashboard_vips: Option<pihole_dashboard::ServiceAddresses>,
     pub services: Vec<CaddySite>,
     /// Guest-owned proxy policy selected after validating the encrypted sites.
     #[serde(skip)]
@@ -171,6 +173,7 @@ impl std::fmt::Debug for CaddySites {
             .field("acme_staging", &self.acme_staging)
             .field("machine_hostname", &self.machine_hostname)
             .field("arr_manager_services", &self.arr_manager_services)
+            .field("dashboard_vips", &self.dashboard_vips)
             .field("pihole_dashboard", &self.pihole_dashboard)
             .field("services", &self.services)
             .field("tailnet_users", &self.tailnet_users)
@@ -325,6 +328,7 @@ impl CaddySites {
             tailnet_users: Vec::new(),
             homeassistant_api_token: None,
             google_oauth: None,
+            dashboard_vips: None,
             tenant: None,
         })
     }
@@ -593,6 +597,7 @@ impl CaddySites {
             expected = expected.with_public_dns_mode(mode.clone())?;
         }
         expected.version = sites.version;
+        expected.dashboard_vips = sites.dashboard_vips;
         expected.tailnet_users.clone_from(&sites.tailnet_users);
         expected
             .homeassistant_api_token
@@ -690,6 +695,9 @@ impl CaddySites {
             config.push_str(&tenant.render());
         }
         if let Some(plan) = inventory {
+            if let Ok(Some((alias, canonical))) = plan.dashboard_redirect(self) {
+                config.push_str(&dual_access::render_redirect(&alias, &canonical));
+            }
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
             if let (Some((alias, canonical)), Some(upstream)) =
                 (relay_names, &plan.homeassistant_upstream)
@@ -1452,6 +1460,9 @@ where
         )?;
     }
     skillet_podman::container(system, files, config)?;
+    if sites.pihole_dashboard == pihole_dashboard::Role::Dashboard {
+        pihole_dashboard::apply_service(system, files, sites.dashboard_vips)?;
+    }
     Ok(())
 }
 
@@ -1590,8 +1601,24 @@ fn state_volumes() -> Vec<Volume> {
 }
 
 fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
-    if !matches!(sites.version, 2..=tenant::PAYLOAD_VERSION)
-        || (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some()
+    if let Some(addresses) = sites.dashboard_vips {
+        addresses.validate()?;
+        if sites.acme_staging
+            || sites.google_oauth.is_none()
+            || !sites
+                .services
+                .iter()
+                .any(|site| site.name == pihole_dashboard::SERVICE && site.tailnet_identity)
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "invalid dashboard Service selection".into(),
+            ));
+        }
+    }
+    if !matches!(sites.version, 2..=13)
+        || (sites.version == 13) != sites.dashboard_vips.is_some()
+        || (sites.version <= tenant::PAYLOAD_VERSION
+            && (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some())
         || (sites.version < tenant::PAYLOAD_VERSION
             && (sites.version == 11)
                 != matches!(sites.public_dns_mode, Some(PublicDnsMode::Selected(_))))

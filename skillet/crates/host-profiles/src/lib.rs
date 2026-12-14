@@ -1057,12 +1057,21 @@ fn apply_caddy_host(
         skillet_homer::apply(system, files, hostname, &network.unit_name, &links)?;
     }
     if let Some(google) = &sites.google_oauth {
+        // Retained private dashboard credentials predate the public opt-in.
+        let services = profile
+            .dual_access_services
+            .iter()
+            .copied()
+            .filter(|name| {
+                *name != skillet_caddy::pihole_dashboard::SERVICE || sites.dashboard_vips.is_some()
+            })
+            .collect::<Vec<_>>();
         skillet_caddy::apply_dual_access(
             system,
             files,
             &sites,
             profile.id.as_str(),
-            profile.dual_access_services,
+            &services,
             google,
         )?;
     } else if let Some(peer) = profile.homeassistant_relay_peer() {

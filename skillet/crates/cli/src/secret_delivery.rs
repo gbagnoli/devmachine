@@ -550,19 +550,7 @@ pub(super) fn unlock_vault(path: Option<&Path>, key_file: Option<&Path>) -> Resu
     Ok(())
 }
 
-fn tailscale_credentials(vault: &Vault) -> Result<tailscale::OAuthCredentials> {
-    let client_id = vault
-        .get("skillet/tailscale/provisioner-client-id")?
-        .ok_or_else(|| {
-            anyhow!("KeePassXC entry skillet/tailscale/provisioner-client-id is missing")
-        })?;
-    let client_secret = vault
-        .get("skillet/tailscale/provisioner-client-secret")?
-        .ok_or_else(|| {
-            anyhow!("KeePassXC entry skillet/tailscale/provisioner-client-secret is missing")
-        })?;
-    Ok(tailscale::OAuthCredentials::new(client_id, client_secret)?)
-}
+pub(super) use tailscale::tailscale_credentials;
 
 pub(super) fn credential_transport(
     args: &SecretDeliverArgs,

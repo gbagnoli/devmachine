@@ -39,7 +39,7 @@ It never receives writes intended for another member.
 
 ## Authentication and configuration ownership
 
-Caddy authorizes the human on every dashboard and API request using the
+Caddy authorizes the human on every tailnet dashboard and API request using the
 existing tailnet identity and browser origin checks. The separate remote
 API route authorizes the dashboard node before forwarding to the private
 Pi-hole backend. Keep the exposed methods and paths limited to the supported
@@ -72,40 +72,28 @@ mutations of managed settings before enabling the relevant UI operations.
 
 ## Shared browser address
 
-Use `svc:pihole-home` as the shared tailnet HTTPS origin. Donbot, Clamps
-and Joey each advertise a local dashboard replica. Tailscale supplies the
-MagicDNS name and virtual address. Keep the per-host addresses for recovery.
-Italy can have its own Service when its dashboard is ready.
+Donbot is the first host for `svc:pihole-home`. The zone-level
+`pihole` name follows Homer's HTTPS 308 redirect to the dashboard's
+canonical machine name, preserving the URI. Public DNS reaches the same
+ingress as Homer. Google OAuth protects every public request. Donbot's
+split DNS sends the canonical dashboard name to the Service VIPs. Caddy
+authorizes the actual tailnet peer through WhoIs. The native Pi-hole
+origin remains separate.
+
+The workstation uses the existing provisioner to create or verify the
+tagged TCP 443 Service, refusing conflicting definitions. The host must
+carry both the server and home tags. Production Caddy credential version
+13 carries the typed VIP pair. Earlier credentials retain private access.
+Host approval follows Caddy activation and precedes split DNS delivery.
+Tailnet grants remain operator policy.
+
+The systemd unit uses Tailscale Serve TUN to preserve the client IP and
+TLS stream. Local VIP routes let Podman recognize the published Caddy
+port. A dedicated nftables prerouting filter limits VIP traffic to
+TCP 443 from tailscale0 before DNAT. Unit shutdown drains the advertisement
+and removes the routes and filter. Application-level health withdrawal,
+additional replicas and the Italy Service are future work.
 [Tailscale Services](https://tailscale.com/docs/features/tailscale-services)
-
-For the first deployment, the operator defines the Service and grants HTTPS
-access in Tailscale. Approve only the intended Service hosts, either individually
-or with a Service-specific auto-approver. The bubble tag identifies eligible
-hosts. The Service grant controls who can connect. Leave existing enrollments,
-tailnet policy and other Serve endpoints under their current ownership.
-
-Add a caller-selected Skillet unit on Service hosts. It converges only the
-declared Service endpoint through the existing local tailscaled instance.
-On boot and repeat apply it waits for local proxy and dashboard readiness,
-advertises the endpoint, and verifies the effective configuration. It drains
-an unhealthy or deliberately stopped replica and advertises it again after
-recovery. One unreachable remote Pi-hole degrades that member's panel while
-the replica continues serving healthy members. Test complete host loss
-separately from local application loss.
-[Tailscale Services configuration](https://tailscale.com/docs/reference/tailscale-services-configuration-file)
-
-Preserve the actual client identity at the private Caddy ingress. Evaluate
-TCP forwarding with PROXY protocol to a dedicated listener restricted to the
-trusted local forwarder. Verify peer identity, TLS for the Service origin,
-and denial of forged metadata and direct connections before selecting that
-transport. Keep the proxy authorization checks on every request.
-[Tailscale Serve transport](https://tailscale.com/docs/reference/tailscale-cli/serve)
-
-Skillet currently manages Tailscale enrollment and routing. Service host
-convergence is new work. Service definition and approval can later be managed
-through the Tailscale API with separate, workstation-scoped credentials.
-Definition writes require the `services` scope. Device approval endpoints
-also require `devices:core`. Tailnet policy changes are a separate operation.
 [Tailscale credential scopes](https://tailscale.com/docs/reference/trust-credentials)
 
 Before rollout, verify all three replicas show the same member order and

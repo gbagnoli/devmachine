@@ -13,7 +13,7 @@ const IMAGE: &str = "ghcr.io/gbagnoli/dobbelt-pi-hole@sha256:1d1a8e2f44eb91df8a3
 pub const CONFIG_DIR: &str = "/etc/skillet/double-pihole";
 const PEER_PREFIX: &str = "/skillet-pihole-peer/v1";
 pub(crate) const PEER_AUTH_PREFIX: &str = "/auth/pihole-peer/";
-pub(crate) const HOME_TAG: &str = "tag:pihole-home";
+pub const HOME_TAG: &str = "tag:pihole-home";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Role {
@@ -199,3 +199,127 @@ fn write_route(
 #[cfg(test)]
 #[path = "pihole_dashboard/tests.rs"]
 mod tests;
+
+pub const HOME_SERVICE: &str = "svc:pihole-home";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ServiceAddresses {
+    pub ipv4: std::net::Ipv4Addr,
+    pub ipv6: std::net::Ipv6Addr,
+}
+
+impl ServiceAddresses {
+    pub fn validate(self) -> Result<(), CaddyError> {
+        if !crate::auth::is_tailnet_ip(self.ipv4.into())
+            || !crate::auth::is_tailnet_ip(self.ipv6.into())
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "invalid Tailscale Service addresses".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+const UNIT: &str = "skillet-pihole-home.service";
+const UNIT_PATH: &str = "/etc/systemd/system/skillet-pihole-home.service";
+const FILTER_PATH: &str = "/etc/skillet/pihole-home.nft";
+
+// Podman checks whether the destination is local before DNAT. Restrict
+// incoming VIP traffic before that check, independently of tailnet grants.
+fn service_filter(addresses: ServiceAddresses) -> String {
+    format!(
+        r#"destroy table inet skillet_pihole_home
+table inet skillet_pihole_home {{
+    chain ingress {{
+        type filter hook prerouting priority -110; policy accept;
+        ip daddr {ipv4} jump dashboard
+        ip6 daddr {ipv6} jump dashboard
+    }}
+    chain dashboard {{
+        iifname "tailscale0" tcp dport 443 accept
+        drop
+    }}
+}}
+"#,
+        ipv4 = addresses.ipv4,
+        ipv6 = addresses.ipv6
+    )
+}
+
+fn service_unit(addresses: ServiceAddresses) -> String {
+    let serve = "/usr/bin/podman exec tailscale tailscale serve";
+    format!(
+        "# Managed by Skillet: {HOME_SERVICE}
+[Unit]
+Description=Double Pi-hole Tailscale Service
+Requires=tailscale.service caddy.service double-pihole.service
+After=tailscale.service caddy.service double-pihole.service
+PartOf=tailscale.service caddy.service double-pihole.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f {FILTER_PATH}
+ExecStart=/usr/sbin/ip -4 route add local {ipv4}/32 dev lo table local proto 242
+ExecStart=/usr/sbin/ip -6 route add local {ipv6}/128 dev lo table local proto 242
+ExecStart={serve} --yes --service={HOME_SERVICE} --tun
+ExecStart={serve} advertise {HOME_SERVICE}
+ExecStopPost=-{serve} drain {HOME_SERVICE}
+ExecStopPost=-/usr/sbin/ip -4 route del local {ipv4}/32 dev lo table local proto 242
+ExecStopPost=-/usr/sbin/ip -6 route del local {ipv6}/128 dev lo table local proto 242
+ExecStopPost=-/usr/sbin/nft destroy table inet skillet_pihole_home
+
+[Install]
+WantedBy=multi-user.target
+",
+        ipv4 = addresses.ipv4,
+        ipv6 = addresses.ipv6
+    )
+}
+
+pub(crate) fn apply_service<
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+>(
+    system: &S,
+    files: &F,
+    addresses: Option<ServiceAddresses>,
+) -> Result<(), CaddyError> {
+    let path = Path::new(UNIT_PATH);
+    let filter_path = Path::new(FILTER_PATH);
+    let existing = files.read_file(path)?;
+    if existing
+        .as_ref()
+        .is_some_and(|bytes| !bytes.starts_with(b"# Managed by Skillet: svc:pihole-home\n"))
+    {
+        return Err(CaddyError::InvalidConfiguration(
+            "unmanaged dashboard Service unit".into(),
+        ));
+    }
+    let Some(addresses) = addresses else {
+        if existing.is_some() {
+            system.service_stop(UNIT)?;
+            system.service_disable(UNIT)?;
+        }
+        return Ok(());
+    };
+    addresses.validate()?;
+    let content = service_unit(addresses);
+    let filter = service_filter(addresses);
+    if existing.as_deref() != Some(content.as_bytes())
+        || files.read_file(filter_path)?.as_deref() != Some(filter.as_bytes())
+    {
+        if existing.is_some() && system.service_is_active(UNIT)? {
+            system.service_stop(UNIT)?;
+        }
+        let root = Ownership::named(Some("root"), Some("root"));
+        files.ensure_file(filter_path, filter.as_bytes(), Some(0o644), &root)?;
+        files.ensure_file(path, content.as_bytes(), Some(0o644), &root)?;
+    }
+    system.daemon_reload()?;
+    system.service_enable(UNIT)?;
+    system.service_start(UNIT)?;
+    Ok(())
+}

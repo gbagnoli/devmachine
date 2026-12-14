@@ -289,6 +289,12 @@ fn add_service_nodes(profile: &HostProfile, nodes: &mut Vec<Node>, has_caddy: bo
                 service
             });
             let prerequisite = if service == "pihole"
+                && has_caddy
+                && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
+            {
+                // Publish the Service VIP only after Caddy and host approval succeed.
+                CADDY
+            } else if service == "pihole"
                 && !profile.dual_access_services.is_empty()
                 && nodes.iter().any(|node| node.step == Step::TailnetReady)
             {

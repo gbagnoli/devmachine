@@ -113,3 +113,59 @@ fn validate(args: &[&str]) {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn dashboard_service_requires_versioned_production_addresses_and_dual_access() {
+    let services = [ui("pihole", 8088), ui(SERVICE, PORT)];
+    let mut sites = CaddySites::from_host_with_zone(
+        "donbot",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: false,
+        },
+        &services,
+        Some("example.invalid"),
+    )
+    .unwrap();
+    sites.tailnet_users = vec!["test@example.invalid".into()];
+    sites.google_oauth = Some(crate::dual_access::GoogleCredentials::parse(
+        &serde_json::json!({"client_id":"test.apps.googleusercontent.com","client_secret":"fixture-private-secret","cookie_secret":"A".repeat(43)}).to_string()
+    ).unwrap());
+    let parse = |sites: &CaddySites| {
+        CaddySites::parse(&serde_json::to_string(sites).unwrap(), "donbot", &services)
+    };
+    assert!(parse(&sites).is_ok());
+    let addresses = ServiceAddresses {
+        ipv4: "100.70.0.5".parse().unwrap(),
+        ipv6: "fd7a:115c:a1e0::5".parse().unwrap(),
+    };
+    sites.dashboard_vips = Some(addresses);
+    assert!(parse(&sites).is_err());
+    sites.version = 13;
+    let mut deployed = parse(&sites).unwrap();
+    deployed.select_pihole_dashboard(Role::Dashboard).unwrap();
+    let config = deployed.render_dual_access(&[SERVICE]).unwrap();
+    assert!(config.contains("pihole.example.invalid {"));
+    assert!(config.contains("redir https://double-pihole.donbot.ui.example.invalid{uri} 308"));
+    let dashboard = config
+        .split_once("\ndouble-pihole.donbot.ui.example.invalid {")
+        .unwrap()
+        .1;
+    assert!(
+        dashboard.find("forward_auth @dual_tailnet").unwrap()
+            < dashboard.find("handle /api1/").unwrap()
+    );
+    assert!(
+        dashboard.find("reverse_proxy @dual_public").unwrap()
+            < dashboard.find("handle /api1/").unwrap()
+    );
+    assert!(service_filter(addresses).contains("tcp dport 443 accept"));
+    assert!(service_unit(addresses).contains("--service=svc:pihole-home --tun"));
+    sites.acme_staging = true;
+    assert!(parse(&sites).is_err());
+    sites.acme_staging = false;
+    sites.dashboard_vips.as_mut().unwrap().ipv4 = "192.0.2.1".parse().unwrap();
+    assert!(parse(&sites).is_err());
+    sites.dashboard_vips = None;
+    assert!(parse(&sites).is_err());
+}

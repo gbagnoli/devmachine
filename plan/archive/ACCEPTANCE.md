@@ -6457,3 +6457,21 @@ The pinned client sends a JSON boolean. The corrected real Caddy fixture
 forwarded the exact POST and denied DELETE and a longer path. A separate
 disposable Pi-hole v6 accepted the client payloads, with readback of disabled
 and then enabled. Production blocking state was untouched.
+
+### 2026-12-14 — Donbot Service and Homer-style dashboard entry
+
+Formatting, strict workspace Clippy, workspace all-target tests, packaged
+Caddy/nginx configuration checks and the Joey Fedora base repeat apply passed.
+Fixtures covered Service creation, reuse and host approval, the short DNS
+alias, v13 address validation, retained credentials and authorization before
+dashboard API dispatch. The generated systemd unit passed systemd-analyze
+verify with simulated dependencies. The nftables filter and dual-stack local
+routes installed and cleaned up twice in an isolated Linux network namespace.
+
+The named Donbot VM passed both reboot fixture phases and returned to Ready
+before the pause. It was powered off at the later packaged-client check.
+The fixture excludes production Service management. The workstation saw all
+three live hosts carrying the home and server tags. Donbot lacked the new
+Service unit. Live OAuth scopes, Service creation and approval, end-to-end
+TUN forwarding, public redirect and Google login, peer writes and automatic
+ingress recovery require deployment and verification.

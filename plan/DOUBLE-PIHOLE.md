@@ -1,9 +1,9 @@
 # Double Pi-hole rollout
 
 Follow the [bubble design](../design/double-pihole.md). The first production
-deployment is one private dashboard on Donbot for Donbot, Clamps and Joey.
-Clamps and Joey serve only the private peer API for this slice. Roberto,
-additional dashboard replicas and the shared Tailscale Service follow later.
+deployment is one dual-access dashboard on Donbot for Donbot, Clamps and Joey.
+Clamps and Joey serve only the private peer API for this slice. Roberto
+and additional dashboard replicas follow later.
 
 ## Shipped dashboard and Donbot preflight
 
@@ -27,7 +27,8 @@ dashboard unit was absent and production changes require interactive sudo.
   the dashboard site remains valid until fresh Caddy credentials arrive.
 - The pinned dashboard assets are configured through the mounted nginx
   configuration. Donbot's route uses the normal per-request identity and
-  browser origin checks and is outside the public Google route selection.
+  browser origin checks. Fresh production Service credentials enable the same
+  public Google login and short-name redirect as Homer.
 - Clamps and Joey accept the versioned peer API path on their existing
   private Pi-hole HTTPS origins. The broker checks the real peer's WhoIs
   node name and exact `tag:pihole-home`. Browse and exact allow/deny
@@ -79,9 +80,9 @@ before repeat apply. [Runtime evidence](archive/ACCEPTANCE.md#2026-12-13--donbot
    encoded paths, forged identity, wrong tags, identity lookup outage,
    cross-origin requests, one peer offline and safe recovery. Run required
    workspace checks and capture the runtime evidence.
-2. Apply Donbot and test its local panel at the private dashboard origin.
-   To test all three panels, add `tag:pihole-home` to Donbot alongside its
-   other tags, grant it HTTPS connectivity to Clamps and Joey, and apply
+2. Reapply Donbot and verify the zone-level redirect, public Google login,
+   Service approval, split DNS, real tailnet identity and blocking toggle.
+   Grant Donbot HTTPS connectivity to Clamps and Joey, and reapply
    the two peer host profiles. Verify Donbot's access to both receiver
    routes and denial for unrelated clients through the actual tailnet path.
 3. Verify reversible per-member administration and failure reporting using
@@ -92,7 +93,6 @@ before repeat apply. [Runtime evidence](archive/ACCEPTANCE.md#2026-12-13--donbot
 ## After the pilot
 
 Add stable node-ID inventory and tag-based address discovery. Add replicas
-and `svc:pihole-home` advertisement, readiness, drain and recovery. Validate trusted client identity over the shared ingress, distinct
-host and dashboard failures, and repeat boot. Define the Service and grants
-in the tailnet admin console. Roll out Roberto independently after
+and application-level health withdrawal and recovery. Validate trusted client identity over the shared ingress, distinct
+host and dashboard failures, and repeat boot. Verify Service grants in the tailnet admin console. Roll out Roberto independently after
 single-member runtime acceptance.

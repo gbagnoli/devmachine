@@ -786,10 +786,14 @@ pub fn dual_access_records(
     let companion = inventory
         .homeassistant_companion(sites)
         .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
+    let dashboard = inventory
+        .dashboard_redirect(sites)
+        .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
     let relay_names = homeassistant
         .iter()
         .flat_map(|(alias, canonical)| [alias, canonical])
-        .chain(companion.iter());
+        .chain(companion.iter())
+        .chain(dashboard.iter().map(|(alias, _)| alias));
     for name in std::iter::once(&private_target)
         .chain(std::iter::once(&inventory.login_hostname))
         .chain(redirect.iter().map(|(alias, _)| alias))

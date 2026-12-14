@@ -777,7 +777,7 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
     .unwrap();
     let pilot = skillet_caddy::dual_access::DnsInventory::from_sites(
         &sites,
-        &["homer", "files", "homeassistant@clamps"],
+        &["homer", "files", "homeassistant@clamps", "double-pihole"],
     )
     .unwrap();
     let addresses = ["100.64.0.1".into(), "fd7a:115c:a1e0::1".into()].into();
@@ -797,6 +797,13 @@ fn dual_access_cutover_rehomes_private_names_before_switching_the_apex() {
     };
     let apex = "donbot.ui.example.invalid";
     let tailnet = "tailnet.donbot.ui.example.invalid";
+    assert!(has(&published, "pihole.example.invalid", "CNAME", apex));
+    assert!(has(
+        &published,
+        "double-pihole.donbot.ui.example.invalid",
+        "CNAME",
+        apex
+    ));
     assert!(has(&stage, apex, "A", "100.64.0.1"));
     assert!(!stage
         .iter()

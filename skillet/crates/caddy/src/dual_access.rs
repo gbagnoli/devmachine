@@ -51,6 +51,12 @@ impl DnsInventory {
                 homeassistant_upstream = Some(upstream);
                 continue;
             }
+            // Pre-dashboard payloads must retain their original inventory.
+            if *name == crate::pihole_dashboard::SERVICE
+                && !sites.services.iter().any(|site| site.name == *name)
+            {
+                continue;
+            }
             let site = sites
                 .services
                 .iter()
@@ -75,12 +81,14 @@ impl DnsInventory {
                 "dual access requires UI hostnames in the split DNS suffix".into(),
             ));
         }
-        Ok(Self {
+        let inventory = Self {
             suffix,
             login_hostname,
             ui_hostnames,
             homeassistant_upstream,
-        })
+        };
+        inventory.dashboard_redirect(sites)?;
+        Ok(inventory)
     }
 }
 
@@ -89,6 +97,32 @@ fn names(site: &crate::CaddySite) -> impl Iterator<Item = &str> {
 }
 
 impl DnsInventory {
+    pub fn dashboard_redirect(
+        &self,
+        sites: &CaddySites,
+    ) -> Result<Option<(String, String)>, CaddyError> {
+        let canonical = format!("{}.{}", crate::pihole_dashboard::SERVICE, self.suffix);
+        let Some(zone) = sites
+            .zone_domain
+            .as_ref()
+            .filter(|_| self.ui_hostnames.contains(&canonical))
+        else {
+            return Ok(None);
+        };
+        let alias = format!("pihole.{zone}");
+        crate::validate_domain(&alias)?;
+        if sites
+            .services
+            .iter()
+            .any(|site| names(site).any(|name| name == alias))
+        {
+            return Err(CaddyError::InvalidConfiguration(
+                "Pi-hole entry point is already assigned".into(),
+            ));
+        }
+        Ok(Some((alias, canonical)))
+    }
+
     /// Zone-level entry point for the canonical Files origin.
     pub fn files_redirect(
         &self,
