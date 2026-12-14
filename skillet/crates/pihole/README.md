@@ -86,6 +86,19 @@ remain explicit and must reference their own documented leaves.
 
 Design: [service network](../../../design/pihole-network.md).
 
+## Tailscale client names
+
+Apply Donbot, Clamps and Joey after adding, renaming or retiring a machine.
+Each production DNS apply reads the existing provisioner’s device inventory
+and installs MagicDNS names for both address families. Reverse lookups
+return the full name. Pi-hole can retain cached names until its next refresh.
+The dashboard fork also reads the local DNS list for **Known names**.
+
+Use **Clients** to remove a previously seen network device after checking
+the selected server and all addresses in the confirmation. The entry can
+return if the client makes another query. Query history and configured
+client policies are independent.
+
 ## Donbot split DNS
 
 Donbot selects tailnet-only DNS ingress. Skillet installs a dual-stack
@@ -130,7 +143,7 @@ and approves the host. For remote panels, allow Donbot HTTPS to Clamps
 and Joey and apply their profiles to update both API receivers.
 
 The dashboard authenticates through Caddy. It can read all three selected
-Pi-holes, toggle blocking and add or remove exact allow/deny domains. Other dashboard write
+Pi-holes, toggle blocking, remove individual network entries and add or remove exact allow/deny domains. Other dashboard write
 operations return a denial during the pilot. Use the existing native Pi-hole
 UIs for recovery and operations outside the pilot. The [rollout plan](../../../plan/DOUBLE-PIHOLE.md)
 tracks the remaining runtime and failover checks.

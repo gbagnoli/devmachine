@@ -1088,6 +1088,32 @@ fn apply_caddy_host(
     Ok(())
 }
 
+fn combined_pihole_link(
+    sites: &skillet_caddy::CaddySites,
+) -> Result<skillet_homer::Link, skillet_caddy::CaddyError> {
+    let dashboard = skillet_caddy::pihole_dashboard::SERVICE;
+    let hostname = if sites.dashboard_vips.is_some() {
+        let zone = sites.zone_domain.as_deref().ok_or_else(|| {
+            skillet_caddy::CaddyError::InvalidConfiguration("dashboard requires a DNS zone".into())
+        })?;
+        format!("pihole.{zone}")
+    } else {
+        format!("{dashboard}.donbot.{}", sites.ui_domain)
+    };
+    Ok(skillet_homer::Link {
+        group: skillet_homer::HOME_INFRA,
+        name: "Double Pi-hole".into(),
+        hostname,
+        path: None,
+        endpoint: None,
+        service_type: None,
+        icon: None,
+        logo: Some("assets/custom/pihole.svg"),
+        api_version: None,
+        api_key: None,
+    })
+}
+
 fn dashboard_links(
     profile: &HostProfile,
     sites: &skillet_caddy::CaddySites,
@@ -1095,6 +1121,7 @@ fn dashboard_links(
     let mut links = sites
         .services
         .iter()
+        .filter(|site| site.name != skillet_caddy::pihole_dashboard::SERVICE)
         .filter_map(|site| {
             let (group, name) = profile.dashboard_card(&site.name)?;
             Some(skillet_homer::Link {
@@ -1144,6 +1171,7 @@ fn dashboard_links(
             })
         })
         .collect::<Vec<_>>();
+    links.push(combined_pihole_link(sites)?);
     if profile.id.as_str() == "donbot" {
         for (name, label) in [
             ("Clamps", "clamps"),

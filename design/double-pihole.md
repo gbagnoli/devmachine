@@ -62,7 +62,15 @@ private bridge. After authorization and method/path validation, both
 native Pi-hole hops set the same Pi-hole Host and Origin as its private
 UI. The hop between nodes uses the peer's HTTPS hostname.
 
+Homer keeps the native Pi-hole widget and links to the combined dashboard
+on every host. Donbot uses the public short name when Service credentials
+are present. Other hosts use the canonical dashboard name.
+
 The dashboard permits POST to the exact blocking endpoint for each member.
+Combined disable requests run independently and report per-member outcomes.
+The client-removal route accepts DELETE for a single numeric network device
+ID. The dashboard rechecks identity before removal. Client policy, group
+assignments and historical queries have separate ownership.
 The dashboard offers per-instance administration and explicit writes across
 selected members. Such writes can partially succeed. Report outcomes per
 member and confirm state before retrying an ambiguous write. Skillet keeps

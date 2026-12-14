@@ -380,9 +380,11 @@ impl HostProfile {
         if self.id.as_str() == "donbot" && matches!(ui_name, "Clamps" | "Joey" | "Roberto") {
             return "Server";
         }
-        if ui_name == "zigbee2mqtt"
-            || (self.id.as_str() == "donbot"
-                && matches!(ui_name, "Home Assistant" | "Home Assistant (Public)"))
+        if matches!(
+            ui_name,
+            "zigbee2mqtt" | skillet_caddy::pihole_dashboard::SERVICE
+        ) || (self.id.as_str() == "donbot"
+            && matches!(ui_name, "Home Assistant" | "Home Assistant (Public)"))
         {
             return skillet_homer::HOME_INFRA;
         }

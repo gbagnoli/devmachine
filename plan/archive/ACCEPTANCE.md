@@ -6475,3 +6475,20 @@ three live hosts carrying the home and server tags. Donbot lacked the new
 Service unit. Live OAuth scopes, Service creation and approval, end-to-end
 TUN forwarding, public redirect and Google login, peer writes and automatic
 ingress recovery require deployment and verification.
+
+## 2026-12-14 — Double Pi-hole client management and Homer
+
+Workspace formatting, Clippy with warnings denied, all-target tests, packaged
+Caddy dashboard tests and the Joey Fedora base repeat apply passed. A disposable
+Pi-hole resolved both IPv4 and IPv6 PTR queries for a synthetic MagicDNS record.
+Fork `cd06393` passed JS syntax, mocked Combined writes including partial
+failure and duplicate clicks, dual-stack Known names and local image checks.
+Live inventory refresh, browser actions and deployed Homer links remain unverified.
+
+Donbot's native API removed 52 approved single-address public devices last
+queried November 27–28. All 19 other records remained and the sampled address
+was absent from suggestions. Configured clients and query history were untouched.
+Public IPv4 TCP and UDP DNS probes from this workstation got no DNS answer.
+
+The named Donbot VM `double-pihole-roomy` passed pre-reboot and post-reboot
+fixture checks and returned to Ready. This excludes live provider access.

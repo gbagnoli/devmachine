@@ -160,7 +160,7 @@ fn write_route(
         r#"        handle {path}/* {{
             route {{
                 uri strip_prefix {path}
-                @pihole_allowed expression `({{http.request.method}} == "GET" && {{http.request.uri.path}} in [{paths}]) || ({{http.request.method}} == "POST" && {{http.request.uri.path}} in ["/dns/blocking", "/domains/allow/exact", "/domains/deny/exact"]) || ({{http.request.method}} == "DELETE" && {{http.request.uri.path}}.matches("^/domains/(allow|deny)/exact/[A-Za-z0-9][A-Za-z0-9.-]*$"))`
+                @pihole_allowed expression `({{http.request.method}} == "GET" && {{http.request.uri.path}} in [{paths}]) || ({{http.request.method}} == "POST" && {{http.request.uri.path}} in ["/dns/blocking", "/domains/allow/exact", "/domains/deny/exact"]) || ({{http.request.method}} == "DELETE" && ({{http.request.uri.path}}.matches("^/domains/(allow|deny)/exact/[A-Za-z0-9][A-Za-z0-9.-]*$") || {{http.request.uri.path}}.matches("^/network/devices/[1-9][0-9]*$")))`
                 handle @pihole_allowed {{
                     route {{"#
     );

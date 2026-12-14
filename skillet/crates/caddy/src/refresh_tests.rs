@@ -453,6 +453,10 @@ fn real_caddy_double_pihole_enforces_pilot_api_methods_and_paths() {
         (reqwest::Method::POST, "/api1/dns/blocking", 200),
         (reqwest::Method::POST, "/api1/dns/blocking/extra", 403),
         (reqwest::Method::DELETE, "/api1/dns/blocking", 403),
+        (reqwest::Method::DELETE, "/api1/network/devices/29", 200),
+        (reqwest::Method::DELETE, "/api1/network/devices", 403),
+        (reqwest::Method::DELETE, "/api1/network/devices/29/all", 403),
+        (reqwest::Method::DELETE, "/api1/clients/29", 403),
         (reqwest::Method::POST, "/api1/domains/allow/exact", 200),
         (
             reqwest::Method::DELETE,

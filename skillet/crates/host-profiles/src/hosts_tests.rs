@@ -2051,3 +2051,41 @@ fn donbot_accepts_caddy_payloads_from_before_the_pihole_dashboard() {
         services.retain(|service| service.name != pihole_dashboard::SERVICE);
     }
 }
+
+#[test]
+fn each_homer_links_to_one_combined_dashboard_and_keeps_native_pihole() {
+    for host in ["donbot", "clamps", "joey", "roberto"] {
+        let profile = super::profile_for_name(host).unwrap();
+        let mut sites = skillet_caddy::CaddySites::from_host_with_zone(
+            host,
+            &skillet_caddy::UiEnvironment {
+                ui_domain: "ui.example.invalid".into(),
+                acme_staging: false,
+            },
+            &profile.ui_services(),
+            Some("example.invalid"),
+        )
+        .unwrap();
+        if host == "donbot" {
+            sites.dashboard_vips = Some(skillet_caddy::pihole_dashboard::ServiceAddresses {
+                ipv4: "100.64.0.1".parse().unwrap(),
+                ipv6: "fd7a:115c:a1e0::1".parse().unwrap(),
+            });
+        }
+        let links = super::dashboard_links(&profile, &sites).unwrap();
+        let dashboard: Vec<_> = links
+            .iter()
+            .filter(|link| link.name == "Double Pi-hole")
+            .collect();
+        assert_eq!(dashboard.len(), 1);
+        assert_eq!(
+            dashboard[0].hostname,
+            if host == "donbot" {
+                "pihole.example.invalid"
+            } else {
+                "double-pihole.donbot.ui.example.invalid"
+            }
+        );
+        assert!(links.iter().any(|link| link.service_type == Some("PiHole")));
+    }
+}

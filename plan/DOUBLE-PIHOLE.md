@@ -49,7 +49,8 @@ follow-ups before more replicas can join the bubble.
 Derive the method and path allowlist from the pinned dashboard and the actual
 Pi-hole v6 consumer. Start with the dashboard's statistics, query, blocking,
 and inventory reads, enable/disable blocking, plus add and remove of individual exact allow/deny
-domains. Verify the supported operations on each instance. Keep the remaining
+domains. Permit removal of one seen network device by numeric ID. Verify
+the supported operations on each instance. Keep the remaining
 dashboard mutations unavailable during this pilot and make denied operations
 visible in the interface.
 
@@ -89,6 +90,13 @@ before repeat apply. [Runtime evidence](archive/ACCEPTANCE.md#2026-12-13--donbot
    approved test data. Reapply and check reboot recovery, unchanged DNS
    service, and direct backend denial over IPv4 and IPv6. Record each result
    separately from fixture evidence.
+
+## Dashboard fork rollout
+
+Publish fork revision `cd06393` and update the Skillet manifest digest
+after the multi-platform build. Verify the Combined control with an
+unavailable member and check Known names after refreshing all three home
+resolvers. Check the combined dashboard link on each deployed Homer page.
 
 ## After the pilot
 
