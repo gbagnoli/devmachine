@@ -213,6 +213,12 @@ btrbk snapshot. An unavailable peer is recorded as an open check, not success.
 
 ## 4. Isolated recovery acceptance
 
+The synthetic encrypted native restore and isolated container restart passed
+in a disposable Fedora CoreOS VM on December 14. The independently received
+production archive, btrbk snapshot and guest reboot remain open.
+[Rehearsal evidence](archive/ACCEPTANCE.md#2026-12-14--isolated-home-assistant-native-restore).
+
+
 - Create a separately owned, named disposable VM/instance. Use generated test
   accounts/integrations and a private test encryption key, never the production
   automation identity. Establish persistent network isolation before importing

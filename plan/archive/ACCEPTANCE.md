@@ -6262,3 +6262,22 @@ current playback is satisfactory. Cross-host ICMP and TCP monitoring are
 already covered through Datadog outside the default Skillet Agent
 configuration and are closed as parity follow-ups. These are operator
 confirmations at the stated scope.
+
+### 2026-12-14 — Isolated Home Assistant native restore
+
+The owned KVM guest `clamps-test-ha-restore` ran the rehearsal on stock
+Fedora CoreOS while its signed uCore rebase was still downloading. Home
+Assistant Container generated an encrypted synthetic native backup with a
+known recorder database marker. The same image's native restore function
+rejected missing and incorrect keys, preserved the source archive bytes,
+and restored configuration and the database marker with the correct key.
+The restored container served its loopback UI before and after a container
+restart. Source, restore and validation containers used Podman's
+`--network none` and no live devices. The first attempt required moving
+validation from the guest's absent host Python to the image's Python.
+The owned VM was disposed after the successful retry.
+
+The workstation had received native and companion archives. Production
+archive decryption, independent-copy recovery, companion state, a btrbk
+snapshot restore, full uCore activation and guest reboot remain unverified
+by this rehearsal.
