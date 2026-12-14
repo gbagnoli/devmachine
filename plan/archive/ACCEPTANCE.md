@@ -6278,7 +6278,12 @@ relays served disposable HTTP backends through the deployed Caddy image before
 reboot with the image launcher and with a selected promoted executable. After
 reboot the promoted relays and Caddy started automatically, both HTTP routes
 responded, and the shared label loader completed before the relay policy
-loader. Physical apply, HTTPS ingress and post-reboot acceptance remain open.
+loader.
+
+The operator confirmed the new signed image booted cleanly on physical Clamps.
+SSH verified the 22:07 CET boot, successful base and Caddy apply jobs running
+Skillet `0.5.3+git.42f39c837bc1`, active Caddy and both UI relays, and zero
+failed systemd units. Production HTTPS from a client remains unverified.
 
 ### 2026-12-14 — Isolated Home Assistant native restore
 
