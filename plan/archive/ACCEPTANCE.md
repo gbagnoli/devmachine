@@ -6492,3 +6492,19 @@ Public IPv4 TCP and UDP DNS probes from this workstation got no DNS answer.
 
 The named Donbot VM `double-pihole-roomy` passed pre-reboot and post-reboot
 fixture checks and returned to Ready. This excludes live provider access.
+
+## 2026-12-14 — Rolling Double Pi-hole image
+
+The initial Donbot pilot selected fork `d010fc4` at
+`sha256:1d1a8e2f44eb91df8a3f7542fb3c3afa86fd54042d36a08f4d5fc6b76e5530f5`.
+Fork workflow `408cf44` passed actionlint, tag selection checks and GitHub
+Actions. GHCR served `latest` for AMD64 and ARM64. The pulled AMD64 image
+reported the expected revision and served HTML identical to the fork.
+Generated nginx and Caddy configurations passed container validation.
+The local Quadlet generator emitted the newer pull policy and registry label.
+Donbot's update timer was enabled and active.
+
+Formatting, workspace Clippy, all-target tests, Joey base repeat apply and
+the named Donbot VM `double-pihole-roomy` reboot fixtures passed. The VM uses
+captured guest binaries. Production migration and timer-driven replacement
+remain unverified.

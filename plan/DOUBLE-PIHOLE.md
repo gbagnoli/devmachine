@@ -12,20 +12,19 @@ instances and opt-in reverse proxy authorization. It probes Pi-hole without
 sending a native password or session ID. The fork workflow publishes AMD64
 and ARM64 images.
 
-Pin the first candidate to
-`ghcr.io/gbagnoli/dobbelt-pi-hole@sha256:1d1a8e2f44eb91df8a3f7542fb3c3afa86fd54042d36a08f4d5fc6b76e5530f5`.
-This is the public manifest for fork commit `d010fc4`. Donbot's Tailscale,
+Skillet tracks `ghcr.io/gbagnoli/dobbelt-pi-hole:latest`.
+Donbot's Tailscale,
 Caddy, identity broker and Pi-hole units were active at preflight. Its
 dashboard unit was absent and production changes require interactive sudo.
 [Preflight evidence](archive/ACCEPTANCE.md#2026-12-13--double-pi-hole-donbot-preflight)
 
 ## Implemented pilot slice
 
-- Donbot declares the digest-pinned, read-only dashboard Quadlet. Caddy uses
+- Donbot declares the read-only dashboard Quadlet. Caddy uses
   a dedicated strict backend bridge and the normal private UI credential
   delivery. The Quadlet installs for boot. A retained Caddy payload without
   the dashboard site remains valid until fresh Caddy credentials arrive.
-- The pinned dashboard assets are configured through the mounted nginx
+- The dashboard assets are configured through the mounted nginx
   configuration. Donbot's route uses the normal per-request identity and
   browser origin checks. Fresh production Service credentials enable the same
   public Google login and short-name redirect as Homer.
@@ -46,7 +45,7 @@ follow-ups before more replicas can join the bubble.
 
 ### Pilot API boundary
 
-Derive the method and path allowlist from the pinned dashboard and the actual
+Derive the method and path allowlist from the deployed dashboard and the actual
 Pi-hole v6 consumer. Start with the dashboard's statistics, query, blocking,
 and inventory reads, enable/disable blocking, plus add and remove of individual exact allow/deny
 domains. Permit removal of one seen network device by numeric ID. Verify
@@ -93,8 +92,8 @@ before repeat apply. [Runtime evidence](archive/ACCEPTANCE.md#2026-12-13--donbot
 
 ## Dashboard fork rollout
 
-Publish fork revision `cd06393` and update the Skillet manifest digest
-after the multi-platform build. Verify the Combined control with an
+Apply Donbot and verify that the running dashboard follows `latest`.
+Verify the Combined control with an
 unavailable member and check Known names after refreshing all three home
 resolvers. Check the combined dashboard link on each deployed Homer page.
 

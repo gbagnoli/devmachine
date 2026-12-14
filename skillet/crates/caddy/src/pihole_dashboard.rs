@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, fmt::Write as _, path::Path};
 
 pub const SERVICE: &str = "double-pihole";
 pub const PORT: u16 = 8080;
-const IMAGE: &str = "ghcr.io/gbagnoli/dobbelt-pi-hole@sha256:1d1a8e2f44eb91df8a3f7542fb3c3afa86fd54042d36a08f4d5fc6b76e5530f5";
+const IMAGE: &str = "ghcr.io/gbagnoli/dobbelt-pi-hole:latest";
 pub const CONFIG_DIR: &str = "/etc/skillet/double-pihole";
 const PEER_PREFIX: &str = "/skillet-pihole-peer/v1";
 pub(crate) const PEER_AUTH_PREFIX: &str = "/auth/pihole-peer/";
@@ -28,7 +28,7 @@ pub enum Role {
 pub const HOME_MEMBERS: [(&str, &str); 3] =
     [("donbot", "Donbot"), ("clamps", "Clamps"), ("joey", "Joey")];
 
-/// Generate the UI overrides against the pinned dashboard asset contract.
+/// Generate the UI overrides against the dashboard asset contract.
 pub fn nginx_config() -> String {
     let count = HOME_MEMBERS.len();
     let mut config = format!(
@@ -90,6 +90,8 @@ where
                     vec![
                         format!("ContainerName={SERVICE}"),
                         "ReadOnly=true".into(),
+                        "AutoUpdate=registry".into(),
+                        "Pull=newer".into(),
                         "NoNewPrivileges=true".into(),
                         "DropCapability=all".into(),
                     ],

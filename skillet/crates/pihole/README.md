@@ -127,6 +127,11 @@ Gravity schedule refreshes the subscriptions thereafter. See the
 
 ## Donbot Double Pi-hole pilot
 
+The dashboard uses `ghcr.io/gbagnoli/dobbelt-pi-hole:latest`. Apply Donbot
+once to switch from the original digest. Subsequent builds roll out through
+`podman-auto-update.timer`. To check for a newer image immediately, run
+`sudo systemctl restart double-pihole.service` on Donbot.
+
 With Donbot's existing Homer dual access configured, open
 `https://pihole.<zone>/`. Skillet publishes the alias through Cloudflare
 and redirects to `https://double-pihole.donbot.<ui-domain>/`. Public

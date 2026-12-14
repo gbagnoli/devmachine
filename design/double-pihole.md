@@ -27,7 +27,12 @@ An unapproved node with the tag, ambiguous identity or conflicting bubble
 membership stays out. Discovery can change the address of a known member.
 Adding a member or reassigning a slot requires a reviewed declaration change.
 
-Each replica serves the same pinned UI assets and proxies each numbered route
+Replicas track the maintained fork’s `latest` image. Podman checks for a newer
+image on start and through registry auto-update so upstream syncs reach
+replicas without a Skillet edit. Replicas may briefly run different builds.
+The proxy allowlist stays under Skillet control across dashboard updates.
+
+Each replica proxies each numbered route
 to its specific Pi-hole, using the existing local private bridge for its own
 instance and a dedicated path on each remote member's private Pi-hole HTTPS origin.
 The pilot verifies the actual caller through WhoIs using the selected Donbot
@@ -49,7 +54,7 @@ lookups. Direct native UIs remain available for recovery.
 Prefer retaining the fleet's existing proxy-authenticated Pi-hole mode.
 The upstream dashboard expects app-password login and keeps native sessions
 in browser tab storage. The dashboard branch adds an explicit mode that probes passwordless APIs
-without a session ID. Validate that mode with the pinned dashboard and the
+without a session ID. Validate that mode with the deployed dashboard and the
 actual Pi-hole consumer before deployment. Keep access
 control at Caddy and the peer API boundary throughout. If native app
 passwords are selected later, review the impact on the existing UI and
