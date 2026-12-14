@@ -6263,6 +6263,23 @@ already covered through Datadog outside the default Skillet Agent
 configuration and are closed as parity follow-ups. These are operator
 confirmations at the stated scope.
 
+### 2026-12-14 — Clamps confined UI relay startup
+
+The physical boot journal showed SELinux denying launcher access to the
+promotion directory for the Home Assistant and Zigbee2MQTT relays. The relay
+restart limit blocked Caddy apply. The corrected relay policy requires the
+shared label loader and permits the root-owned launcher selection and re-exec.
+
+Formatting, strict workspace Clippy, workspace all-target tests, and Joey
+Fedora base repeat apply passed. The named disposable Clamps VM reached signed
+readiness after retrying the image pull and expanding the stock virtual disk.
+The standard VM smoke passed across reboot. Under enforcing SELinux both
+relays served disposable HTTP backends through the deployed Caddy image before
+reboot with the image launcher and with a selected promoted executable. After
+reboot the promoted relays and Caddy started automatically, both HTTP routes
+responded, and the shared label loader completed before the relay policy
+loader. Physical apply, HTTPS ingress and post-reboot acceptance remain open.
+
 ### 2026-12-14 — Isolated Home Assistant native restore
 
 The owned KVM guest `clamps-test-ha-restore` ran the rehearsal on stock

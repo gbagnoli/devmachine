@@ -206,6 +206,11 @@ checklist links when documentation moves.
 
 ## Testing Philosophy
 
+Confined services using image-owned Skillet entry points must account for
+launcher selection before command dispatch. Order them after the policy that
+defines and applies the shared promotion labels, and verify startup with both
+an absent selector and a selected promoted executable under enforcing SELinux.
+
 Skillet uses a multi-layered testing approach to ensure reliability and idempotency:
 
 1.  **Trait-based Abstraction**: Core resources (`FileResource`, `SystemResource`) are defined as traits. This allows for easy mocking using `MockFiles` and `MockSystem` in unit tests.

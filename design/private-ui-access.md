@@ -52,8 +52,9 @@ policy rejects unknown/tagged/disallowed sources and failed lookups. An address
 range alone is not user authentication.
 
 The identity and host-relay SELinux policy loaders share one transaction store.
-Order the relay loader after the identity loader during concurrent boot, without
-activating an otherwise absent optional service. Verify the real HTTPS listener
+The relay loader requires the identity policy loader because it uses the shared
+promotion labels. This dependency starts the policy loader only. Caddy
+separately requires the authorization broker. Verify the real HTTPS listener
 after reboot separately from local fixture TLS.
 
 Private backends must not bypass Caddy. Syncthing's GUI port is unpublished;

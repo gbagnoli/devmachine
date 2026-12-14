@@ -5,6 +5,12 @@
 (allow init_t skillet_ui_host_t (process (transition)))
 (allow init_t skillet_ui_host_t (process2 (nnp_transition nosuid_transition)))
 (allow skillet_ui_host_t bin_t (file (entrypoint execute read open getattr map)))
+(allow skillet_ui_host_t bin_t (dir (search getattr)))
+; Use the same root-owned launcher selection and executable labels as the tailnet broker.
+(allow skillet_ui_host_t var_lib_t (dir (search getattr)))
+(allow skillet_ui_host_t skillet_promotion_state_t (dir (search getattr)))
+(allow skillet_ui_host_t skillet_promotion_state_t (file (read open getattr)))
+(allow skillet_ui_host_t skillet_promoted_exec_t (file (execute execute_no_trans read open getattr map)))
 (allow skillet_ui_host_t self (process (fork getrlimit setrlimit sigchld signal sigkill signull getcap getattr)))
 (allow skillet_ui_host_t self (unix_stream_socket (create read write ioctl bind listen accept connect getopt setopt shutdown getattr recvfrom sendto)))
 (allow skillet_ui_host_t self (tcp_socket (create read write ioctl connect getopt setopt shutdown getattr recvfrom sendto)))

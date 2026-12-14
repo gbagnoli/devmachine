@@ -793,7 +793,8 @@ fn host_loopback_routes_are_versioned_private_and_do_not_join_backend_bridges() 
     let policy =
         String::from_utf8_lossy(&data["/etc/systemd/system/skillet-ui-host-policy.service"]);
     assert!(policy.contains("After=skillet-tailnet-ui-policy.service\n"));
-    assert!(!policy.contains("Requires=skillet-tailnet-ui-policy.service"));
+    assert!(policy.contains("Requires=skillet-tailnet-ui-policy.service\n"));
+    assert!(!policy.contains("Requires=skillet-tailnet-ui.service"));
     drop(data);
     services[0].tailnet_identity = false;
     assert!(CaddySites::from_host(
