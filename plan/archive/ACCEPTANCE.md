@@ -6310,3 +6310,14 @@ archive was copied and byte-compared against Syncthing. Its decryption
 requires the Clamps recovery password from the locked vault, so no
 production Mosquitto database has been restored yet. The disposable VM
 and private rehearsal inputs were retained for the production-copy test.
+
+### 2026-12-14 — Clamps Mosquitto restore from Syncthing
+
+Decrypted a private copy of the received Clamps companion archive with the
+vault recovery password. Verified the Mosquitto database size and SHA-256
+against the versioned manifest and matched the broker image ID. In the owned
+VM, a broker with networking disabled returned the same 92 retained topic
+and payload records before and after restart. The input database and received
+encrypted archive were byte-identical to their pre-restore copies. The
+decrypted working copy was removed and the owned VM disposed. Zigbee2MQTT,
+guest reboot and snapshot-copy recovery were outside this test.

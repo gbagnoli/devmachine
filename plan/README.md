@@ -15,7 +15,7 @@ commands and [design](../design/README.md) for architecture. The
 
 | Area | Open checks |
 | --- | --- |
-| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Rehearse restore from an independently received archive. |
+| [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Mosquitto restore passed. Verify Zigbee2MQTT and snapshot-copy recovery. |
 | [Home Assistant recovery](HOME-ASSISTANT.md#4-isolated-recovery-acceptance) | Synthetic native restore passed. Verify the independently received and snapshot copies. |
 | [Clamps UPS](CLAMPS-DATADOG.md) | Verify the NUT repair on Clamps. |
 

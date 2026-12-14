@@ -103,6 +103,13 @@ are denied; cloud-dependent devices are identified in the acceptance record.
 
 ## 5. Companion backup, restore and monitoring
 
+Mosquitto recovery from the independently received Clamps archive passed on
+December 14. The matching broker image returned the same 92 retained messages
+before and after restart in an isolated VM. Zigbee2MQTT state, guest reboot
+and snapshot-copy recovery remain open.
+[Restore evidence](archive/ACCEPTANCE.md#2026-12-14--clamps-mosquitto-restore-from-syncthing).
+
+
 - Clamps published encrypted companion archives at 04:30 CET on December
   10–12. Mosquitto and Zigbee2MQTT were active at inspection. The operator confirmed Syncthing peer receipt. Rehearse recovery from
   the received copy. [Live evidence](archive/ACCEPTANCE.md#2026-12-12--clamps-follow-up).
