@@ -6281,3 +6281,15 @@ The workstation had received native and companion archives. Production
 archive decryption, independent-copy recovery, companion state, a btrbk
 snapshot restore, full uCore activation and guest reboot remain unverified
 by this rehearsal.
+
+### 2026-12-14 — Isolated Mosquitto restore fixture
+
+In the owned Fedora CoreOS VM `clamps-test-mqtt-restore`, Mosquitto 2.0.22
+wrote a synthetic retained message to its native persistence database. An
+independent broker restored the copied database with no network or device
+access and returned the same retained message before and after restart.
+The source database bytes were unchanged. The newest received companion
+archive was copied and byte-compared against Syncthing. Its decryption
+requires the Clamps recovery password from the locked vault, so no
+production Mosquitto database has been restored yet. The disposable VM
+and private rehearsal inputs were retained for the production-copy test.
