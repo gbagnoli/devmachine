@@ -9,9 +9,8 @@ Terminal is reachable, sudo access has been finalized, and reboot succeeded.
 The operator confirmed the production private UIs work. Next, complete the
 [Magiusstaff cutover](#magiusstaff-syncthing-cutover), including the files and
 Syncthing identity, legacy DNS, Google sign-in, and peer transfer. Then run the
-[SABnzbd provider/indexer trial](DONBOT-USENET.md). Existing Jellyfin playback is
-satisfactory, so [advanced caching](JELLYFIN-CADDY-CACHE.md) is parked.
-The operator will verify [iDRAC recovery](DONBOT-IDRAC-CONSOLE.md) over time.
+[SABnzbd provider/indexer trial](DONBOT-USENET.md). The operator confirmed [iDRAC recovery](DONBOT-IDRAC-CONSOLE.md) works and
+canceled [further Jellyfin caching work](JELLYFIN-CADDY-CACHE.md) on December 14.
 
 ## Historical work order — 2026-11-16
 

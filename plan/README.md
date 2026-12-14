@@ -10,14 +10,14 @@ commands and [design](../design/README.md) for architecture. The
 | Work | Next open step |
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
-| [Donbot Arr manager access](DONBOT-DUAL-UI.md#arr-manager-machine-access) | Deploy the proxy and broker changes, then verify access from a tagged machine. |
 
 ## Remaining acceptance and operations
 
 | Area | Open checks |
 | --- | --- |
 | [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Rehearse restore from an independently received archive. |
-| [Clamps monitoring](CLAMPS-DATADOG.md) | Investigate boot failures in the switch collectors and UPS stack. |
+| [Home Assistant recovery](HOME-ASSISTANT.md#4-isolated-recovery-acceptance) | Rehearse native restore in an isolated VM. |
+| [Clamps UPS](CLAMPS-DATADOG.md) | Verify the NUT repair on Clamps. |
 
 ## Deferred investigations and future work
 
@@ -27,7 +27,4 @@ commands and [design](../design/README.md) for architecture. The
 | [Failed-boot recovery](FAILED-BOOT-RECOVERY.md) | Candidate-only PCR mismatch and rollout gates after the manual VM trial. |
 | [Refactor](SKILLET-REFACTOR.md) | Parked backend and CI checks and standalone artifact audit. |
 | [Dependency maintenance](DEPENDENCY-MAINTENANCE.md) | Upstream maintenance warnings. |
-| [Btrfs home](HOME-ON-BTRFS.md) | Extend fresh-install coverage and plan live migration. |
-| [Switch monitoring](NETWORK-SWITCH-MONITORING.md) | Verify collector publication and managed deployment, then validate alerts. |
-| [Donbot iDRAC](DONBOT-IDRAC-CONSOLE.md) | Deferred operational verification. |
-| [Jellyfin caching](JELLYFIN-CADDY-CACHE.md) | Parked work beyond the implemented static-asset slice. |
+| [Btrfs home](HOME-ON-BTRFS.md) | Donbot is delivered. Other profiles and Clamps live migration remain deferred. |

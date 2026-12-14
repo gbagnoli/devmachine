@@ -6251,3 +6251,14 @@ Tagged-device end-to-end access and tailnet policy connectivity remain open.
 Two broader Caddy fixtures also failed on the unchanged revision in separately
 built baseline runs. The static cache fixture did not report a hit, and the
 public native-auth fixture timed out waiting for readiness.
+
+### 2026-12-14 — Operator plan reconciliation
+
+The operator reported that the shared service with Pi-hole Double was
+delivered, Donbot home directories are on Btrfs, switch monitoring is
+delivered, the Donbot iDRAC recovery console works, and Donbot Arr manager
+access works. The operator canceled further Jellyfin cache work because
+current playback is satisfactory. Cross-host ICMP and TCP monitoring are
+already covered through Datadog outside the default Skillet Agent
+configuration and are closed as parity follow-ups. These are operator
+confirmations at the stated scope.

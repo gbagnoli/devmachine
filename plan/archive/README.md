@@ -34,3 +34,5 @@ The `*-CLOSED-2026-12-12.md` snapshots preserve the previous checklists for
 Roberto, Joey, Clamps services, private UIs and image-owned configuration.
 The [closeout entry](ACCEPTANCE.md#2026-12-12--operator-acceptance-closeout)
 records the scope of the operator confirmations.
+- [Switch monitoring](NETWORK-SWITCH-MONITORING.md) and [Donbot iDRAC](DONBOT-IDRAC-CONSOLE.md) preserve their work orders after operator closeout.
+- [Jellyfin caching](JELLYFIN-CADDY-CACHE.md) preserves the implemented static-asset slice and canceled follow-up.

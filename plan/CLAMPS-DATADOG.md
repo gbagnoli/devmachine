@@ -3,10 +3,10 @@
 Routine service acceptance was closed by operator confirmation. A December 12
 boot exposed two active failures recorded in the [acceptance log](archive/ACCEPTANCE.md#2026-12-12--clamps-follow-up).
 
-- Deploy the relative Podman secret target. With Podman 6.2.1 and crun, an
-  absolute target failed at container creation. The relative target mounted
-  and exposed synthetic bytes at the expected path on the published image.
-  Verify both local scrape endpoints and a successful Datadog apply after reboot.
+The operator confirmed switch monitoring is delivered on December 14. The
+[historical repair evidence](archive/ACCEPTANCE.md#2026-12-12--clamps-monitoring-repair-validation)
+records the collector fixture separately.
+
 - Deploy NUT runtime-directory preparation. Fedora's packaged tmpfiles rule
   sets `/run/nut` to `root:dialout` at mode `0770`, which excludes the
   `nut` daemon account on Clamps. The Fedora packaged-consumer test passed

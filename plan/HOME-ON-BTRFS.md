@@ -6,6 +6,9 @@ on MicroOS. On Donbot this moves home off the 32 GiB XFS root mirror.
 Clamps and Joey share one backing filesystem between OS and data, so the
 subvolume provides separate management without adding free disk space.
 
+Donbot’s Btrfs-backed home is delivered by operator confirmation on December 14.
+The other profiles and Clamps live migration remain deferred.
+
 ## Fresh installations
 
 1. The mirrored Donbot installer now seeds the Btrfs home from Ignition's
@@ -19,7 +22,7 @@ subvolume provides separate management without adding free disk space.
    Homebrew and rootless Podman, and persistence across OS updates.
    Verify Donbot with either surviving Btrfs member.
 
-## Existing Clamps and Donbot
+## Existing Clamps
 
 1. Inspect the active mounts, destination, disk health, logins, rootless
    containers and nested mounts. Validate the recovery path before cutover.
@@ -30,7 +33,7 @@ subvolume provides separate management without adding free disk space.
 3. Keep the original tree on disk until independent SSH login, Homebrew,
    personal Syncthing, rootless Podman and a reboot pass. Preserve a documented
    rollback mount path. Remove the old copy only after verification and
-   explicit approval, then check reclaimed space on Donbot's root mirror.
+   explicit approval.
 
 Home contents are outside the existing Syncthing leaf's btrbk snapshot
 selection. Decide home backup coverage explicitly.
