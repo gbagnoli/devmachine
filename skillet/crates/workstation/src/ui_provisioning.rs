@@ -501,10 +501,10 @@ pub fn deliver_persistent_ui(
     configure_tenant(&mut plan, request, &profile)?;
     if request.policy.environment() == Environment::Production
         && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
-        && request.google_oauth.is_some()
+        && (request.host != "donbot" || request.google_oauth.is_some())
     {
         plan.sites.dashboard_vips = Some(tailnet.dashboard_service(request.host)?);
-        plan.sites.version = 13;
+        plan.sites.version = if request.host == "donbot" { 13 } else { 14 };
     }
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")

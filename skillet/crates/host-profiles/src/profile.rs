@@ -1049,9 +1049,7 @@ fn clamps() -> HostProfile {
         signed_image: Some("ghcr.io/gbagnoli/ucore-clamps"),
         dual_access_services: &[],
         arr_manager_services: &[],
-        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Receiver {
-            dashboard: "donbot",
-        },
+        pihole_dashboard: skillet_caddy::pihole_dashboard::Role::Dashboard,
         masked_units: &["systemd-resolved.service"],
         network: NetworkPolicy {
             ipv4_subnet: "172.26.26.0/24",
@@ -1147,9 +1145,7 @@ fn joey() -> HostProfile {
         "ftwo",
         "*-*-* 01:30:00 Europe/Madrid",
     );
-    profile.pihole_dashboard = skillet_caddy::pihole_dashboard::Role::Receiver {
-        dashboard: "donbot",
-    };
+    profile.pihole_dashboard = skillet_caddy::pihole_dashboard::Role::Dashboard;
     profile.services.insert(
         0,
         HostService {

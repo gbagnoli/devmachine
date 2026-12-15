@@ -99,6 +99,7 @@ fn related_credentials_stage_before_full_apply_and_monitoring_is_last() {
 #[test]
 fn optional_phases_follow_only_canonical_host_capabilities() {
     let mut profile = skillet_hosts::profile_for_name("clamps").unwrap();
+    profile.pihole_dashboard = skillet_caddy::pihole_dashboard::Role::Disabled;
     profile.idrac_recovery = false;
     profile.services.retain(|service| {
         !matches!(

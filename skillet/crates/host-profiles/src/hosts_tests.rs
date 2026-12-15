@@ -681,7 +681,14 @@ fn host_ui_declarations_include_only_the_services_each_host_runs() {
             .iter()
             .map(|service| service.name.as_str())
             .collect::<Vec<_>>(),
-        ["pihole", "syncthing", "homeassistant", "files", "homer"]
+        [
+            "pihole",
+            "syncthing",
+            "homeassistant",
+            "files",
+            "homer",
+            "double-pihole"
+        ]
     );
     assert_eq!(clamps.network_name, "clamps");
     assert_eq!(clamps.services[0].upstream, "pihole");
@@ -699,7 +706,7 @@ fn host_ui_declarations_include_only_the_services_each_host_runs() {
     assert_eq!(clamps.services[1].aliases, ["sync.{host}"]);
 
     let joey = ui_config_for_host("joey").expect("joey UI declaration");
-    assert_eq!(joey.services.len(), 4);
+    assert_eq!(joey.services.len(), 5);
     assert_eq!(joey.services[0].name, "pihole");
     assert!(joey.services[0].tailnet_identity);
     assert!(!joey.services[2].anonymous_token_refresh);
@@ -732,7 +739,8 @@ fn application_acceptance_tracks_each_profiles_declared_services() {
             "filebrowser.service",
             "homer.service",
             "caddy.service",
-            "skillet-tailnet-ui.service"
+            "skillet-tailnet-ui.service",
+            "double-pihole.service"
         ]
     );
     let pihole = clamps
@@ -782,7 +790,8 @@ fn application_acceptance_tracks_each_profiles_declared_services() {
             "filebrowser.service",
             "homer.service",
             "caddy.service",
-            "skillet-tailnet-ui.service"
+            "skillet-tailnet-ui.service",
+            "double-pihole.service"
         ]
     );
     assert!(joey

@@ -231,6 +231,18 @@ pub fn deliver(
         append_pilot_records(&mut input, inventory, addresses)?;
     }
     if policy.environment() == Environment::Production
+        && host != "donbot"
+        && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
+    {
+        let prefix = vault.get(&policy.ui_domain_entry())?;
+        let domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
+        let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
+        input.records.push(Record {
+            names: vec![skillet_caddy::pihole_dashboard::shared_hostname(&domain)],
+            addresses: vec![service.ipv4.into(), service.ipv6.into()],
+        });
+    }
+    if policy.environment() == Environment::Production
         && profile.pihole_dashboard != skillet_caddy::pihole_dashboard::Role::Disabled
     {
         let credentials = crate::tailscale::tailscale_credentials(vault)?;

@@ -12,7 +12,9 @@ The caller selects a rootful host-network Tailscale container. State is under
    tag with Auth Keys Write (`auth_keys`) and Devices Core Read/Write
    (`devices:core`). For the [Double Pi-hole dashboard](../../pihole/README.md#donbot-double-pi-hole-pilot)
    also enable Services Read/Write (`services`) and allow the provisioner
-   to manage `tag:pihole-home`. DNS-management scopes are unnecessary.
+   to manage `tag:pihole-home`. Donbot, Clamps and Joey need both the server
+   and home tags. Grant TCP 443 between those nodes for the peer API and
+   to `svc:pihole-home` for the intended dashboard users.
 3. Store Client ID in Password at `skillet/tailscale/provisioner-client-id` and
    Client secret in Password at `skillet/tailscale/provisioner-client-secret`.
    Keep the OAuth client on the workstation; only a one-use key reaches the host.

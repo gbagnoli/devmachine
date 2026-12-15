@@ -35,9 +35,10 @@ The proxy allowlist stays under Skillet control across dashboard updates.
 Each replica proxies each numbered route
 to its specific Pi-hole, using the existing local private bridge for its own
 instance and a dedicated path on each remote member's private Pi-hole HTTPS origin.
-The pilot verifies the actual caller through WhoIs using the selected Donbot
-node name and exact bubble tag. Network grants cover the intended peers and
-HTTPS port.
+Receivers verify the connection peer through WhoIs. The Home receiver scope
+requires a declared Home member hostname and the exact bubble tag. Older
+receiver credentials retain the Donbot-only route during rollout. Tailnet
+grants must cover TCP 443 between Home members.
 Use a bounded, read-only discovery interface. Keep Pi-hole web ports private.
 An unavailable member keeps its slot and returns a clear per-instance failure.
 It never receives writes intended for another member.
@@ -85,10 +86,10 @@ mutations of managed settings before enabling the relevant UI operations.
 
 ## Shared browser address
 
-Donbot is the first host for `svc:pihole-home`. The zone-level
+Donbot, Clamps and Joey can advertise `svc:pihole-home`. The zone-level
 `pihole` name follows Homer's HTTPS 308 redirect to the dashboard's
 canonical machine name, preserving the URI. Public DNS reaches the same
-ingress as Homer. Google OAuth protects every public request. Donbot's
+ingress as Homer. Google OAuth protects every public request. The Home resolvers'
 split DNS sends the canonical dashboard name to the Service VIPs. Caddy
 authorizes the actual tailnet peer through WhoIs. The native Pi-hole
 origin remains separate.
@@ -96,7 +97,10 @@ origin remains separate.
 The workstation uses the existing provisioner to create or verify the
 tagged TCP 443 Service, refusing conflicting definitions. The host must
 carry both the server and home tags. Production Caddy credential version
-13 carries the typed VIP pair. Earlier credentials retain private access.
+13 carries the typed VIP pair on Donbot. Earlier credentials retain private
+access. Version 14 carries the same VIP pair for Clamps and Joey. Each replica serves the Donbot dashboard hostname on the
+Service VIP with tailnet identity authorization. Public Google OAuth remains on
+Donbot.
 Host approval follows Caddy activation and precedes split DNS delivery.
 Tailnet grants remain operator policy.
 
@@ -104,8 +108,8 @@ The systemd unit uses Tailscale Serve TUN to preserve the client IP and
 TLS stream. Local VIP routes let Podman recognize the published Caddy
 port. A dedicated nftables prerouting filter limits VIP traffic to
 TCP 443 from tailscale0 before DNAT. Unit shutdown drains the advertisement
-and removes the routes and filter. Application-level health withdrawal,
-additional replicas and the Italy Service are future work.
+and removes the routes and filter. Application-level health withdrawal
+and the Italy Service are future work.
 [Tailscale Services](https://tailscale.com/docs/features/tailscale-services)
 [Tailscale credential scopes](https://tailscale.com/docs/reference/trust-credentials)
 

@@ -247,7 +247,7 @@ Identity authorization for caller-declared private UIs. Uses the existing host-n
 
 ## Tailscale
 
-Create an OAuth client in Tailscale Trust credentials with Auth Keys Write and Devices Core Read/Write, restricted to the provisioner tag. Donbot’s production dual-access dashboard also requires Services Read/Write. [Tag and scope guide](skillet/crates/host-profiles/docs/tailscale.md). Skillet mints enrollment keys; do not create per-host auth-key entries.
+Create an OAuth client in Tailscale Trust credentials with Auth Keys Write and Devices Core Read/Write, restricted to the provisioner tag. Production Pi-hole dashboard replicas on Donbot, Clamps and Joey also require Services Read/Write. [Tag and scope guide](skillet/crates/host-profiles/docs/tailscale.md). Skillet mints enrollment keys; do not create per-host auth-key entries.
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |

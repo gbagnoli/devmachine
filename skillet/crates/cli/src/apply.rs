@@ -428,9 +428,11 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
             let host = &self.delivery.hostname;
             if skillet_hosts::profile_for_name(host).is_some_and(|profile| {
                 profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
-            }) && self.vault.entry_paths().contains(&format!(
-                "skillet/environments/prod/hosts/{host}/google/oauth"
-            )) {
+            }) && (host != "donbot"
+                || self.vault.entry_paths().contains(&format!(
+                    "skillet/environments/prod/hosts/{host}/google/oauth"
+                )))
+            {
                 super::secret_delivery::tailscale_credentials(self.vault)?
                     .approve_dashboard_host(host)?;
             }

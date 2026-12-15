@@ -99,7 +99,9 @@ resolvers. Check the combined dashboard link on each deployed Homer page.
 
 ## After the pilot
 
-Add stable node-ID inventory and tag-based address discovery. Add replicas
-and application-level health withdrawal and recovery. Validate trusted client identity over the shared ingress, distinct
+Clamps and Joey now have dashboard and Service host declarations. Apply all
+three hosts and verify approved advertisements, cross-member API access and
+failover through the shared hostname. Add stable node-ID inventory, tag-based
+address discovery and application-level health withdrawal and recovery. Validate trusted client identity over the shared ingress, distinct
 host and dashboard failures, and repeat boot. Verify Service grants in the tailnet admin console. Roll out Roberto independently after
 single-member runtime acceptance.

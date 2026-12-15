@@ -6508,3 +6508,13 @@ Formatting, workspace Clippy, all-target tests, Joey base repeat apply and
 the named Donbot VM `double-pihole-roomy` reboot fixtures passed. The VM uses
 captured guest binaries. Production migration and timer-driven replacement
 remain unverified.
+
+### 2026-12-15 — Home Pi-hole dashboard replicas
+
+Formatting, strict workspace Clippy, workspace all-target tests, and Joey
+Fedora repeat apply passed. Caddy accepted the generated Clamps and Joey
+replica configurations, nginx accepted the dashboard configuration, and the
+real Caddy API boundary fixture passed. The named Clamps relay VM passed its
+fixture before and after reboot. Its application phase timed out after 120
+seconds waiting for inactive `pihole.service`. Full replica runtime, physical
+Service approval and failover remain unverified.

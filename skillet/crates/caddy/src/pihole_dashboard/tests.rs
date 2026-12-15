@@ -66,6 +66,35 @@ fn selects_private_dashboard_and_peers_without_changing_the_wire_format() {
     }
 }
 
+fn replica(host: &str) -> CaddySites {
+    let mut replica = sites(host, Role::Dashboard);
+    replica.acme_staging = false;
+    replica.version = 14;
+    replica.dashboard_vips = Some(ServiceAddresses {
+        ipv4: "100.64.0.1".parse().unwrap(),
+        ipv6: "fd7a:115c:a1e0::1".parse().unwrap(),
+    });
+    replica
+}
+
+#[test]
+fn replica_serves_shared_hostname_and_uses_its_local_slot() {
+    for (host, slot) in [("clamps", "/api2"), ("joey", "/api3")] {
+        let replica = replica(host);
+        crate::validate_payload_version(&replica).unwrap();
+        let rendered = replica.render();
+        assert!(rendered.contains("uri /auth/pihole-peer/home-members?"));
+        let shared = rendered
+            .split_once("\ndouble-pihole.donbot.ui.example.invalid {")
+            .unwrap()
+            .1;
+        let local = shared.split_once(&format!("handle {slot}/*")).unwrap().1;
+        let local = local.split("handle /api").next().unwrap();
+        assert!(local.contains("reverse_proxy pihole:8088"));
+        assert!(shared.find("uri /auth?").unwrap() < shared.find("handle /api1/*").unwrap());
+    }
+}
+
 #[test]
 #[ignore = "requires Podman and the real Caddy and dashboard images"]
 fn generated_pilot_configs_pass_the_real_consumers() {
@@ -77,16 +106,18 @@ fn generated_pilot_configs_pass_the_real_consumers() {
     let nginx_volume = format!("{}:/etc/nginx/conf.d:ro,z", nginx.display());
     validate(&["--volume", &nginx_volume, IMAGE, "nginx", "-t"]);
     let caddy_volume = format!("{}:/etc/caddy/Caddyfile:ro,z", caddyfile.display());
-    for (host, role) in [
-        ("donbot", Role::Dashboard),
-        (
+    for sites in [
+        sites("donbot", Role::Dashboard),
+        sites(
             "clamps",
             Role::Receiver {
                 dashboard: "donbot",
             },
         ),
+        replica("clamps"),
+        replica("joey"),
     ] {
-        std::fs::write(&caddyfile, sites(host, role).render()).unwrap();
+        std::fs::write(&caddyfile, sites.render()).unwrap();
         validate(&[
             "--volume",
             &caddy_volume,

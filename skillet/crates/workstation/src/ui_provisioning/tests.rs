@@ -53,6 +53,17 @@ impl crate::vault::SecretStore for FakeTokenStore {
 struct FakeTailnet;
 
 impl UiTailscaleProvider for FakeTailnet {
+    fn dashboard_service(
+        &self,
+        host: &str,
+    ) -> Result<skillet_caddy::pihole_dashboard::ServiceAddresses, TailscaleError> {
+        assert!(matches!(host, "clamps" | "joey" | "donbot"));
+        Ok(skillet_caddy::pihole_dashboard::ServiceAddresses {
+            ipv4: "100.64.0.1".parse().unwrap(),
+            ipv6: "fd7a:115c:a1e0::1".parse().unwrap(),
+        })
+    }
+
     fn find_device_by_hostname(
         &self,
         hostname: &str,
@@ -613,6 +624,8 @@ fn persistent_ui_reuses_token_and_defers_caddy_until_credential_set_is_installed
     .unwrap();
 
     assert_eq!(sites.host, "clamps");
+    assert_eq!(sites.version, 14);
+    assert!(sites.dashboard_vips.is_some());
     assert_eq!(cloudflare.issued.get(), 0);
     assert_eq!(cloudflare.reconciled.get(), 1);
     let calls = guest.calls.lock().unwrap();

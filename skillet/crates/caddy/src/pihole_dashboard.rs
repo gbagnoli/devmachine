@@ -28,6 +28,10 @@ pub enum Role {
 pub const HOME_MEMBERS: [(&str, &str); 3] =
     [("donbot", "Donbot"), ("clamps", "Clamps"), ("joey", "Joey")];
 
+pub fn shared_hostname(ui_domain: &str) -> String {
+    format!("{SERVICE}.donbot.{ui_domain}")
+}
+
 /// Generate the UI overrides against the dashboard asset contract.
 pub fn nginx_config() -> String {
     let count = HOME_MEMBERS.len();

@@ -456,8 +456,14 @@ impl CaddySites {
                 if private(pihole_dashboard::SERVICE) {
                     role
                 } else {
-                    // An older retained Caddy payload carries no dashboard site.
-                    pihole_dashboard::Role::Disabled
+                    // Retained peer payloads can still serve Donbot during rollout.
+                    if self.host == "donbot" {
+                        pihole_dashboard::Role::Disabled
+                    } else {
+                        pihole_dashboard::Role::Receiver {
+                            dashboard: "donbot",
+                        }
+                    }
                 }
             }
             pihole_dashboard::Role::Receiver { dashboard } if private("pihole") => {
@@ -691,6 +697,22 @@ impl CaddySites {
                 ));
             }
         }
+        if self.dashboard_vips.is_some() && self.host != "donbot" {
+            if let Some(service) = self
+                .services
+                .iter()
+                .find(|site| site.name == pihole_dashboard::SERVICE)
+            {
+                config.push_str(&render_site(
+                    self,
+                    service,
+                    &pihole_dashboard::shared_hostname(&self.ui_domain),
+                    &homer_origins,
+                    None,
+                    relay_peer,
+                ));
+            }
+        }
         if let Some(tenant) = &self.tenant {
             config.push_str(&tenant.render());
         }
@@ -754,7 +776,12 @@ fn render_site(
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
-    if let pihole_dashboard::Role::Receiver { dashboard } = sites.pihole_dashboard {
+    let dashboard_peer = match sites.pihole_dashboard {
+        pihole_dashboard::Role::Dashboard => Some("home-members"),
+        pihole_dashboard::Role::Receiver { dashboard } => Some(dashboard),
+        pihole_dashboard::Role::Disabled => None,
+    };
+    if let Some(dashboard) = dashboard_peer {
         if service.name == "pihole"
             && service.tailnet_identity
             && service.access == SiteAccess::Tailnet
@@ -1604,7 +1631,17 @@ fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
     if let Some(addresses) = sites.dashboard_vips {
         addresses.validate()?;
         if sites.acme_staging
-            || sites.google_oauth.is_none()
+            || (sites.version == 13 && sites.google_oauth.is_none())
+            || (sites.version == 14
+                && (sites.host == "donbot"
+                    || sites.services.iter().any(|site| {
+                        let shared = pihole_dashboard::shared_hostname(&sites.ui_domain);
+                        site.hostname == shared || site.aliases.contains(&shared)
+                    })))
+            || !pihole_dashboard::HOME_MEMBERS
+                .iter()
+                .any(|(host, _)| *host == sites.host)
+            || (sites.host == "donbot" && sites.google_oauth.is_none())
             || !sites
                 .services
                 .iter()
@@ -1615,8 +1652,8 @@ fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
             ));
         }
     }
-    if !matches!(sites.version, 2..=13)
-        || (sites.version == 13) != sites.dashboard_vips.is_some()
+    if !matches!(sites.version, 2..=14)
+        || (sites.version >= 13) != sites.dashboard_vips.is_some()
         || (sites.version <= tenant::PAYLOAD_VERSION
             && (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some())
         || (sites.version < tenant::PAYLOAD_VERSION

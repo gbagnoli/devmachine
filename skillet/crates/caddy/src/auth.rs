@@ -232,9 +232,16 @@ fn authorize_tagged_node(
         return None;
     }
     let identity = api.whois(peer).ok()?;
-    (identity.node.name.split('.').next() == Some(expected_node)
-        && identity.node.tags.iter().any(|value| value == tag))
-    .then(|| tag.into())
+    let node = identity.node.name.split('.').next();
+    let matches_node =
+        if tag == super::pihole_dashboard::HOME_TAG && expected_node == "home-members" {
+            super::pihole_dashboard::HOME_MEMBERS
+                .iter()
+                .any(|(member, _)| Some(*member) == node)
+        } else {
+            node == Some(expected_node)
+        };
+    (matches_node && identity.node.tags.iter().any(|value| value == tag)).then(|| tag.into())
 }
 
 fn respond(request: tiny_http::Request, api: &LocalApi, policy_file: &Path) {
