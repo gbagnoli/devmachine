@@ -6518,3 +6518,13 @@ real Caddy API boundary fixture passed. The named Clamps relay VM passed its
 fixture before and after reboot. Its application phase timed out after 120
 seconds waiting for inactive `pihole.service`. Full replica runtime, physical
 Service approval and failover remain unverified.
+
+### 2026-12-15 — Clamps replica credential ordering
+
+Physical Clamps rejected the version 14 Caddy payload before activation.
+The workstation emitted Double Pi-hole before the optional Zigbee UI.
+The guest reconstructed those sites in reverse order. A regression test
+now passes that combination through the production guest parser.
+Formatting, strict Clippy, workspace all-target tests and Joey Fedora
+repeat apply passed. Existing Caddy and Pi-hole remained active on Clamps.
+Physical retry and Service advertisement remain unverified.

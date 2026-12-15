@@ -281,6 +281,9 @@ skillet/
   explicit exposure declaration. Never infer public routing from private
   addresses or UI prefixes. Retained payload migration must preserve its private
   protections until an explicit public payload is delivered.
+- When validating Caddy payloads against host declarations, reconstruct
+  optional sites in the workstation's emission order. Exercise the guest
+  parser with the actual combination of profile and credential-selected sites.
 
 - Omitted SSH overrides must preserve native alias configuration rather than
   invent user/port/key/trust defaults. Keep explicit VM connection fields and

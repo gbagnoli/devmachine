@@ -982,18 +982,20 @@ fn apply_datadog_host(
 fn parse_profile_caddy_sites(
     contents: &str,
     profile: &HostProfile,
-    mut optional: Vec<skillet_caddy::UiService>,
+    optional: Vec<skillet_caddy::UiService>,
 ) -> Result<skillet_caddy::CaddySites, skillet_caddy::CaddyError> {
-    let (required, dashboard): (Vec<_>, Vec<_>) = profile
+    let (required, mut dashboard): (Vec<_>, Vec<_>) = profile
         .ui_services()
         .into_iter()
         .partition(|site| site.name != skillet_caddy::pihole_dashboard::SERVICE);
-    optional.extend(dashboard);
+    // The workstation emits the dashboard with the profile sites, followed
+    // by credential-selected optional sites such as Zigbee.
+    dashboard.extend(optional);
     skillet_caddy::CaddySites::parse_with_optional(
         contents,
         profile.id.as_str(),
         &required,
-        &optional,
+        &dashboard,
     )
 }
 

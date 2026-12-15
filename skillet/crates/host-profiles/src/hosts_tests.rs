@@ -2048,6 +2048,33 @@ fn donbot_arr_manager_scope_is_guest_owned_and_limited_to_media_tools() {
 }
 
 #[test]
+fn clamps_accepts_replica_payload_with_optional_zigbee() {
+    use skillet_caddy::{pihole_dashboard, CaddySites, UiEnvironment};
+    let profile = super::profile_for_name("clamps").unwrap();
+    let zigbee = profile.zigbee_ui().unwrap();
+    let mut services = profile.ui_services();
+    services.push(zigbee.clone());
+    let mut sites = CaddySites::from_host_with_zone(
+        "clamps",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: false,
+        },
+        &services,
+        Some("example.invalid"),
+    )
+    .unwrap();
+    sites.version = 14;
+    sites.dashboard_vips = Some(pihole_dashboard::ServiceAddresses {
+        ipv4: "100.64.0.1".parse().unwrap(),
+        ipv6: "fd7a:115c:a1e0::1".parse().unwrap(),
+    });
+    let payload = serde_json::to_string(&sites).unwrap();
+    let parsed = super::parse_profile_caddy_sites(&payload, &profile, vec![zigbee]).unwrap();
+    assert_eq!(parsed, sites);
+}
+
+#[test]
 fn donbot_accepts_caddy_payloads_from_before_the_pihole_dashboard() {
     use skillet_caddy::{pihole_dashboard, CaddySites, UiEnvironment};
     let profile = super::profile_for_name("donbot").unwrap();
