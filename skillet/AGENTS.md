@@ -284,6 +284,8 @@ skillet/
 - When validating Caddy payloads against host declarations, reconstruct
   optional sites in the workstation's emission order. Exercise the guest
   parser with the actual combination of profile and credential-selected sites.
+- Advance the broker activation revision when its authorization protocol
+  changes, so an already-running broker reloads before Caddy uses the new scope.
 
 - Omitted SSH overrides must preserve native alias configuration rather than
   invent user/port/key/trust defaults. Keep explicit VM connection fields and

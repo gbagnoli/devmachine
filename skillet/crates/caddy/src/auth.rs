@@ -336,7 +336,8 @@ where
     revision.update(&payload);
     revision.update(unit);
     revision.update(SOCKET_POLICY);
-    revision.update(b"pihole-peer-scope-v1");
+    // Restart brokers that still interpret the peer scope as a single node.
+    revision.update(b"pihole-peer-scope-v2");
     activate(
         system,
         files,

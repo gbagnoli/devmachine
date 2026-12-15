@@ -6545,3 +6545,12 @@ checks cover the private route on every replica, Donbot's public redirect,
 and retained version 15 behavior. The Service unit was active on all three
 hosts before rollout. Physical deployment requires interactive sudo, so the
 new DNS answers, TLS and both sign-in paths remain unverified.
+
+### 2026-12-15 — Refresh the Home dashboard identity brokers
+
+The three physical hubs loaded the new Home peer routes, while their running
+identity brokers predated the rollout. Requests from Donbot to the Clamps
+and Joey peer APIs returned HTTP 403. The broker activation revision now
+forces one restart when upgrading from the old scope. The retained revision
+regression, formatting, strict Clippy, workspace all-target tests and Joey
+Fedora repeat apply passed. Physical retry requires interactive sudo.

@@ -246,6 +246,21 @@ fn socket_policy_precedes_broker_and_repeat_apply_does_not_reload_it() {
     apply(&system, &files, &policy).unwrap();
     assert_eq!(system.start_count.load(Ordering::SeqCst), starts);
     assert_eq!(system.restart_count.load(Ordering::SeqCst), restarts);
+
+    let mut managed = files.files.lock().unwrap();
+    let mut previous = Sha256::new();
+    previous.update(&managed[POLICY_FILE]);
+    previous.update(&managed["/etc/systemd/system/skillet-tailnet-ui.service"]);
+    previous.update(SOCKET_POLICY);
+    previous.update(b"pihole-peer-scope-v1");
+    managed.insert(
+        "/var/lib/skillet/tailnet-ui/applied".into(),
+        previous.finalize().to_vec(),
+    );
+    drop(managed);
+    apply(&system, &files, &policy).unwrap();
+    apply(&system, &files, &policy).unwrap();
+    assert_eq!(system.restart_count.load(Ordering::SeqCst), restarts + 1);
 }
 
 #[test]
