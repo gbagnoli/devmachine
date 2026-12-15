@@ -41,7 +41,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.5.3"
+version = "0.5.4"
 
 [workspace.dependencies]
 osc8 = "0.1"
