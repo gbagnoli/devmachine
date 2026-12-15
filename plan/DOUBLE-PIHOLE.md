@@ -111,6 +111,7 @@ single-member runtime acceptance.
 
 Roll out version 15 Caddy credentials and the matching runner to all Home
 replicas. Verify HTTPS for the zone-level `pihole` name on each node. Refresh
-the three Pi-hole DNS configurations and verify that each gives the Service
-IPv4 and IPv6 addresses. Verify a dashboard request over the Service and the
-public redirect and Google sign-in from an external client.
+the three Pi-hole DNS configurations and verify that the short name returns
+the public answer. Verify the original hostname through the Service and
+the public redirect and Google sign-in from an external client. A
+tailnet-only resolver remains a separate follow-up.

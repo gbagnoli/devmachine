@@ -89,10 +89,10 @@ mutations of managed settings before enabling the relevant UI operations.
 Donbot, Clamps and Joey can advertise `svc:pihole-home`. The zone-level
 `pihole` name follows Homer's HTTPS 308 redirect to the dashboard's
 canonical machine name, preserving the URI. Public DNS reaches the same
-ingress as Homer. Google OAuth protects every public request. The Home resolvers'
-split DNS sends both the zone-level `pihole` name and the original dashboard
-name to the Service VIPs. Clients using these Pi-hole resolvers need no extra
-Tailscale DNS suffix for the short name. Caddy
+ingress as Homer. Google OAuth protects every public request. The Home
+resolvers' split DNS sends the original dashboard hostname to the Service
+VIPs. The short name uses public DNS on these resolvers. A later
+tailnet-only DNS view can publish a private answer for the short name. Caddy
 authorizes the actual tailnet peer through WhoIs. The native Pi-hole
 origin remains separate.
 

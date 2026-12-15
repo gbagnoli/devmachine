@@ -151,10 +151,10 @@ pub fn input(
     Ok(input)
 }
 
-fn dashboard_record(vault: &Vault, zone: &str, legacy_name: String) -> Result<Record, Error> {
+fn dashboard_record(vault: &Vault, legacy_name: String) -> Result<Record, Error> {
     let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
     Ok(Record {
-        names: vec![legacy_name, format!("pihole.{zone}")],
+        names: vec![legacy_name],
         addresses: vec![service.ipv4.into(), service.ipv6.into()],
     })
 }
@@ -230,9 +230,7 @@ pub fn deliver(
             if !inventory.ui_hostnames.remove(&name) {
                 return Err(Error::Entry("dashboard split DNS name missing".into()));
             }
-            input
-                .records
-                .push(dashboard_record(vault, &zone.name, name)?);
+            input.records.push(dashboard_record(vault, name)?);
         }
         append_pilot_records(&mut input, inventory, addresses)?;
     }
@@ -244,7 +242,6 @@ pub fn deliver(
         let domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
         input.records.push(dashboard_record(
             vault,
-            &zone.name,
             skillet_caddy::pihole_dashboard::shared_hostname(&domain),
         )?);
     }
