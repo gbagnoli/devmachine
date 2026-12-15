@@ -32,6 +32,10 @@ pub fn shared_hostname(ui_domain: &str) -> String {
     format!("{SERVICE}.donbot.{ui_domain}")
 }
 
+pub fn private_hostname(ui_domain: &str) -> String {
+    format!("pihole-home.{ui_domain}")
+}
+
 /// Generate the UI overrides against the dashboard asset contract.
 pub fn nginx_config() -> String {
     let count = HOME_MEMBERS.len();

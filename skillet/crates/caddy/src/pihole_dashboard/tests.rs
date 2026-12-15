@@ -119,6 +119,31 @@ fn short_dashboard_name_has_tailnet_auth_on_every_replica() {
     }
 }
 
+fn private_name_replica(host: &str) -> CaddySites {
+    let mut sites = short_name_replica(host);
+    sites.version = 16;
+    sites
+}
+
+#[test]
+fn private_service_name_uses_tailnet_auth_on_every_replica() {
+    for host in ["donbot", "clamps", "joey"] {
+        let sites = private_name_replica(host);
+        let rendered = sites.render();
+        let private = rendered
+            .split_once("\npihole-home.ui.example.invalid {")
+            .unwrap()
+            .1;
+        assert!(private.find("uri /auth?").unwrap() < private.find("handle /api1/*").unwrap());
+        assert!(!private.contains("dashboard_public"));
+        assert!(!rendered.contains("\npihole.example.invalid {"));
+        if host != "donbot" {
+            crate::validate_payload_version(&sites).unwrap();
+            assert!(!rendered.contains("\ndouble-pihole.donbot.ui.example.invalid {"));
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires Podman and the real Caddy and dashboard images"]
 fn generated_pilot_configs_pass_the_real_consumers() {
@@ -141,6 +166,9 @@ fn generated_pilot_configs_pass_the_real_consumers() {
         replica("clamps"),
         short_name_replica("joey"),
         short_name_replica("donbot"),
+        private_name_replica("clamps"),
+        private_name_replica("joey"),
+        private_name_replica("donbot"),
     ] {
         std::fs::write(&caddyfile, sites.render()).unwrap();
         validate(&[
@@ -224,6 +252,13 @@ fn dashboard_service_requires_versioned_production_addresses_and_dual_access() {
         "redir @dashboard_public https://double-pihole.donbot.ui.example.invalid{uri} 308"
     ));
     assert!(!config.contains("redir https://double-pihole.donbot.ui.example.invalid{uri} 308"));
+    sites.version = 16;
+    let mut deployed = parse(&sites).unwrap();
+    deployed.select_pihole_dashboard(Role::Dashboard).unwrap();
+    let config = deployed.render_dual_access(&[SERVICE]).unwrap();
+    assert!(config.contains("redir https://double-pihole.donbot.ui.example.invalid{uri} 308"));
+    assert!(config.contains("\npihole-home.ui.example.invalid {"));
+    assert!(!config.contains("dashboard_public"));
     assert!(service_filter(addresses).contains("tcp dport 443 accept"));
     assert!(service_unit(addresses).contains("--service=svc:pihole-home --tun"));
     sites.acme_staging = true;

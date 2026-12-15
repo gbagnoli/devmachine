@@ -6536,3 +6536,12 @@ nginx configuration validation, and Joey Fedora repeat apply passed. Before
 rollout all three physical resolvers still returned public ingress for
 `pihole.<zone>` and the Service VIP for the original dashboard hostname.
 Physical TLS, private DNS cutover and public Google sign-in remain unverified.
+
+### 2026-12-15 — Dedicated private Home dashboard hostname
+
+Formatting, strict Clippy, workspace all-target tests, generated Caddy and
+nginx configuration validation, and Joey Fedora repeat apply passed. Regression
+checks cover the private route on every replica, Donbot's public redirect,
+and retained version 15 behavior. The Service unit was active on all three
+hosts before rollout. Physical deployment requires interactive sudo, so the
+new DNS answers, TLS and both sign-in paths remain unverified.

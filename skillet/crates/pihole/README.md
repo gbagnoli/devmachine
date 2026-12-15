@@ -134,8 +134,9 @@ once to switch from the original digest. Subsequent builds roll out through
 
 With Donbot's existing Homer dual access configured, open
 `https://pihole.<zone>/`. The Home Pi-hole resolvers use public DNS for the short name and its
-redirect target. Tailnet clients need a restricted resolver that returns
-the Service addresses for the short name.
+redirect target. Tailnet clients can open `https://pihole-home.<ui-domain>/`.
+The Home Pi-hole resolvers return both Service addresses for this private
+name.
 Public DNS reaches Donbot, which redirects to
 `https://double-pihole.donbot.<ui-domain>/` for Google sign-in.
 

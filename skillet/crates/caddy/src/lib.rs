@@ -639,13 +639,15 @@ impl CaddySites {
     }
 
     fn dashboard_service_hostname(&self) -> Option<String> {
-        (self.version == 15 && self.dashboard_vips.is_some())
-            .then(|| {
-                self.zone_domain
-                    .as_ref()
-                    .map(|zone| format!("pihole.{zone}"))
-            })
-            .flatten()
+        self.dashboard_vips?;
+        match self.version {
+            15 => self
+                .zone_domain
+                .as_ref()
+                .map(|zone| format!("pihole.{zone}")),
+            16 => Some(pihole_dashboard::private_hostname(&self.ui_domain)),
+            _ => None,
+        }
     }
 
     pub fn render(&self) -> String {
@@ -679,7 +681,7 @@ impl CaddySites {
         else {
             return String::new();
         };
-        let legacy = (self.dashboard_vips.is_some() && self.host != "donbot")
+        let legacy = (self.dashboard_vips.is_some() && self.version < 16 && self.host != "donbot")
             .then(|| pihole_dashboard::shared_hostname(&self.ui_domain));
         legacy
             .into_iter()
@@ -734,7 +736,7 @@ impl CaddySites {
         }
         if let Some(plan) = inventory {
             if let Ok(Some((alias, canonical))) = plan.dashboard_redirect(self) {
-                if self.dashboard_service_hostname().is_none() {
+                if self.version != 15 {
                     config.push_str(&dual_access::render_redirect(&alias, &canonical));
                 }
             }
@@ -782,7 +784,8 @@ fn render_site(
     use std::fmt::Write as _;
 
     let mut config = format!("\n{hostname} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    route {{\n        header Strict-Transport-Security \"max-age=31536000\"\n");
-    if sites.host == "donbot"
+    if sites.version == 15
+        && sites.host == "donbot"
         && service.name == pihole_dashboard::SERVICE
         && sites.dashboard_service_hostname().as_deref() == Some(hostname)
     {
@@ -1656,7 +1659,7 @@ fn validate_dashboard_service(sites: &CaddySites) -> Result<(), CaddyError> {
     if let Some(addresses) = sites.dashboard_vips {
         addresses.validate()?;
         if sites.acme_staging
-            || (sites.version == 15
+            || (sites.version >= 15
                 && sites.dashboard_service_hostname().is_none_or(|name| {
                     validate_domain(&name).is_err()
                         || sites
@@ -1690,7 +1693,7 @@ fn validate_dashboard_service(sites: &CaddySites) -> Result<(), CaddyError> {
 
 fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
     validate_dashboard_service(sites)?;
-    if !matches!(sites.version, 2..=15)
+    if !matches!(sites.version, 2..=16)
         || (sites.version >= 13) != sites.dashboard_vips.is_some()
         || (sites.version <= tenant::PAYLOAD_VERSION
             && (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some())

@@ -504,7 +504,7 @@ pub fn deliver_persistent_ui(
         && (request.host != "donbot" || request.google_oauth.is_some())
     {
         plan.sites.dashboard_vips = Some(tailnet.dashboard_service(request.host)?);
-        plan.sites.version = 15;
+        plan.sites.version = 16;
     }
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")

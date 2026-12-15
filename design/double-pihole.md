@@ -91,8 +91,9 @@ Donbot, Clamps and Joey can advertise `svc:pihole-home`. The zone-level
 canonical machine name, preserving the URI. Public DNS reaches the same
 ingress as Homer. Google OAuth protects every public request. The Home
 resolvers use public DNS for the short name and its public dashboard
-redirect target. A tailnet-only DNS view must supply the Service VIPs
-for the short name before the LAN DNS cutover. Caddy
+redirect target. The Home resolvers publish `pihole-home.<ui-domain>`
+with both Service VIPs. The private HTTPS name is served by all three
+replicas and is never the target of the public redirect. Caddy
 authorizes the actual tailnet peer through WhoIs. The native Pi-hole
 origin remains separate.
 
@@ -106,6 +107,9 @@ Donbot. Version 15 adds the short hostname to each replica's HTTPS routes.
 On Donbot the short hostname routes tailnet users directly to the dashboard
 and redirects public users to the existing Google-protected origin. That
 origin keeps the OAuth session cookie scoped to the existing UI domain.
+Version 16 serves the dedicated private hostname on all replicas and restores
+the public short-name redirect on Donbot. Versions 13 through 15 retain their
+route behavior for installed credentials during rollout.
 Host approval follows Caddy activation and precedes split DNS delivery.
 Tailnet grants remain operator policy.
 

@@ -624,7 +624,7 @@ fn persistent_ui_reuses_token_and_defers_caddy_until_credential_set_is_installed
     .unwrap();
 
     assert_eq!(sites.host, "clamps");
-    assert_eq!(sites.version, 15);
+    assert_eq!(sites.version, 16);
     assert!(sites.dashboard_vips.is_some());
     assert_eq!(cloudflare.issued.get(), 0);
     assert_eq!(cloudflare.reconciled.get(), 1);

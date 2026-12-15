@@ -151,6 +151,22 @@ pub fn input(
     Ok(input)
 }
 
+fn append_private_dashboard_record(
+    input: &mut Input,
+    vault: &Vault,
+    zone: &str,
+    policy: ProvisioningPolicy,
+) -> Result<(), Error> {
+    let prefix = vault.get(&policy.ui_domain_entry())?;
+    let domain = skillet_caddy::resolve_ui_domain(zone, prefix.as_deref())?;
+    let addresses = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
+    input.records.push(Record {
+        names: vec![skillet_caddy::pihole_dashboard::private_hostname(&domain)],
+        addresses: vec![addresses.ipv4.into(), addresses.ipv6.into()],
+    });
+    Ok(())
+}
+
 pub fn deliver(
     host: &str,
     policy: ProvisioningPolicy,
@@ -224,6 +240,12 @@ pub fn deliver(
             inventory.ui_hostnames.remove(&name);
         }
         append_pilot_records(&mut input, inventory, addresses)?;
+    }
+    if policy.environment() == Environment::Production
+        && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
+        && (host != "donbot" || vault.entry_paths().contains(&google_path))
+    {
+        append_private_dashboard_record(&mut input, vault, &zone.name, policy)?;
     }
     if policy.environment() == Environment::Production
         && profile.pihole_dashboard != skillet_caddy::pihole_dashboard::Role::Disabled

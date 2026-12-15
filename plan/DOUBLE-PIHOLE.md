@@ -107,11 +107,10 @@ host and dashboard failures, and repeat boot. Verify Service grants in the tailn
 single-member runtime acceptance.
 
 
-## Short dashboard hostname
+## Public and private dashboard names
 
-Verify version 15 HTTPS routing on all three Home replicas. Provision a
-tailnet-only resolver that serves the short name with both Service VIPs,
-and restrict the Tailscale DNS rule to the short name. Confirm that a
-tailnet client can open it with identity authorization. Then refresh all
-three LAN Pi-hole configurations and verify the short name and redirect
-target resolve publicly and Google sign-in works with Tailscale disconnected.
+Deploy version 16 to all three Home replicas. Verify that each presents a
+valid certificate and authorizes tailnet clients at the private hostname.
+Verify each Home Pi-hole returns both Service VIPs for that hostname and
+public answers for the short name and redirect target. Exercise the private
+dashboard through the Service and Google sign-in with Tailscale disconnected.
