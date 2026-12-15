@@ -1462,7 +1462,7 @@ fn gokapi_is_opt_in_with_one_private_backend_and_separate_sharing_names() {
     );
 }
 
-fn assert_donbot_server_panel(servers: &[yaml_serde::Value], home_infra: &[yaml_serde::Value]) {
+fn assert_donbot_server_panel(servers: &[yaml_serde::Value]) {
     for (name, url) in [
         ("Clamps", "https://clamps.ui.example.invalid"),
         ("Joey", "https://joey.ui.example.invalid"),
@@ -1471,8 +1471,26 @@ fn assert_donbot_server_panel(servers: &[yaml_serde::Value], home_infra: &[yaml_
         assert!(servers
             .iter()
             .any(|item| item["name"] == name && item["url"] == url));
-        assert!(!home_infra.iter().any(|item| item["name"] == name));
     }
+}
+
+#[test]
+fn donbot_regroups_legacy_dashboard_links_once() {
+    let profile = super::profile_for_name("donbot").unwrap();
+    let input = r"services:
+  - name: Home & Infra
+    items:
+      - {name: Home Assistant, url: https://homeassistant.clamps.ui.example.invalid}
+      - {name: Home Assistant (Public), url: https://home.example.invalid}
+      - {name: Double Pi-hole, url: https://pihole.example.invalid}
+      - {name: pihole, type: PiHole, url: https://pihole.donbot.ui.example.invalid/admin/}
+";
+    let yaml = profile.regroup_dashboard(input).unwrap();
+    assert_eq!(profile.regroup_dashboard(&yaml).unwrap(), yaml);
+    assert!(!yaml.contains("homeassistant.clamps."));
+    assert_eq!(yaml.matches("Home Assistant").count(), 1);
+    assert!(yaml.contains("DNS Management"));
+    assert!(yaml.contains("https://home.example.invalid"));
 }
 
 #[test]
@@ -1534,20 +1552,20 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
     assert!(items(skillet_homer::APPLICATIONS)
         .iter()
         .any(|item| item["name"] == "Joplin (Notes)"));
-    for (name, url) in [
-        ("Home Assistant (Public)", "https://home.example.invalid"),
-        (
-            "Home Assistant",
-            "https://homeassistant.clamps.ui.example.invalid",
-        ),
-    ] {
-        assert!(items(skillet_homer::HOME_INFRA)
-            .iter()
-            .any(|item| item["name"] == name
-                && item["url"] == url
-                && item["logo"] == "assets/custom/homeassistant.svg"));
-    }
-    assert_donbot_server_panel(items("Server"), items(skillet_homer::HOME_INFRA));
+    assert!(items(skillet_homer::APPLICATIONS)
+        .iter()
+        .any(|item| item["name"] == "Home Assistant"
+            && item["url"] == "https://home.example.invalid"
+            && item["logo"] == "assets/custom/homeassistant.svg"));
+    assert!(!yaml.contains("homeassistant.clamps."));
+    assert!(!yaml.contains("Home Assistant (Public)"));
+    assert!(items(skillet_homer::APPLICATIONS)
+        .iter()
+        .any(|item| item["name"] == "DNS Management"));
+    assert!(items(skillet_homer::ADMIN_PANELS)
+        .iter()
+        .any(|item| item["name"] == "pihole" && item["type"] == "PiHole"));
+    assert_donbot_server_panel(items("Server"));
     let pilot = sites
         .render_dual_access(profile.dual_access_services)
         .unwrap();
@@ -1572,10 +1590,7 @@ fn donbot_homer_groups_and_labels_hide_the_public_gokapi_landing_page() {
         .services
         .iter()
         .any(|site| site.name == "gokapi-sharing"));
-    assert_eq!(
-        skillet_homer::regroup(&yaml, |name| profile.dashboard_card(name)).unwrap(),
-        yaml
-    );
+    assert_eq!(profile.regroup_dashboard(&yaml).unwrap(), yaml);
 }
 
 #[test]
@@ -2075,7 +2090,14 @@ fn each_homer_links_to_one_combined_dashboard_and_keeps_native_pihole() {
         let links = super::dashboard_links(&profile, &sites).unwrap();
         let dashboard: Vec<_> = links
             .iter()
-            .filter(|link| link.name == "Double Pi-hole")
+            .filter(|link| {
+                link.name
+                    == if host == "donbot" {
+                        "DNS Management"
+                    } else {
+                        "Double Pi-hole"
+                    }
+            })
             .collect();
         assert_eq!(dashboard.len(), 1);
         assert_eq!(

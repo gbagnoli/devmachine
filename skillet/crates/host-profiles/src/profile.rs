@@ -351,7 +351,6 @@ pub enum HealthProbe {
 
 const DASHBOARD_LABELS: &[(&str, &str)] = &[
     ("gokapi", "Send and Receive"),
-    ("double-pihole", "Double Pi-hole"),
     ("joplin", "Joplin (Notes)"),
     ("prowlarr", "Prowlarr (Indexer)"),
     ("sonarr", "Sonarr (Series)"),
@@ -360,7 +359,41 @@ const DASHBOARD_LABELS: &[(&str, &str)] = &[
 ];
 
 impl HostProfile {
+    pub(crate) fn combined_pihole_card(&self) -> (&'static str, String) {
+        let title = if self.id.as_str() == "donbot" {
+            "DNS Management"
+        } else {
+            "Double Pi-hole"
+        };
+        (
+            self.dashboard_group(skillet_caddy::pihole_dashboard::SERVICE),
+            title.into(),
+        )
+    }
+
+    pub fn regroup_dashboard(&self, contents: &str) -> Result<String, skillet_homer::HomerError> {
+        skillet_homer::regroup_with_url(contents, |name, url| {
+            if self.id.as_str() == "donbot"
+                && name == "Home Assistant"
+                && url.starts_with("https://homeassistant.clamps.")
+            {
+                return None;
+            }
+            self.dashboard_card(name)
+        })
+    }
+
     pub fn dashboard_card(&self, name: &str) -> Option<(&'static str, String)> {
+        if matches!(name, "double-pihole" | "Double Pi-hole")
+            || (self.id.as_str() == "donbot" && name == "DNS Management")
+        {
+            return Some(self.combined_pihole_card());
+        }
+        let name = if self.id.as_str() == "donbot" && name == "Home Assistant (Public)" {
+            "Home Assistant"
+        } else {
+            name
+        };
         let name = if name == "Gokapi" { "gokapi" } else { name };
         let name = DASHBOARD_LABELS
             .iter()
@@ -377,15 +410,20 @@ impl HostProfile {
     }
 
     pub fn dashboard_group(&self, ui_name: &str) -> &'static str {
-        if self.id.as_str() == "donbot" && matches!(ui_name, "Clamps" | "Joey" | "Roberto") {
-            return "Server";
+        if self.id.as_str() == "donbot" {
+            match ui_name {
+                "Clamps" | "Joey" | "Roberto" => return "Server",
+                "pihole" => return skillet_homer::ADMIN_PANELS,
+                skillet_caddy::pihole_dashboard::SERVICE
+                | "Home Assistant"
+                | "Home Assistant (Public)" => return skillet_homer::APPLICATIONS,
+                _ => {}
+            }
         }
         if matches!(
             ui_name,
             "zigbee2mqtt" | skillet_caddy::pihole_dashboard::SERVICE
-        ) || (self.id.as_str() == "donbot"
-            && matches!(ui_name, "Home Assistant" | "Home Assistant (Public)"))
-        {
+        ) {
             return skillet_homer::HOME_INFRA;
         }
         self.services

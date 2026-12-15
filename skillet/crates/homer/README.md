@@ -19,8 +19,10 @@ use Files, and Home Assistant, Pi-hole and UniFi use Home & Infra. Each host's `
 `dashboard_group: Some("Custom name")` to override the service default. Custom
 groups follow the standard groups alphabetically. Grouping changes presentation
 only; it does not change DNS, routes or access policy. Donbot links to Clamps,
-Joey and Roberto in **Server** and keeps both Home Assistant links in
-**Home & Infra**.
+Joey and Roberto in **Server**. Donbot groups **DNS Management** and the
+public **Home Assistant** link under **Applications**. Its native Pi-hole
+widget appears under **Admin Panels**. Regrouping also removes the old
+direct Clamps Home Assistant shortcut.
 
 To regroup an already deployed dashboard while retaining its current URLs and
 widget settings, the host-profile adapter accepts existing YAML on stdin:

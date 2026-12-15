@@ -194,6 +194,14 @@ pub fn regroup(
     contents: &str,
     classify: impl Fn(&str) -> Option<(&'static str, String)>,
 ) -> Result<String, HomerError> {
+    regroup_with_url(contents, |name, _| classify(name))
+}
+
+/// Distinguish retained cards that share a title but point to different services.
+pub fn regroup_with_url(
+    contents: &str,
+    classify: impl Fn(&str, &str) -> Option<(&'static str, String)>,
+) -> Result<String, HomerError> {
     let mut document: Value = yaml_serde::from_str(contents).map_err(|_| HomerError::Input)?;
     let mut entries = Vec::new();
     for group in document["services"]
@@ -202,7 +210,7 @@ pub fn regroup(
     {
         for item in group["items"].as_sequence().ok_or(HomerError::Input)? {
             let name = item["name"].as_str().ok_or(HomerError::Input)?;
-            if let Some((group, title)) = classify(name) {
+            if let Some((group, title)) = classify(name, item["url"].as_str().unwrap_or_default()) {
                 let mut item = item.clone();
                 item["name"] = Value::String(title);
                 entries.push((group, item));

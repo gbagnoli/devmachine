@@ -1089,6 +1089,7 @@ fn apply_caddy_host(
 }
 
 fn combined_pihole_link(
+    profile: &HostProfile,
     sites: &skillet_caddy::CaddySites,
 ) -> Result<skillet_homer::Link, skillet_caddy::CaddyError> {
     let dashboard = skillet_caddy::pihole_dashboard::SERVICE;
@@ -1100,9 +1101,10 @@ fn combined_pihole_link(
     } else {
         format!("{dashboard}.donbot.{}", sites.ui_domain)
     };
+    let (group, name) = profile.combined_pihole_card();
     Ok(skillet_homer::Link {
-        group: skillet_homer::HOME_INFRA,
-        name: "Double Pi-hole".into(),
+        group,
+        name,
         hostname,
         path: None,
         endpoint: None,
@@ -1171,13 +1173,12 @@ fn dashboard_links(
             })
         })
         .collect::<Vec<_>>();
-    links.push(combined_pihole_link(sites)?);
+    links.push(combined_pihole_link(profile, sites)?);
     if profile.id.as_str() == "donbot" {
         for (name, label) in [
             ("Clamps", "clamps"),
             ("Joey", "joey"),
             ("Roberto", "roberto"),
-            ("Home Assistant", "homeassistant.clamps"),
         ] {
             links.push(skillet_homer::Link {
                 group: profile.dashboard_group(name),
@@ -1186,8 +1187,8 @@ fn dashboard_links(
                 path: None,
                 endpoint: None,
                 service_type: None,
-                icon: (name != "Home Assistant").then_some("fas fa-server"),
-                logo: (name == "Home Assistant").then_some("assets/custom/homeassistant.svg"),
+                icon: Some("fas fa-server"),
+                logo: None,
                 api_version: None,
                 api_key: None,
             });
@@ -1200,8 +1201,8 @@ fn dashboard_links(
         )?;
         if let Some((alias, _)) = inventory.homeassistant_names(sites)? {
             links.push(skillet_homer::Link {
-                group: skillet_homer::HOME_INFRA,
-                name: "Home Assistant (Public)".into(),
+                group: profile.dashboard_group("Home Assistant"),
+                name: "Home Assistant".into(),
                 hostname: alias,
                 path: None,
                 endpoint: None,
