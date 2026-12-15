@@ -151,14 +151,6 @@ pub fn input(
     Ok(input)
 }
 
-fn dashboard_record(vault: &Vault, legacy_name: String) -> Result<Record, Error> {
-    let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
-    Ok(Record {
-        names: vec![legacy_name],
-        addresses: vec![service.ipv4.into(), service.ipv6.into()],
-    })
-}
-
 pub fn deliver(
     host: &str,
     policy: ProvisioningPolicy,
@@ -227,23 +219,11 @@ pub fn deliver(
                 skillet_caddy::pihole_dashboard::SERVICE,
                 inventory.suffix
             );
-            if !inventory.ui_hostnames.remove(&name) {
-                return Err(Error::Entry("dashboard split DNS name missing".into()));
-            }
-            input.records.push(dashboard_record(vault, name)?);
+            // The public short name redirects to this host name. Let LAN
+            // resolvers follow public DNS for both ends of that redirect.
+            inventory.ui_hostnames.remove(&name);
         }
         append_pilot_records(&mut input, inventory, addresses)?;
-    }
-    if policy.environment() == Environment::Production
-        && host != "donbot"
-        && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
-    {
-        let prefix = vault.get(&policy.ui_domain_entry())?;
-        let domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
-        input.records.push(dashboard_record(
-            vault,
-            skillet_caddy::pihole_dashboard::shared_hostname(&domain),
-        )?);
     }
     if policy.environment() == Environment::Production
         && profile.pihole_dashboard != skillet_caddy::pihole_dashboard::Role::Disabled

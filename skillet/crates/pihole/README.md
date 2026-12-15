@@ -133,8 +133,9 @@ once to switch from the original digest. Subsequent builds roll out through
 `sudo systemctl restart double-pihole.service` on Donbot.
 
 With Donbot's existing Homer dual access configured, open
-`https://pihole.<zone>/`. The Home Pi-hole resolvers return Tailscale Service addresses for
-the original dashboard hostname. The short name uses public DNS.
+`https://pihole.<zone>/`. The Home Pi-hole resolvers use public DNS for the short name and its
+redirect target. Tailnet clients need a restricted resolver that returns
+the Service addresses for the short name.
 Public DNS reaches Donbot, which redirects to
 `https://double-pihole.donbot.<ui-domain>/` for Google sign-in.
 
