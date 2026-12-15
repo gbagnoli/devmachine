@@ -638,6 +638,16 @@ impl CaddySites {
         self.services.iter().any(|site| site.tailnet_identity)
     }
 
+    fn dashboard_service_hostname(&self) -> Option<String> {
+        (self.version == 15 && self.dashboard_vips.is_some())
+            .then(|| {
+                self.zone_domain
+                    .as_ref()
+                    .map(|zone| format!("pihole.{zone}"))
+            })
+            .flatten()
+    }
+
     pub fn render(&self) -> String {
         self.render_with_dual_access(None, None, None, None, None)
     }
@@ -655,6 +665,27 @@ impl CaddySites {
             companion.as_deref(),
             None,
         ))
+    }
+
+    fn render_dashboard_service_names(
+        &self,
+        homer_origins: &[String],
+        relay_peer: Option<&str>,
+    ) -> String {
+        let Some(service) = self
+            .services
+            .iter()
+            .find(|site| site.name == pihole_dashboard::SERVICE)
+        else {
+            return String::new();
+        };
+        let legacy = (self.dashboard_vips.is_some() && self.host != "donbot")
+            .then(|| pihole_dashboard::shared_hostname(&self.ui_domain));
+        legacy
+            .into_iter()
+            .chain(self.dashboard_service_hostname())
+            .map(|name| render_site(self, service, &name, homer_origins, None, relay_peer))
+            .collect()
     }
 
     fn render_with_dual_access(
@@ -697,28 +728,15 @@ impl CaddySites {
                 ));
             }
         }
-        if self.dashboard_vips.is_some() && self.host != "donbot" {
-            if let Some(service) = self
-                .services
-                .iter()
-                .find(|site| site.name == pihole_dashboard::SERVICE)
-            {
-                config.push_str(&render_site(
-                    self,
-                    service,
-                    &pihole_dashboard::shared_hostname(&self.ui_domain),
-                    &homer_origins,
-                    None,
-                    relay_peer,
-                ));
-            }
-        }
+        config.push_str(&self.render_dashboard_service_names(&homer_origins, relay_peer));
         if let Some(tenant) = &self.tenant {
             config.push_str(&tenant.render());
         }
         if let Some(plan) = inventory {
             if let Ok(Some((alias, canonical))) = plan.dashboard_redirect(self) {
-                config.push_str(&dual_access::render_redirect(&alias, &canonical));
+                if self.dashboard_service_hostname().is_none() {
+                    config.push_str(&dual_access::render_redirect(&alias, &canonical));
+                }
             }
             config.push_str(&dual_access::render_login_site(&plan.login_hostname));
             if let (Some((alias, canonical)), Some(upstream)) =
@@ -764,6 +782,13 @@ fn render_site(
     use std::fmt::Write as _;
 
     let mut config = format!("\n{hostname} {{\n    tls {{\n        resolvers 1.1.1.1 1.0.0.1\n    }}\n    route {{\n        header Strict-Transport-Security \"max-age=31536000\"\n");
+    if sites.host == "donbot"
+        && service.name == pihole_dashboard::SERVICE
+        && sites.dashboard_service_hostname().as_deref() == Some(hostname)
+    {
+        let canonical = &service.hostname;
+        let _ = writeln!(config, "        @dashboard_public not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48\n        redir @dashboard_public https://{canonical}{{uri}} 308");
+    }
     if service.access == SiteAccess::Tailnet && dual_access.is_none() {
         config.push_str("        @outside_tailnet not remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48\n        respond @outside_tailnet \"Access denied by Skillet tailnet policy\" 403\n");
     }
@@ -1627,10 +1652,18 @@ fn state_volumes() -> Vec<Volume> {
     ]
 }
 
-fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
+fn validate_dashboard_service(sites: &CaddySites) -> Result<(), CaddyError> {
     if let Some(addresses) = sites.dashboard_vips {
         addresses.validate()?;
         if sites.acme_staging
+            || (sites.version == 15
+                && sites.dashboard_service_hostname().is_none_or(|name| {
+                    validate_domain(&name).is_err()
+                        || sites
+                            .services
+                            .iter()
+                            .any(|site| site.hostname == name || site.aliases.contains(&name))
+                }))
             || (sites.version == 13 && sites.google_oauth.is_none())
             || (sites.version == 14
                 && (sites.host == "donbot"
@@ -1652,7 +1685,12 @@ fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
             ));
         }
     }
-    if !matches!(sites.version, 2..=14)
+    Ok(())
+}
+
+fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
+    validate_dashboard_service(sites)?;
+    if !matches!(sites.version, 2..=15)
         || (sites.version >= 13) != sites.dashboard_vips.is_some()
         || (sites.version <= tenant::PAYLOAD_VERSION
             && (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some())

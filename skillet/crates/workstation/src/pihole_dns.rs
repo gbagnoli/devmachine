@@ -151,6 +151,14 @@ pub fn input(
     Ok(input)
 }
 
+fn dashboard_record(vault: &Vault, zone: &str, legacy_name: String) -> Result<Record, Error> {
+    let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
+    Ok(Record {
+        names: vec![legacy_name, format!("pihole.{zone}")],
+        addresses: vec![service.ipv4.into(), service.ipv6.into()],
+    })
+}
+
 pub fn deliver(
     host: &str,
     policy: ProvisioningPolicy,
@@ -214,7 +222,6 @@ pub fn deliver(
         if policy.environment() == Environment::Production
             && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
         {
-            let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
             let name = format!(
                 "{}.{}",
                 skillet_caddy::pihole_dashboard::SERVICE,
@@ -223,10 +230,9 @@ pub fn deliver(
             if !inventory.ui_hostnames.remove(&name) {
                 return Err(Error::Entry("dashboard split DNS name missing".into()));
             }
-            input.records.push(Record {
-                names: vec![name],
-                addresses: vec![service.ipv4.into(), service.ipv6.into()],
-            });
+            input
+                .records
+                .push(dashboard_record(vault, &zone.name, name)?);
         }
         append_pilot_records(&mut input, inventory, addresses)?;
     }
@@ -236,11 +242,11 @@ pub fn deliver(
     {
         let prefix = vault.get(&policy.ui_domain_entry())?;
         let domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
-        let service = crate::tailscale::tailscale_credentials(vault)?.dashboard_addresses()?;
-        input.records.push(Record {
-            names: vec![skillet_caddy::pihole_dashboard::shared_hostname(&domain)],
-            addresses: vec![service.ipv4.into(), service.ipv6.into()],
-        });
+        input.records.push(dashboard_record(
+            vault,
+            &zone.name,
+            skillet_caddy::pihole_dashboard::shared_hostname(&domain),
+        )?);
     }
     if policy.environment() == Environment::Production
         && profile.pihole_dashboard != skillet_caddy::pihole_dashboard::Role::Disabled

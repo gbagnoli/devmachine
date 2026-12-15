@@ -6528,3 +6528,11 @@ now passes that combination through the production guest parser.
 Formatting, strict Clippy, workspace all-target tests and Joey Fedora
 repeat apply passed. Existing Caddy and Pi-hole remained active on Clamps.
 Physical retry and Service advertisement remain unverified.
+
+### 2026-12-15 — Home Pi-hole short dashboard hostname
+
+Workspace formatting, strict Clippy, all-target tests, generated Caddy and
+nginx configuration validation, and Joey Fedora repeat apply passed. Before
+rollout all three physical resolvers still returned public ingress for
+`pihole.<zone>` and the Service VIP for the original dashboard hostname.
+Physical TLS, private DNS cutover and public Google sign-in remain unverified.

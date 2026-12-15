@@ -105,3 +105,12 @@ failover through the shared hostname. Add stable node-ID inventory, tag-based
 address discovery and application-level health withdrawal and recovery. Validate trusted client identity over the shared ingress, distinct
 host and dashboard failures, and repeat boot. Verify Service grants in the tailnet admin console. Roll out Roberto independently after
 single-member runtime acceptance.
+
+
+## Short dashboard hostname
+
+Roll out version 15 Caddy credentials and the matching runner to all Home
+replicas. Verify HTTPS for the zone-level `pihole` name on each node. Refresh
+the three Pi-hole DNS configurations and verify that each gives the Service
+IPv4 and IPv6 addresses. Verify a dashboard request over the Service and the
+public redirect and Google sign-in from an external client.

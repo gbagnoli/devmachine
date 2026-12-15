@@ -133,10 +133,11 @@ once to switch from the original digest. Subsequent builds roll out through
 `sudo systemctl restart double-pihole.service` on Donbot.
 
 With Donbot's existing Homer dual access configured, open
-`https://pihole.<zone>/`. Skillet publishes the alias through Cloudflare
-and redirects to `https://double-pihole.donbot.<ui-domain>/`. Public
-requests use the existing Google sign-in. Donbot's split DNS resolves
-the canonical name to the Tailscale Service addresses.
+`https://pihole.<zone>/`. The Home Pi-hole resolvers return the Tailscale
+Service addresses for this name and its original dashboard hostname.
+Clients using those resolvers need no additional Tailscale DNS suffix.
+Public DNS reaches Donbot, which redirects to
+`https://double-pihole.donbot.<ui-domain>/` for Google sign-in.
 
 Give the [provisioner](../host-profiles/docs/tailscale.md) Services
 Read/Write alongside Devices Core and Auth Keys. Let the provisioner own

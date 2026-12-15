@@ -90,7 +90,9 @@ Donbot, Clamps and Joey can advertise `svc:pihole-home`. The zone-level
 `pihole` name follows Homer's HTTPS 308 redirect to the dashboard's
 canonical machine name, preserving the URI. Public DNS reaches the same
 ingress as Homer. Google OAuth protects every public request. The Home resolvers'
-split DNS sends the canonical dashboard name to the Service VIPs. Caddy
+split DNS sends both the zone-level `pihole` name and the original dashboard
+name to the Service VIPs. Clients using these Pi-hole resolvers need no extra
+Tailscale DNS suffix for the short name. Caddy
 authorizes the actual tailnet peer through WhoIs. The native Pi-hole
 origin remains separate.
 
@@ -100,7 +102,10 @@ carry both the server and home tags. Production Caddy credential version
 13 carries the typed VIP pair on Donbot. Earlier credentials retain private
 access. Version 14 carries the same VIP pair for Clamps and Joey. Each replica serves the Donbot dashboard hostname on the
 Service VIP with tailnet identity authorization. Public Google OAuth remains on
-Donbot.
+Donbot. Version 15 adds the short hostname to each replica's HTTPS routes.
+On Donbot the short hostname routes tailnet users directly to the dashboard
+and redirects public users to the existing Google-protected origin. That
+origin keeps the OAuth session cookie scoped to the existing UI domain.
 Host approval follows Caddy activation and precedes split DNS delivery.
 Tailnet grants remain operator policy.
 
