@@ -1175,7 +1175,16 @@ fn dashboard_links(
             })
         })
         .collect::<Vec<_>>();
-    links.push(combined_pihole_link(profile, sites)?);
+    let public_dashboard = combined_pihole_link(profile, sites)?;
+    if let Some(hostname) = sites.private_dashboard_service_hostname() {
+        links.push(skillet_homer::Link {
+            group: skillet_homer::ADMIN_PANELS,
+            name: HostProfile::PRIVATE_PIHOLE_CARD.into(),
+            hostname,
+            ..public_dashboard.clone()
+        });
+    }
+    links.push(public_dashboard);
     if profile.id.as_str() == "donbot" {
         for (name, label) in [
             ("Clamps", "clamps"),

@@ -638,6 +638,15 @@ impl CaddySites {
         self.services.iter().any(|site| site.tailnet_identity)
     }
 
+    pub fn private_dashboard_service_hostname(&self) -> Option<String> {
+        (self.version == 16
+            && self.dashboard_vips.is_some()
+            && pihole_dashboard::HOME_MEMBERS
+                .iter()
+                .any(|(host, _)| *host == self.host))
+        .then(|| pihole_dashboard::private_hostname(&self.ui_domain))
+    }
+
     fn dashboard_service_hostname(&self) -> Option<String> {
         self.dashboard_vips?;
         match self.version {
@@ -645,7 +654,7 @@ impl CaddySites {
                 .zone_domain
                 .as_ref()
                 .map(|zone| format!("pihole.{zone}")),
-            16 => Some(pihole_dashboard::private_hostname(&self.ui_domain)),
+            16 => self.private_dashboard_service_hostname(),
             _ => None,
         }
     }

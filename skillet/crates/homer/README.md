@@ -21,7 +21,9 @@ groups follow the standard groups alphabetically. Grouping changes presentation
 only; it does not change DNS, routes or access policy. Donbot links to Clamps,
 Joey and Roberto in **Server**. Donbot groups **DNS Management** and the
 public **Home Assistant** link under **Applications**. Its native Pi-hole
-widget appears under **Admin Panels**. Regrouping also removes the old
+widget appears under **Admin Panels**. Donbot, Clamps and Joey also show
+**DNS Management (Private)** there when they receive version 16 dashboard
+credentials. Regrouping also removes the old
 direct Clamps Home Assistant shortcut.
 
 To regroup an already deployed dashboard while retaining its current URLs and

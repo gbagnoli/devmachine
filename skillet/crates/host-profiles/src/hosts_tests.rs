@@ -2147,3 +2147,42 @@ fn each_homer_links_to_one_combined_dashboard_and_keeps_native_pihole() {
         assert!(links.iter().any(|link| link.service_type == Some("PiHole")));
     }
 }
+
+#[test]
+fn home_homer_lists_public_and_private_dashboard_destinations() {
+    for host in ["clamps", "joey", "donbot"] {
+        let profile = super::profile_for_name(host).unwrap();
+        let mut sites = skillet_caddy::CaddySites::from_host_with_zone(
+            host,
+            &skillet_caddy::UiEnvironment {
+                ui_domain: "ui.example.invalid".into(),
+                acme_staging: false,
+            },
+            &profile.ui_services(),
+            Some("example.invalid"),
+        )
+        .unwrap();
+        sites.version = 16;
+        sites.dashboard_vips = Some(skillet_caddy::pihole_dashboard::ServiceAddresses {
+            ipv4: "100.64.0.1".parse().unwrap(),
+            ipv6: "fd7a:115c:a1e0::1".parse().unwrap(),
+        });
+        let links = super::dashboard_links(&profile, &sites).unwrap();
+        let public = links
+            .iter()
+            .find(|link| link.hostname == "pihole.example.invalid")
+            .unwrap();
+        if host == "donbot" {
+            assert_eq!(public.group, skillet_homer::APPLICATIONS);
+            assert_eq!(public.name, "DNS Management");
+        }
+        let private = links
+            .iter()
+            .find(|link| link.hostname == "pihole-home.ui.example.invalid")
+            .unwrap();
+        assert_eq!(private.group, skillet_homer::ADMIN_PANELS);
+        assert_eq!(private.name, "DNS Management (Private)");
+        let yaml = skillet_homer::render(host, &links).unwrap();
+        assert_eq!(profile.regroup_dashboard(&yaml).unwrap(), yaml);
+    }
+}

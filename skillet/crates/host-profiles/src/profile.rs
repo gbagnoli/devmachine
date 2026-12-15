@@ -383,7 +383,12 @@ impl HostProfile {
         })
     }
 
+    pub(crate) const PRIVATE_PIHOLE_CARD: &'static str = "DNS Management (Private)";
+
     pub fn dashboard_card(&self, name: &str) -> Option<(&'static str, String)> {
+        if name == Self::PRIVATE_PIHOLE_CARD {
+            return Some((skillet_homer::ADMIN_PANELS, name.into()));
+        }
         if matches!(name, "double-pihole" | "Double Pi-hole")
             || (self.id.as_str() == "donbot" && name == "DNS Management")
         {
