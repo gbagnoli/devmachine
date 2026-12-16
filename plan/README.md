@@ -11,6 +11,7 @@ commands and [design](../design/README.md) for architecture. The
 | --- | --- |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
 | [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |
+| [Dreeve on Donbot](DREEVE-DONBOT.md) | Validate two isolated instances and their Garmin connectors in a disposable VM. |
 
 ## Remaining acceptance and operations
 
