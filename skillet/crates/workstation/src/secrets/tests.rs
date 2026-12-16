@@ -582,16 +582,21 @@ fn explicit_donbot_vault_check_requires_primary_and_reports_optional_absence() {
     assert_eq!(empty.optional_absent, [secondary]);
     assert!(empty.missing.iter().all(|issue| issue.path != secondary));
 
-    let stored = [primary.into()];
+    let application = "skillet/dreeve/application/primary";
+    let stored = [primary.into(), application.into()];
     let report = check_vault(&profiles, policy, &stored, &|path, field| {
-        Ok((path == primary).then(|| match field {
-            "Username" => "runner@example.invalid".into(),
-            "Password" => "fixture-password".into(),
-            _ => unreachable!(),
-        }))
+        Ok(match (path, field) {
+            (path, "Username") if path == primary => Some("runner@example.invalid".into()),
+            (path, "Password") if path == primary => Some("fixture-password".into()),
+            (path, "Username") if path == application => Some("admin".into()),
+            (path, "Password") if path == application => Some(format!("$2y$12${}", "A".repeat(53))),
+            (path, "app-secret") if path == application => Some("a".repeat(64)),
+            _ => None,
+        })
     })
     .unwrap();
     assert!(report.present.contains(&primary.into()));
+    assert!(report.present.contains(&application.into()));
     assert_eq!(report.optional_absent, [secondary]);
     assert_eq!(report.notices.len(), 2);
     assert!(!unused_paths(&profiles, &stored)

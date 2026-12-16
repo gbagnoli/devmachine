@@ -108,6 +108,7 @@ enum FieldRule {
     Hapassword,
     Mqttpassword,
     Hex32,
+    Hex64,
     Switchlist,
 }
 
@@ -125,6 +126,9 @@ impl FieldRequirement {
             FieldRule::Hapassword => skillet_homeassistant::backup::valid_password(value),
             FieldRule::Mqttpassword => skillet_homeassistant::zigbee::valid_password(value),
             FieldRule::Hex32 => skillet_media::valid_key(value),
+            FieldRule::Hex64 => {
+                value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+            }
             FieldRule::Port => value.parse::<u16>().is_ok_and(|port| port != 0),
             FieldRule::Choice => self.values.iter().any(|allowed| allowed == value),
             FieldRule::Httpsorigin => url::Url::parse(value).is_ok_and(|url| {
