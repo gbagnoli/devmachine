@@ -6583,3 +6583,9 @@ formatting, strict Clippy, all-target tests and Joey Fedora repeat apply
 passed. The pinned app container created a native backup, restored it into
 isolated fixture state and served HTTP after restart. Live provider sign-in,
 Garmin enrollment and Donbot reboot remain open.
+
+The Donbot apply-phase regression verified that primary web, daemon and
+backup units converge before Garmin enrollment, the connector is gated by
+its enrollment receipt, and an absent secondary creates no units. Two
+isolated native Dreeve containers each imported one distinct synthetic GPX,
+and each SQLite database contained only its own activity.

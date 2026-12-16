@@ -2186,3 +2186,99 @@ fn home_homer_lists_public_and_private_dashboard_destinations() {
         assert_eq!(profile.regroup_dashboard(&yaml).unwrap(), yaml);
     }
 }
+
+#[test]
+fn donbot_dreeve_apply_starts_web_and_backup_before_garmin_enrollment() {
+    let profile = super::profile_for_name("donbot").unwrap();
+    let mut sites = skillet_caddy::CaddySites::from_host_with_zone(
+        "donbot",
+        &skillet_caddy::UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &profile.ui_services(),
+        Some("example.invalid"),
+    )
+    .unwrap();
+    let email = "owner@example.invalid";
+    sites.tailnet_users = vec![email.into()];
+    sites.google_oauth = Some(
+        skillet_caddy::dual_access::GoogleCredentials::parse(
+            &serde_json::json!({
+                "client_id": "fixture.apps.googleusercontent.com",
+                "client_secret": "fixture",
+                "cookie_secret": "a".repeat(43)
+            })
+            .to_string(),
+        )
+        .unwrap(),
+    );
+    let sites = sites
+        .with_dreeve(skillet_caddy::dreeve::Policy {
+            primary: skillet_caddy::dreeve::Identity {
+                google: email.into(),
+                tailnet: email.into(),
+            },
+            secondary: None,
+            publish_short_alias: false,
+        })
+        .unwrap();
+    let mut credentials = CredentialInputs::default();
+    credentials.insert(
+        super::CADDY_SITES_CREDENTIAL,
+        serde_json::to_string(&sites).unwrap(),
+    );
+    credentials.insert(
+        skillet_dreeve::CREDENTIAL,
+        serde_json::to_string(&skillet_dreeve::Deployment {
+            version: 1,
+            primary: skillet_dreeve::ApplicationAccount {
+                admin_username: "fixture".into(),
+                admin_password_hash: format!("$2y$12${}", "A".repeat(53)),
+                app_secret: "a".repeat(64),
+                garmin_email: email.into(),
+                garmin_since: "-30d".into(),
+            },
+            secondary: None,
+        })
+        .unwrap(),
+    );
+    let system = MockSystem::new();
+    let files = skillet_core::test_utils::MockFiles::new();
+    files.record_btrfs_mount(Path::new("/var"), "/dev/test", "/", "btrfs");
+    files.record_btrfs_mount(Path::new("/var/lib/data"), "/dev/test", "/data", "btrfs");
+    super::apply_host_phase(
+        "donbot",
+        super::HostApplyPhase::Dreeve,
+        &system,
+        &files,
+        &credentials,
+    )
+    .unwrap();
+    {
+        let generated = files.files.lock().unwrap();
+        assert!(generated.contains_key("/etc/containers/systemd/dreeve-primary.container"));
+        assert!(generated.contains_key("/etc/containers/systemd/dreeve-primary-daemon.container"));
+        assert!(generated.contains_key("/etc/systemd/system/dreeve-primary-backup.timer"));
+        assert!(!generated.contains_key("/etc/containers/systemd/dreeve-primary-garmin.container"));
+        assert!(!generated.contains_key("/etc/containers/systemd/dreeve-secondary.container"));
+    }
+    files.files.lock().unwrap().insert(
+        "/var/lib/data/dreeve/primary/garmin-tokens/skillet-enrolled".into(),
+        email.as_bytes().to_vec(),
+    );
+    super::apply_host_phase(
+        "donbot",
+        super::HostApplyPhase::Dreeve,
+        &system,
+        &files,
+        &credentials,
+    )
+    .unwrap();
+    let generated = files.files.lock().unwrap();
+    let connector =
+        std::str::from_utf8(&generated["/etc/containers/systemd/dreeve-primary-garmin.container"])
+            .unwrap();
+    assert!(connector.contains("Environment=SINCE=-30d"));
+    assert!(!connector.contains(email));
+}
