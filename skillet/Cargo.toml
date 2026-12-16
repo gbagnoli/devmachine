@@ -25,6 +25,7 @@ members = [
     "crates/plex",
     "crates/gokapi",
     "crates/airtrail",
+    "crates/dreeve",
     "crates/media",
     "crates/sabnzbd",
     "crates/cli",

@@ -1,12 +1,21 @@
 # Dreeve on Donbot
 
-## Planned design
+## Instance runtime
 
 Run one Dreeve instance per person on Donbot. Each instance has its own web
 container, daemon, SQLite database, watch directory and backups. Its Garmin
 connector owns a separate sync ledger and token directory. Sharing the web
 and daemon volumes within a single instance follows Dreeve's storage model.
 Separate instances keep imported activities and Garmin sessions isolated.
+
+The Dreeve crate renders a web and daemon pair for each slot on a
+caller-selected private network. It can render a boot-managed connector
+on a separate outbound network once the caller verifies enrollment. Its
+Garmin credentials are account-scoped at `skillet/dreeve/garmin/primary`
+and `skillet/dreeve/garmin/secondary`. Host selection and encrypted
+enrollment delivery are still planned.
+
+## Planned identity routing and enrollment
 
 The shared entry point is `fit.<zone>`, with
 `dreever.donbot.<ui-domain>` as its canonical login-routing origin. The

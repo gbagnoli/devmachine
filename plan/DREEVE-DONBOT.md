@@ -6,6 +6,11 @@ dashboard from `https://fit.<zone>/` with either Google or Tailscale sign-in.
 
 ## 1. Validate the container layout
 
+The Dreeve crate now renders the web, daemon and enrolled Garmin units for
+each slot. Both published images were inspected for AMD64. Host integration
+and the disposable VM acceptance below remain open. Import the crate through
+the host's explicit service declaration to enable Dreeve on a host.
+
 - Select compatible published versions of the Dreeve and Garmin connector
   images for Donbot, then exercise them in a named disposable VM.
 - Define six boot-managed Quadlets, one web, daemon and Garmin connector
@@ -41,6 +46,11 @@ dashboard from `https://fit.<zone>/` with either Google or Tailscale sign-in.
   short-name redirect.
 
 ## 3. Enroll and verify Garmin
+
+Prepare two shared vault entries at `skillet/dreeve/garmin/primary` and
+`skillet/dreeve/garmin/secondary`. Put each Garmin email in Username and
+its password in Password. The entries belong to the accounts and are
+independent of the deployment host.
 
 - Enroll each Garmin account interactively with its own token directory.
   Agree on the initial backfill window with each person. Verify a new

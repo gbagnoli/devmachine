@@ -1,0 +1,16 @@
+[package]
+name = "skillet_dreeve"
+version.workspace = true
+edition = "2021"
+
+[lints]
+workspace = true
+
+[dependencies]
+skillet_core.workspace = true
+skillet_podman.workspace = true
+thiserror.workspace = true
+url = "2"
+
+[dev-dependencies]
+skillet_core = { workspace = true, features = ["test-utils"] }

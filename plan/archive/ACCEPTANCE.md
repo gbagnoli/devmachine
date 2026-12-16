@@ -6554,3 +6554,15 @@ and Joey peer APIs returned HTTP 403. The broker activation revision now
 forces one restart when upgrading from the old scope. The retained revision
 regression, formatting, strict Clippy, workspace all-target tests and Joey
 Fedora repeat apply passed. Physical retry requires interactive sudo.
+
+### 2026-12-16 — Dreeve container runtime declarations
+
+A local rootless Podman fixture exercised the pinned AMD64 app image with
+synthetic credentials and shared bind mounts. The web container served HTTP
+on port 8080 and the daemon saw the shared SQLite database. The pinned Garmin
+connector's CLI reported its login, one-shot sync and background commands.
+Workspace formatting, strict Clippy, all-target tests and Joey Fedora repeat
+apply passed. The fixture used isolated local containers. The Donbot smoke command could
+not load a manifest for `donbot-dreeve-smoke` (VM artifact I/O, os error 2).
+Quadlet boot, host activation, provider identity routing and live enrollment
+remain open.

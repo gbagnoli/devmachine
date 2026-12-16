@@ -4394,6 +4394,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "skillet_dreeve"
+version = "0.6.0"
+dependencies = [
+ "skillet_core",
+ "skillet_podman",
+ "thiserror 1.0.69",
+ "url",
+]
+
+[[package]]
 name = "skillet_filebrowser"
 version = "0.6.0"
 dependencies = [

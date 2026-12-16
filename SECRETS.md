@@ -64,6 +64,15 @@ Prepare the shared Cloudflare token creator and Zone ID. [DDNS setup](skillet/cr
 | `skillet/environments/<environment>/dns/local-prefix` | Required | Password = relative site name below the selected Cloudflare zone, shared with private Pi-hole names. Move the former host cloudflare/ddns-dns-name value here; remove the old entry after verified delivery. |
 | `skillet/environments/prod/hosts/<host>/cloudflare/ddns-token` | Generated | Skillet creates the persistent scoped token; disposable tokens are lifecycle-owned. |
 
+## Dreeve
+
+Planned host-independent Garmin enrollment for two isolated Dreeve instances. [Rollout plan](plan/DREEVE-DONBOT.md).
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/dreeve/garmin/primary` | Planned | Username = Garmin Connect email for the primary account. Password = Garmin Connect password used only for interactive enrollment. |
+| `skillet/dreeve/garmin/secondary` | Planned | Username = Garmin Connect email for the secondary account. Password = Garmin Connect password used only for interactive enrollment. |
+
 ## FileBrowser Quantum
 
 No application password; native proxy authentication uses the shared Tailnet UI allowlist. [Setup](skillet/crates/filebrowser/README.md).
