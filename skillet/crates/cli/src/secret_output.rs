@@ -89,6 +89,9 @@ pub(super) fn render(report: &CheckReport, unused: &[String], hyperlinks: bool) 
             output.push('\n');
         }
     }
+    for path in &report.optional_absent {
+        let _ = writeln!(output, "INFO: Optional entry not present: {path}");
+    }
     if !unused.is_empty() {
         output.push_str("\nUnused Skillet entries\n  Scope: all declared hosts, prod and test\n  Review these entries; nothing has been deleted.\n");
         for path in unused {

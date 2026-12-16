@@ -12,7 +12,8 @@ The Dreeve crate renders a web and daemon pair for each slot on a
 caller-selected private network. It can render a boot-managed connector
 on a separate outbound network once the caller verifies enrollment. Its
 Garmin credentials are account-scoped at `skillet/dreeve/garmin/primary`
-and `skillet/dreeve/garmin/secondary`. Host selection and encrypted
+and `skillet/dreeve/garmin/secondary`. Primary is required. The secondary
+slot is provisioned only when its account entry is supplied. Host selection and encrypted
 enrollment delivery are still planned.
 
 ## Planned identity routing and enrollment

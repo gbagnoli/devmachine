@@ -54,13 +54,15 @@ pub struct Credentials<'a> {
     pub admin_password_hash: &'a str,
 }
 
-pub struct GarminSync<'a> {
+pub struct GarminAccount<'a> {
     pub email: &'a str,
-    pub since: &'a str,
+    pub password: &'a str,
 }
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("missing Garmin credentials at {0}")]
+    MissingGarminAccount(&'static str),
     #[error("invalid Dreeve {0}")]
     Invalid(&'static str),
     #[error(transparent)]
@@ -130,6 +132,23 @@ fn valid_env(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || b"@._+-:".contains(&byte))
 }
 
+fn selected_account<'a>(
+    slot: Slot,
+    account: Option<&'a GarminAccount<'_>>,
+) -> Result<Option<&'a GarminAccount<'a>>, Error> {
+    match account {
+        None if slot == Slot::Primary => Err(Error::MissingGarminAccount(slot.garmin_entry())),
+        Some(account)
+            if !valid_env(account.email)
+                || !account.email.contains('@')
+                || account.password.trim().is_empty() =>
+        {
+            Err(Error::Invalid("Garmin account credentials"))
+        }
+        account => Ok(account),
+    }
+}
+
 fn container(
     name: String,
     image: &str,
@@ -173,11 +192,15 @@ pub fn apply<S, F>(
     instance: &Instance<'_>,
     network: &str,
     credentials: &Credentials<'_>,
+    account: Option<&GarminAccount<'_>>,
 ) -> Result<(), Error>
 where
     S: AccountLookupResource + PodmanSecretResource + ServiceResource + ?Sized,
     F: FileResource + ?Sized,
 {
+    if selected_account(instance.slot, account)?.is_none() {
+        return Ok(());
+    }
     instance.validate()?;
     if credentials.app_secret.len() < 32
         || !valid_env(credentials.app_secret)
@@ -238,24 +261,28 @@ pub fn apply_enrolled_garmin<S, F>(
     files: &F,
     instance: &Instance<'_>,
     egress_network: &str,
-    sync: &GarminSync<'_>,
+    since: &str,
+    account: Option<&GarminAccount<'_>>,
 ) -> Result<(), Error>
 where
     S: AccountLookupResource + PodmanSecretResource + ServiceResource + ?Sized,
     F: FileResource + ?Sized,
 {
+    let Some(account) = selected_account(instance.slot, account)? else {
+        return Ok(());
+    };
     instance.validate()?;
-    if !valid_env(sync.email) || !sync.email.contains('@') || !valid_env(sync.since) {
+    if !valid_env(since) {
         return Err(Error::Invalid("Garmin sync configuration"));
     }
     files.require_btrfs_subvolume_mount(Path::new("/var/lib/data"), Path::new("/var"), "/data")?;
     let name = format!("{}-garmin", instance.slot.container_name());
     let email = format!("{name}-email");
-    system.ensure_podman_secret(&email, sync.email)?;
+    system.ensure_podman_secret(&email, account.email)?;
     let mut environment = instance.identity_environment();
     environment.extend([
         "Environment=GARMIN_EMAIL_FILE=/run/secrets/garmin-email".into(),
-        format!("Environment=SINCE={}", sync.since),
+        format!("Environment=SINCE={since}"),
     ]);
     skillet_podman::container(
         system,

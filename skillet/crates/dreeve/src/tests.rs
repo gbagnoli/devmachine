@@ -16,6 +16,10 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
             admin_username: "admin",
         };
         let name = slot.container_name();
+        let account = GarminAccount {
+            email: "fixture@example.invalid",
+            password: "fixture-password",
+        };
         apply(
             &system,
             &files,
@@ -25,6 +29,7 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
                 app_secret: &"a".repeat(32),
                 admin_password_hash: &format!("$2y$12${}", "A".repeat(53)),
             },
+            Some(&account),
         )
         .unwrap();
         apply_enrolled_garmin(
@@ -32,10 +37,8 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
             &files,
             &instance,
             &format!("fixture-{name}-egress"),
-            &GarminSync {
-                email: "fixture@example.invalid",
-                since: "-30d",
-            },
+            "-30d",
+            Some(&account),
         )
         .unwrap();
         let data = files.files.lock().unwrap();
@@ -63,4 +66,33 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
         assert!(!garmin.contains("fixture@example.invalid"));
         assert!(!garmin.contains("/var/www/storage/database"));
     }
+}
+
+#[test]
+fn absent_primary_fails_and_absent_secondary_creates_no_units() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    let credentials = Credentials {
+        app_secret: &"a".repeat(32),
+        admin_password_hash: &format!("$2y$12${}", "A".repeat(53)),
+    };
+    let mut instance = Instance {
+        slot: Slot::Primary,
+        origin: "https://fit.example.invalid",
+        uid: 1234,
+        gid: 1234,
+        admin_username: "admin",
+    };
+    let web = apply(&system, &files, &instance, "fixture", &credentials, None);
+    let garmin = apply_enrolled_garmin(&system, &files, &instance, "fixture", "-30d", None);
+    for result in [web, garmin] {
+        assert!(matches!(
+            result,
+            Err(Error::MissingGarminAccount("skillet/dreeve/garmin/primary"))
+        ));
+    }
+    instance.slot = Slot::Secondary;
+    apply(&system, &files, &instance, "fixture", &credentials, None).unwrap();
+    apply_enrolled_garmin(&system, &files, &instance, "fixture", "-30d", None).unwrap();
+    assert!(files.files.lock().unwrap().is_empty());
 }

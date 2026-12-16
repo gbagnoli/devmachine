@@ -66,12 +66,12 @@ Prepare the shared Cloudflare token creator and Zone ID. [DDNS setup](skillet/cr
 
 ## Dreeve
 
-Planned host-independent Garmin enrollment for two isolated Dreeve instances. [Rollout plan](plan/DREEVE-DONBOT.md).
+Host-independent Garmin accounts for Dreeve. Host activation is pending. [Rollout plan](plan/DREEVE-DONBOT.md).
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/dreeve/garmin/primary` | Planned | Username = Garmin Connect email for the primary account. Password = Garmin Connect password used only for interactive enrollment. |
-| `skillet/dreeve/garmin/secondary` | Planned | Username = Garmin Connect email for the secondary account. Password = Garmin Connect password used only for interactive enrollment. |
+| `skillet/dreeve/garmin/primary` | Required | Username = Garmin Connect email for the primary account. Password = Garmin Connect password used only for interactive enrollment. |
+| `skillet/dreeve/garmin/secondary` | Optional | Username = Garmin Connect email for the secondary account. Password = Garmin Connect password used only for interactive enrollment. |
 
 ## FileBrowser Quantum
 

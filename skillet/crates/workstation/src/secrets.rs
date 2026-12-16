@@ -57,6 +57,7 @@ struct RequirementGroup {
     #[serde(default)]
     environments: Vec<String>,
     description: String,
+    audit_host: Option<String>,
     template: Option<String>,
     entries: Vec<Entry>,
 }
@@ -185,6 +186,7 @@ pub struct CheckReport {
     /// Vault entry paths whose declared fields passed validation. Never values.
     pub present: Vec<String>,
     pub missing: Vec<MissingEntry>,
+    pub optional_absent: Vec<String>,
 }
 
 /// Find unreferenced Skillet entry paths across all supplied profiles and both
@@ -196,7 +198,9 @@ pub fn unused_paths(
 ) -> Result<Vec<String>, CheckError> {
     let mut used = BTreeSet::new();
     for module in catalog()? {
-        for profile in profiles.iter().filter(|profile| selected(&module, profile)) {
+        for profile in profiles.iter().filter(|profile| {
+            selected(&module, profile) || module.audit_host.as_deref() == Some(profile.id.as_str())
+        }) {
             for environment in ["prod", "test"] {
                 let references = module
                     .template
@@ -400,6 +404,7 @@ pub fn check(
         checked: required.len(),
         present: Vec::new(),
         missing: Vec::new(),
+        optional_absent: Vec::new(),
     };
     for (path, (module, guide, fields)) in required {
         match validate_entry(path.clone(), module, guide, fields, lookup)? {
@@ -506,6 +511,50 @@ fn check_switch_entries(
         });
     }
     Ok(())
+}
+
+/// Audit predeployment account entries in the explicit vault check only.
+pub fn check_vault(
+    profiles: &[HostProfile],
+    policy: ProvisioningPolicy,
+    stored: &[String],
+    lookup: &impl Fn(&str, &str) -> Result<Option<String>, VaultError>,
+) -> Result<CheckReport, CheckError> {
+    let mut report = check_with_entries(profiles, policy, stored, lookup)?;
+    for module in catalog()? {
+        let Some(host) = module.audit_host.as_deref() else {
+            continue;
+        };
+        if !profiles.iter().any(|profile| profile.id.as_str() == host) {
+            continue;
+        }
+        let already_selected = profiles
+            .iter()
+            .any(|profile| selected_for_policy(&module, profile, policy));
+        for entry in module.entries {
+            if entry.status == Status::Optional && !stored.contains(&entry.path) {
+                report.optional_absent.push(entry.path);
+                continue;
+            }
+            if already_selected || !matches!(entry.status, Status::Required | Status::Optional) {
+                continue;
+            }
+            report.checked += 1;
+            let path = entry.path;
+            match validate_entry(
+                path.clone(),
+                module.module.clone(),
+                format!("{} {}", module.description, entry.help),
+                entry.fields,
+                lookup,
+            )? {
+                Some(issue) => report.missing.push(issue),
+                None => report.present.push(path),
+            }
+        }
+    }
+    report.present.sort();
+    Ok(report)
 }
 
 /// Audit dynamic DNS inventory through the same pure compiler used by delivery.

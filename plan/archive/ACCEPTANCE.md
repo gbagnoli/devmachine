@@ -6566,3 +6566,10 @@ apply passed. The fixture used isolated local containers. The Donbot smoke comma
 not load a manifest for `donbot-dreeve-smoke` (VM artifact I/O, os error 2).
 Quadlet boot, host activation, provider identity routing and live enrollment
 remain open.
+
+### 2026-12-16 — Dreeve account selection
+
+Tests verified that a missing primary account fails before unit creation and
+an absent secondary account creates no units. The explicit Donbot vault audit
+reports the absent secondary account as informational. The real-runtime smoke
+could not load the `donbot-dreeve-smoke` VM manifest (VM artifact I/O, os error 2).

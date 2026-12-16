@@ -47,10 +47,10 @@ the host's explicit service declaration to enable Dreeve on a host.
 
 ## 3. Enroll and verify Garmin
 
-Prepare two shared vault entries at `skillet/dreeve/garmin/primary` and
-`skillet/dreeve/garmin/secondary`. Put each Garmin email in Username and
-its password in Password. The entries belong to the accounts and are
-independent of the deployment host.
+Prepare the required shared vault entry `skillet/dreeve/garmin/primary`.
+Add `skillet/dreeve/garmin/secondary` to provision the optional second slot.
+Put each Garmin email in Username and its password in Password. The entries
+belong to the accounts and are independent of the deployment host.
 
 - Enroll each Garmin account interactively with its own token directory.
   Agree on the initial backfill window with each person. Verify a new

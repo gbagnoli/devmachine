@@ -509,7 +509,7 @@ pub(super) fn check_vault(args: &SecretCheckArgs) -> Result<()> {
         .clone()
         .map_or_else(default_database_path, Ok)?;
     let vault = Vault::open(&path, args.key_file.as_deref())?;
-    let report = skillet_workstation::secrets::check_with_entries(
+    let report = skillet_workstation::secrets::check_vault(
         &profiles,
         args.environment.policy(),
         &vault.entry_paths(),
