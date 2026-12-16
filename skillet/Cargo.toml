@@ -70,6 +70,7 @@ skillet_joplin = { path = "crates/joplin" }
 skillet_jellyfin = { path = "crates/jellyfin" }
 skillet_plex = { path = "crates/plex" }
 skillet_gokapi = { path = "crates/gokapi" }
+skillet_dreeve = { path = "crates/dreeve" }
 skillet_airtrail = { path = "crates/airtrail" }
 skillet_media = { path = "crates/media" }
 skillet_sabnzbd = { path = "crates/sabnzbd" }

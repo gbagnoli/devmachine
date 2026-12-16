@@ -663,3 +663,100 @@ fn adapt_caddyfile(path: &std::path::Path, config: &str) -> std::process::Output
     );
     output
 }
+
+fn dreeve_fixture() -> (CaddySites, UiService) {
+    let mut files = public_service();
+    files.name = "files".into();
+    files.public_names.clear();
+    files.tailnet_identity = true;
+    let mut sites = sites(&[files.clone()]);
+    let identity = |slot: &str| dreeve::Identity {
+        google: format!("{slot}@google.example.invalid"),
+        tailnet: format!("{slot}@tailnet.example.invalid"),
+    };
+    let primary = identity("primary");
+    let secondary = identity("secondary");
+    sites.tailnet_users = [&primary, &secondary]
+        .into_iter()
+        .flat_map(|identity| [identity.google.clone(), identity.tailnet.clone()])
+        .collect();
+    sites.google_oauth = Some(
+        dual_access::GoogleCredentials::parse(
+            &serde_json::json!({
+                "client_id": "fixture.apps.googleusercontent.com",
+                "client_secret": "fixture",
+                "cookie_secret": "a".repeat(43)
+            })
+            .to_string(),
+        )
+        .unwrap(),
+    );
+    (
+        sites
+            .with_dreeve(dreeve::Policy {
+                primary,
+                secondary: Some(secondary),
+                publish_short_alias: true,
+            })
+            .unwrap(),
+        files,
+    )
+}
+
+#[test]
+fn dreeve_payload_requires_version_and_backend_policy() {
+    let (sites, declaration) = dreeve_fixture();
+    let encoded = serde_json::to_string(&sites).unwrap();
+    let parsed = CaddySites::parse(&encoded, "server", std::slice::from_ref(&declaration)).unwrap();
+    let config = parsed.render_dual_access(&["files"]).unwrap();
+    assert!(config.contains("fit.example.invalid {"));
+    assert!(config.contains("reverse_proxy @owner dreeve-primary:8080"));
+    assert!(config.contains("reverse_proxy @owner dreeve-secondary:8080"));
+    for backend in [dreeve::PRIMARY, dreeve::SECONDARY] {
+        let block = config
+            .split(&format!("\n{backend}.server.custom.ui.example.invalid {{"))
+            .nth(1)
+            .unwrap()
+            .split("\n}\n")
+            .next()
+            .unwrap();
+        assert!(
+            block.find("request_header -X-Skillet-User").unwrap()
+                < block.find("forward_auth").unwrap()
+        );
+        assert!(block.contains("respond 403"));
+        let other = if backend == dreeve::PRIMARY {
+            "secondary"
+        } else {
+            "primary"
+        };
+        assert!(!block.contains(&format!("{other}@")));
+    }
+
+    let mut optional = sites.clone();
+    optional.dreeve.as_mut().unwrap().secondary = None;
+    assert!(!optional
+        .render_dual_access(&["files"])
+        .unwrap()
+        .contains(dreeve::SECONDARY));
+
+    let mut invalid = sites;
+    invalid.version = 6;
+    assert!(CaddySites::parse(
+        &serde_json::to_string(&invalid).unwrap(),
+        "server",
+        &[declaration]
+    )
+    .is_err());
+}
+
+#[test]
+#[ignore = "requires Podman and the Caddy container image"]
+fn real_caddy_dreeve_configuration_adapts() {
+    let root = tempfile::tempdir().unwrap();
+    let (sites, _) = dreeve_fixture();
+    adapt_caddyfile(
+        &root.path().join("Caddyfile"),
+        &sites.render_dual_access(&["files"]).unwrap(),
+    );
+}

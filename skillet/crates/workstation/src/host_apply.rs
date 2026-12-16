@@ -44,6 +44,9 @@ pub fn temporary_arguments(unit: &str) -> Option<&'static [&'static str]> {
         "skillet-caddy-apply.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "caddy"])
         }
+        skillet_dreeve::APPLY_UNIT => {
+            Some(&["apply", "--host-file", HOST_FILE, "--phase", "dreeve"])
+        }
         "skillet-gokapi-apply.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "gokapi"])
         }
@@ -230,6 +233,7 @@ fn add_service_nodes(profile: &HostProfile, nodes: &mut Vec<Node>, has_caddy: bo
     for (service, unit, stages, uses_caddy, production_only) in [
         ("pihole", skillet_pihole::dns::UNIT, true, false, false),
         ("gokapi", "skillet-gokapi-apply.service", true, true, false),
+        ("dreeve", skillet_dreeve::APPLY_UNIT, false, true, false),
         ("plex", "skillet-plex-apply.service", false, true, false),
         ("joplin", "skillet-joplin-apply.service", true, true, false),
         (

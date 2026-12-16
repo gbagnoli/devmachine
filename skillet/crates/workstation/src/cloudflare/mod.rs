@@ -789,6 +789,21 @@ pub fn dual_access_records(
     let dashboard = inventory
         .dashboard_redirect(sites)
         .map_err(|e| CloudflareError::Invalid(e.to_string()))?;
+    let dreeve = sites
+        .dreeve
+        .as_ref()
+        .map(|policy| policy.names(sites))
+        .transpose()
+        .map_err(|error| CloudflareError::Invalid(error.to_string()))?;
+    let dreeve_names = dreeve.iter().flat_map(|names| {
+        std::iter::once(&names.entry).chain(&names.accounts).chain(
+            sites
+                .dreeve
+                .as_ref()
+                .is_some_and(|policy| policy.publish_short_alias)
+                .then_some(&names.alias),
+        )
+    });
     let relay_names = homeassistant
         .iter()
         .flat_map(|(alias, canonical)| [alias, canonical])
@@ -798,6 +813,7 @@ pub fn dual_access_records(
         .chain(std::iter::once(&inventory.login_hostname))
         .chain(redirect.iter().map(|(alias, _)| alias))
         .chain(relay_names.clone())
+        .chain(dreeve_names.clone())
     {
         validate_fqdn(name)?;
         if records.iter().any(|record| record.name == *name) {
@@ -836,6 +852,7 @@ pub fn dual_access_records(
     for name in std::iter::once(&inventory.login_hostname)
         .chain(redirect.iter().map(|(alias, _)| alias))
         .chain(relay_names)
+        .chain(dreeve_names)
     {
         published.push(DesiredRecord {
             name: name.clone(),

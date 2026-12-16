@@ -94,6 +94,15 @@ pub(super) fn install(
         "gokapi",
         &[skillet_gokapi::ADMIN_CREDENTIAL],
     )?;
+    install_application(
+        system,
+        files,
+        profile,
+        "dreeve",
+        "Dreeve",
+        "dreeve",
+        &[skillet_dreeve::CREDENTIAL],
+    )?;
     Ok(())
 }
 

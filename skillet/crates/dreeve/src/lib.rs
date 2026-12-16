@@ -70,6 +70,8 @@ pub enum Error {
     #[error(transparent)]
     System(#[from] SystemError),
     #[error(transparent)]
+    Activation(#[from] skillet_core::activation::ActivationError),
+    #[error(transparent)]
     Podman(#[from] PodmanError),
 }
 
@@ -201,6 +203,20 @@ where
     if selected_account(instance.slot, account)?.is_none() {
         return Ok(());
     }
+    apply_web(system, files, instance, network, credentials)
+}
+
+fn apply_web<S, F>(
+    system: &S,
+    files: &F,
+    instance: &Instance<'_>,
+    network: &str,
+    credentials: &Credentials<'_>,
+) -> Result<(), Error>
+where
+    S: AccountLookupResource + PodmanSecretResource + ServiceResource + ?Sized,
+    F: FileResource + ?Sized,
+{
     instance.validate()?;
     if credentials.app_secret.len() < 32
         || !valid_env(credentials.app_secret)
@@ -272,13 +288,35 @@ where
         return Ok(());
     };
     instance.validate()?;
-    if !valid_env(since) {
+    apply_garmin(
+        system,
+        files,
+        instance,
+        egress_network,
+        since,
+        account.email,
+    )
+}
+
+fn apply_garmin<S, F>(
+    system: &S,
+    files: &F,
+    instance: &Instance<'_>,
+    egress_network: &str,
+    since: &str,
+    email_address: &str,
+) -> Result<(), Error>
+where
+    S: AccountLookupResource + PodmanSecretResource + ServiceResource + ?Sized,
+    F: FileResource + ?Sized,
+{
+    if !valid_env(since) || !valid_env(email_address) || !email_address.contains('@') {
         return Err(Error::Invalid("Garmin sync configuration"));
     }
     files.require_btrfs_subvolume_mount(Path::new("/var/lib/data"), Path::new("/var"), "/data")?;
     let name = format!("{}-garmin", instance.slot.container_name());
     let email = format!("{name}-email");
-    system.ensure_podman_secret(&email, account.email)?;
+    system.ensure_podman_secret(&email, email_address)?;
     let mut environment = instance.identity_environment();
     environment.extend([
         "Environment=GARMIN_EMAIL_FILE=/run/secrets/garmin-email".into(),
@@ -313,3 +351,142 @@ where
 
 #[cfg(test)]
 mod tests;
+
+pub const CREDENTIAL: &str = "dreeve-application";
+pub const APPLY_UNIT: &str = "skillet-dreeve-apply.service";
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApplicationAccount {
+    pub admin_username: String,
+    pub admin_password_hash: String,
+    pub app_secret: String,
+    pub garmin_email: String,
+    pub garmin_since: String,
+}
+
+/// Encrypted runtime manifest assembled from validated workstation vault entries.
+/// Garmin passwords are kept out of this manifest.
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Deployment {
+    pub version: u8,
+    pub primary: ApplicationAccount,
+    pub secondary: Option<ApplicationAccount>,
+}
+
+impl Deployment {
+    pub fn parse(payload: &str) -> Result<Self, Error> {
+        let deployment: Self =
+            serde_json::from_str(payload).map_err(|_| Error::Invalid("deployment credential"))?;
+        if deployment.version != 1 {
+            return Err(Error::Invalid("deployment credential version"));
+        }
+        Ok(deployment)
+    }
+
+    pub fn accounts(&self) -> impl Iterator<Item = (Slot, &ApplicationAccount)> {
+        std::iter::once((Slot::Primary, &self.primary)).chain(
+            self.secondary
+                .iter()
+                .map(|account| (Slot::Secondary, account)),
+        )
+    }
+}
+
+impl ApplicationAccount {
+    pub fn apply<S, F>(
+        &self,
+        system: &S,
+        files: &F,
+        slot: Slot,
+        origin: &str,
+        identity: (u32, u32),
+        network: &str,
+    ) -> Result<(), Error>
+    where
+        S: AccountLookupResource + PodmanSecretResource + ServiceResource + ?Sized,
+        F: FileResource + ?Sized,
+    {
+        let instance = Instance {
+            slot,
+            origin,
+            uid: identity.0,
+            gid: identity.1,
+            admin_username: &self.admin_username,
+        };
+        apply_web(
+            system,
+            files,
+            &instance,
+            network,
+            &Credentials {
+                app_secret: &self.app_secret,
+                admin_password_hash: &self.admin_password_hash,
+            },
+        )?;
+        let tokens = instance.volume("garmin-tokens", "/tokens", false);
+        files.ensure_directory(
+            Path::new(&tokens.host_path),
+            tokens.host_mode,
+            &tokens.host_ownership.unwrap_or_default(),
+        )?;
+        let receipt = format!("{}/garmin-tokens/skillet-enrolled", instance.root());
+        if files.read_regular_file(Path::new(&receipt))?.as_deref()
+            == Some(self.garmin_email.as_bytes())
+        {
+            let egress = skillet_podman::isolated_network(&format!("{network}-garmin"));
+            skillet_podman::ensure_network(system, files, &egress)?;
+            apply_garmin(
+                system,
+                files,
+                &instance,
+                &egress.unit_name,
+                &self.garmin_since,
+                &self.garmin_email,
+            )?;
+        }
+        apply_backup(system, files, slot, identity)
+    }
+}
+
+fn apply_backup<S: ServiceResource + ?Sized, F: FileResource + ?Sized>(
+    system: &S,
+    files: &F,
+    slot: Slot,
+    (uid, gid): (u32, u32),
+) -> Result<(), Error> {
+    let name = slot.container_name();
+    let service = format!("{name}-backup.service");
+    let timer = format!("{name}-backup.timer");
+    let service_contents = format!(
+        "[Unit]\nDescription=Back up {name}\nAfter={name}.service\nRequiresMountsFor=/var/lib/data\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/podman exec --user {uid}:{gid} {name} bin/console app:backup:create\n"
+    );
+    let timer_contents = format!(
+        "[Unit]\nDescription=Nightly backup of {name}\n\n[Timer]\nOnCalendar=daily\nPersistent=true\nRandomizedDelaySec=1h\n\n[Install]\nWantedBy=timers.target\n"
+    );
+    let directory = Path::new("/etc/systemd/system");
+    let ownership = Ownership::named(Some("root"), Some("root"));
+    for (unit, contents) in [(&service, &service_contents), (&timer, &timer_contents)] {
+        files.ensure_file(
+            &directory.join(unit),
+            contents.as_bytes(),
+            Some(0o644),
+            &ownership,
+        )?;
+    }
+    skillet_core::activation::activate(
+        system,
+        files,
+        &skillet_core::activation::ActivationRequest {
+            state_path: directory.join(format!(".{name}-backup.applied")),
+            service: timer.clone(),
+            revision: (service_contents + &timer_contents).into_bytes(),
+            definition_changed: false,
+            reload_daemon: true,
+            consumer_kind: skillet_core::activation::ConsumerKind::Persistent,
+        },
+    )?;
+    system.service_enable(&timer)?;
+    Ok(())
+}

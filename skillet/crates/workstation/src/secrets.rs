@@ -82,6 +82,8 @@ struct FieldRequirement {
     rule: FieldRule,
     #[serde(default)]
     values: Vec<String>,
+    #[serde(default)]
+    optional: bool,
 }
 
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -187,6 +189,7 @@ pub struct CheckReport {
     pub present: Vec<String>,
     pub missing: Vec<MissingEntry>,
     pub optional_absent: Vec<String>,
+    pub notices: Vec<String>,
 }
 
 /// Find unreferenced Skillet entry paths across all supplied profiles and both
@@ -405,6 +408,7 @@ pub fn check(
         present: Vec::new(),
         missing: Vec::new(),
         optional_absent: Vec::new(),
+        notices: Vec::new(),
     };
     for (path, (module, guide, fields)) in required {
         match validate_entry(path.clone(), module, guide, fields, lookup)? {
@@ -433,6 +437,7 @@ fn validate_entry(
             name: "Password".into(),
             rule: FieldRule::Nonempty,
             values: Vec::new(),
+            optional: false,
         });
     }
     let mut invalid_fields = Vec::new();
@@ -446,6 +451,7 @@ fn validate_entry(
                     invalid_fields.push(field.name);
                 }
             }
+            Ok(None) if field.optional => {}
             Ok(None) => invalid_fields.push(field.name),
             Err(VaultError::Invalid(_)) => {
                 invalid = true;
@@ -525,15 +531,41 @@ pub fn check_vault(
         let Some(host) = module.audit_host.as_deref() else {
             continue;
         };
-        if !profiles.iter().any(|profile| profile.id.as_str() == host) {
+        if (!module.environments.is_empty()
+            && !module
+                .environments
+                .iter()
+                .any(|env| env == policy.vault_name()))
+            || !profiles.iter().any(|profile| profile.id.as_str() == host)
+        {
             continue;
+        }
+        if module.module == "Dreeve" {
+            for slot in [
+                skillet_dreeve::Slot::Primary,
+                skillet_dreeve::Slot::Secondary,
+            ] {
+                if !stored.iter().any(|path| path == slot.garmin_entry()) {
+                    continue;
+                }
+                let application = format!("skillet/dreeve/application/{}", slot.name());
+                for field in ["google-login", "tailscale-login"] {
+                    if lookup(&application, field)?.is_none() {
+                        report.notices.push(format!(
+                            "{application} has no {field}. Using Garmin Username."
+                        ));
+                    }
+                }
+            }
         }
         let already_selected = profiles
             .iter()
             .any(|profile| selected_for_policy(&module, profile, policy));
         for entry in module.entries {
             if entry.status == Status::Optional && !stored.contains(&entry.path) {
-                report.optional_absent.push(entry.path);
+                if entry.path == skillet_dreeve::Slot::Secondary.garmin_entry() {
+                    report.optional_absent.push(entry.path);
+                }
                 continue;
             }
             if already_selected || !matches!(entry.status, Status::Required | Status::Optional) {

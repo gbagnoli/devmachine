@@ -25,6 +25,7 @@ pub enum ApplyPhase {
     Media,
     Plex,
     Gokapi,
+    Dreeve,
     IdracRecovery,
 }
 
@@ -48,6 +49,7 @@ pub fn apply_host_phase(
         ApplyPhase::Joplin => skillet_hosts::HostApplyPhase::Joplin,
         ApplyPhase::Airtrail => skillet_hosts::HostApplyPhase::Airtrail,
         ApplyPhase::Media => skillet_hosts::HostApplyPhase::Media,
+        ApplyPhase::Dreeve => skillet_hosts::HostApplyPhase::Dreeve,
         ApplyPhase::Gokapi => skillet_hosts::HostApplyPhase::Gokapi,
         ApplyPhase::Plex => skillet_hosts::HostApplyPhase::Plex,
     };

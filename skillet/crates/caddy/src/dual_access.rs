@@ -76,6 +76,11 @@ impl DnsInventory {
                     .map(str::to_owned),
             );
         }
+        if let Some(policy) = &sites.dreeve {
+            let names = policy.names(sites)?;
+            ui_hostnames.insert(names.entry);
+            ui_hostnames.extend(names.accounts);
+        }
         if ui_hostnames.is_empty() {
             return Err(CaddyError::InvalidConfiguration(
                 "dual access requires UI hostnames in the split DNS suffix".into(),

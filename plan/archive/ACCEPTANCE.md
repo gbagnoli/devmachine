@@ -6573,3 +6573,13 @@ Tests verified that a missing primary account fails before unit creation and
 an absent secondary account creates no units. The explicit Donbot vault audit
 reports the absent secondary account as informational. The real-runtime smoke
 could not load the `donbot-dreeve-smoke` VM manifest (VM artifact I/O, os error 2).
+
+### 2026-12-16 — Donbot Dreeve application wiring
+
+The versioned Caddy payload was validated with the actual containerized
+Caddy adapter. Regression checks cover the compatible payload reader,
+optional second backend and per-account route declarations. Workspace
+formatting, strict Clippy, all-target tests and Joey Fedora repeat apply
+passed. The pinned app container created a native backup, restored it into
+isolated fixture state and served HTTP after restart. Live provider sign-in,
+Garmin enrollment and Donbot reboot remain open.

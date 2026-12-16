@@ -14,6 +14,7 @@ use thiserror::Error;
 
 pub mod auth;
 pub mod cache;
+pub mod dreeve;
 pub mod dual_access;
 mod homeassistant_relay;
 pub mod host_proxy;
@@ -159,6 +160,8 @@ pub struct CaddySites {
     pub google_oauth: Option<dual_access::GoogleCredentials>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tenant: Option<tenant::Tenant>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dreeve: Option<dreeve::Policy>,
 }
 
 impl std::fmt::Debug for CaddySites {
@@ -185,6 +188,7 @@ impl std::fmt::Debug for CaddySites {
                 "google_oauth",
                 &self.google_oauth.as_ref().map(|_| "[REDACTED]"),
             )
+            .field("dreeve", &self.dreeve.as_ref().map(|_| "[REDACTED]"))
             .field("tenant", &self.tenant.as_ref().map(|_| "[REDACTED]"))
             .finish()
     }
@@ -330,6 +334,7 @@ impl CaddySites {
             google_oauth: None,
             dashboard_vips: None,
             tenant: None,
+            dreeve: None,
         })
     }
 
@@ -616,6 +621,7 @@ impl CaddySites {
             tenant.validate(&sites)?;
         }
         expected.tenant.clone_from(&sites.tenant);
+        expected.dreeve.clone_from(&sites.dreeve);
         if sites != expected {
             return Err(CaddyError::InvalidConfiguration(
                 "payload does not match this host's declared UI services".to_string(),
@@ -635,11 +641,11 @@ impl CaddySites {
     }
 
     pub fn needs_identity_gate(&self) -> bool {
-        self.services.iter().any(|site| site.tailnet_identity)
+        self.dreeve.is_some() || self.services.iter().any(|site| site.tailnet_identity)
     }
 
     pub fn private_dashboard_service_hostname(&self) -> Option<String> {
-        (self.version == 16
+        (self.version >= 16
             && self.dashboard_vips.is_some()
             && pihole_dashboard::HOME_MEMBERS
                 .iter()
@@ -654,9 +660,17 @@ impl CaddySites {
                 .zone_domain
                 .as_ref()
                 .map(|zone| format!("pihole.{zone}")),
-            16 => self.private_dashboard_service_hostname(),
+            16..=17 => self.private_dashboard_service_hostname(),
             _ => None,
         }
+    }
+
+    pub fn with_dreeve(mut self, policy: dreeve::Policy) -> Result<Self, CaddyError> {
+        self.version = dreeve::PAYLOAD_VERSION;
+        policy.names(&self)?;
+        self.dreeve = Some(policy);
+        validate_payload_version(&self)?;
+        Ok(self)
     }
 
     pub fn render(&self) -> String {
@@ -669,13 +683,32 @@ impl CaddySites {
         let redirect = inventory.files_redirect(self)?;
         let relay = inventory.homeassistant_names(self)?;
         let companion = inventory.homeassistant_companion(self)?;
+        let dreeve = self.render_dreeve(Some(&inventory))?;
         Ok(self.render_with_dual_access(
             Some(&inventory),
             redirect.as_ref(),
             relay.as_ref(),
             companion.as_deref(),
             None,
-        ))
+        ) + &dreeve)
+    }
+
+    fn render_dreeve(
+        &self,
+        inventory: Option<&dual_access::DnsInventory>,
+    ) -> Result<String, CaddyError> {
+        let Some(policy) = &self.dreeve else {
+            return Ok(String::new());
+        };
+        let inventory = inventory.ok_or_else(|| {
+            CaddyError::InvalidConfiguration("Dreeve requires dual access".into())
+        })?;
+        let names = policy.names(self)?;
+        let mut rendered = policy.render(&inventory.suffix, &inventory.login_hostname)?;
+        if policy.publish_short_alias {
+            rendered.push_str(&dual_access::render_redirect(&names.alias, &names.entry));
+        }
+        Ok(rendered)
     }
 
     fn render_dashboard_service_names(
@@ -1430,6 +1463,7 @@ where
     if sites.pihole_dashboard == pihole_dashboard::Role::Dashboard {
         pihole_dashboard::apply(system, files, &sites.host)?;
     }
+    let dreeve_config = sites.render_dreeve(dual_access)?;
     let (mut networks, auth_volumes) = backend_resources(system, files, sites, network_name)?;
     let redirect = dual_access
         .map(|inventory| inventory.files_redirect(sites))
@@ -1449,7 +1483,7 @@ where
         relay_names.as_ref(),
         companion.as_deref(),
         relay_peer,
-    );
+    ) + &dreeve_config;
     if let Some(tenant) = &sites.tenant {
         networks.extend(tenant::apply(system, files, sites, tenant)?);
     }
@@ -1629,6 +1663,13 @@ where
             networks.push(NetworkAttachment::Bridge(network.unit_name));
         }
     }
+    if let Some(policy) = &sites.dreeve {
+        for (backend, _) in policy.accounts() {
+            let network = private_network(&sites.host, backend);
+            skillet_podman::ensure_network(system, files, &network)?;
+            networks.push(NetworkAttachment::Bridge(network.unit_name));
+        }
+    }
     host_proxy::apply(system, files, sites, &mut auth_volumes)?;
     Ok((networks, auth_volumes))
 }
@@ -1702,8 +1743,13 @@ fn validate_dashboard_service(sites: &CaddySites) -> Result<(), CaddyError> {
 
 fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
     validate_dashboard_service(sites)?;
-    if !matches!(sites.version, 2..=16)
-        || (sites.version >= 13) != sites.dashboard_vips.is_some()
+    if let Some(policy) = &sites.dreeve {
+        policy.names(sites)?;
+    }
+    if !matches!(sites.version, 2..=dreeve::PAYLOAD_VERSION)
+        || (sites.version == dreeve::PAYLOAD_VERSION) != sites.dreeve.is_some()
+        || (sites.version < dreeve::PAYLOAD_VERSION
+            && (sites.version >= 13) != sites.dashboard_vips.is_some())
         || (sites.version <= tenant::PAYLOAD_VERSION
             && (sites.version == tenant::PAYLOAD_VERSION) != sites.tenant.is_some())
         || (sites.version < tenant::PAYLOAD_VERSION

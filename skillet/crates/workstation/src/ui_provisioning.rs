@@ -447,6 +447,7 @@ pub struct PersistentUiDelivery<'a> {
     pub homeassistant_api_token: Option<&'a str>,
     pub zigbee_ui: bool,
     pub tenant: Option<skillet_caddy::tenant::Tenant>,
+    pub dreeve: Option<crate::dreeve_provisioning::Inputs>,
     pub google_oauth: Option<skillet_caddy::dual_access::GoogleCredentials>,
     pub dual_access_public_addresses: Vec<String>,
 }
@@ -466,6 +467,11 @@ pub fn deliver_persistent_ui(
         .ok_or_else(|| UiProvisioningError::NoUiServices(request.host.to_string()))?;
     if profile.ui_services().is_empty() {
         return Err(UiProvisioningError::NoUiServices(request.host.to_string()));
+    }
+    if request.dreeve.is_some() && !profile.supports_service("dreeve") {
+        return Err(UiProvisioningError::Invalid(
+            "host does not declare Dreeve".into(),
+        ));
     }
     cloudflare::validate_zone_id(request.zone_id)?;
     let zone = cloudflare.zone(request.creator_token, request.zone_id)?;
@@ -497,7 +503,6 @@ pub fn deliver_persistent_ui(
         request.policy.environment(),
     )?;
     plan.sites.tailnet_users = request.tailnet_users.to_vec();
-    configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
     configure_tenant(&mut plan, request, &profile)?;
     if request.policy.environment() == Environment::Production
         && profile.pihole_dashboard == skillet_caddy::pihole_dashboard::Role::Dashboard
@@ -506,6 +511,7 @@ pub fn deliver_persistent_ui(
         plan.sites.dashboard_vips = Some(tailnet.dashboard_service(request.host)?);
         plan.sites.version = 16;
     }
+    configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
     if let Some(token) = request.homeassistant_api_token {
         if !profile.supports_service("homeassistant")
             || !skillet_homeassistant::backup::valid_token(token)
@@ -537,7 +543,18 @@ pub fn deliver_persistent_ui(
         &reserved_public_names(&plan.sites),
     )?;
     token_store.ensure_unchanged()?;
-    let sites_payload = serde_json::to_vec(&plan.sites)
+    deliver_ui_credentials(request, &plan.sites, &token, guest, activation)?;
+    Ok(plan.sites)
+}
+
+fn deliver_ui_credentials(
+    request: &PersistentUiDelivery<'_>,
+    sites: &CaddySites,
+    token: &str,
+    guest: &impl GuestTransport,
+    activation: skillet_vm::credential::ActivationPolicy,
+) -> Result<(), UiProvisioningError> {
+    let sites_payload = serde_json::to_vec(sites)
         .map_err(|error| UiProvisioningError::Invalid(format!("encoding Caddy sites: {error}")))?;
     skillet_vm::credential::install_set(
         guest,
@@ -549,8 +566,20 @@ pub fn deliver_persistent_ui(
             ("cloudflare_acme_token", token.as_bytes()),
         ],
     )?;
+    if let Some(dreeve) = &request.dreeve {
+        let payload = serde_json::to_vec(&dreeve.deployment)
+            .map_err(|_| UiProvisioningError::Invalid("encoding Dreeve credential".into()))?;
+        skillet_vm::credential::install(
+            guest,
+            request.host,
+            skillet_dreeve::CREDENTIAL,
+            skillet_dreeve::APPLY_UNIT,
+            activation,
+            &payload,
+        )?;
+    }
     activate_persistent_ui(guest, activation)?;
-    Ok(plan.sites)
+    Ok(())
 }
 
 fn configure_google_pilot(
@@ -560,6 +589,10 @@ fn configure_google_pilot(
 ) -> Result<(), UiProvisioningError> {
     if let Some(google) = &request.google_oauth {
         google.validate()?;
+        plan.sites.google_oauth = Some(google.clone());
+        if let Some(dreeve) = &request.dreeve {
+            plan.sites = plan.sites.clone().with_dreeve(dreeve.policy.clone())?;
+        }
         let inventory =
             skillet_caddy::dual_access::DnsInventory::from_sites(&plan.sites, services)?;
         skillet_caddy::dual_access::google_proxy_config(&inventory, &plan.sites.tailnet_users)?;
@@ -572,9 +605,10 @@ fn configure_google_pilot(
             )?;
             plan.dns_records = published;
         }
-        plan.sites.google_oauth = Some(google.clone());
     }
-    if request.google_oauth.is_none() && !request.dual_access_public_addresses.is_empty() {
+    if request.google_oauth.is_none()
+        && (!request.dual_access_public_addresses.is_empty() || request.dreeve.is_some())
+    {
         return Err(UiProvisioningError::Invalid(
             "publishing dual access requires Google OAuth".into(),
         ));

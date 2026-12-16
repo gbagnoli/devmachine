@@ -4397,6 +4397,8 @@ dependencies = [
 name = "skillet_dreeve"
 version = "0.6.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "skillet_core",
  "skillet_podman",
  "thiserror 1.0.69",
@@ -4499,6 +4501,7 @@ dependencies = [
  "skillet_core",
  "skillet_datadog",
  "skillet_ddns",
+ "skillet_dreeve",
  "skillet_filebrowser",
  "skillet_gokapi",
  "skillet_hardening",
@@ -4745,6 +4748,7 @@ dependencies = [
  "skillet_core",
  "skillet_datadog",
  "skillet_ddns",
+ "skillet_dreeve",
  "skillet_gokapi",
  "skillet_homeassistant",
  "skillet_hosts",

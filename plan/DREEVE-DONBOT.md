@@ -6,10 +6,11 @@ dashboard from `https://fit.<zone>/` with either Google or Tailscale sign-in.
 
 ## 1. Validate the container layout
 
-The Dreeve crate now renders the web, daemon and enrolled Garmin units for
-each slot. Both published images were inspected for AMD64. Host integration
-and the disposable VM acceptance below remain open. Import the crate through
-the host's explicit service declaration to enable Dreeve on a host.
+Donbot now declares the Dreeve service. The crate provides the web, daemon,
+post-enrollment Garmin connector and native backup timer for each supplied
+slot. The encrypted UI and application credentials, canonical origins and
+DNS records are wired for workstation delivery. Complete the disposable VM
+and live gates below before calling the rollout complete.
 
 - Select compatible published versions of the Dreeve and Garmin connector
   images for Donbot, then exercise them in a named disposable VM.
@@ -27,18 +28,10 @@ the host's explicit service declaration to enable Dreeve on a host.
 
 ## 2. Provision identity routing and encrypted inputs
 
-- Add the typed Donbot declaration and derive the short alias, canonical
-  routing origin and per-instance HTTPS destinations. Use environment
-  configuration for domains. Confirm ownership and collision checks before
-  publishing DNS.
-- Reuse Donbot's Google and Tailscale authentication. Configure each
-  person's exact identities for both providers and reject missing,
-  conflicting or unmapped identities. Strip client-supplied identity headers
-  before authorization. Redirect only to the configured destination.
-- Enforce the per-person mapping on every destination request, including
-  direct links, API calls and assets. Deliver independent app session
-  secrets and native admin credentials. Update the shared secret schema
-  and generate the checklist when the credential contract is implemented.
+- Verify provider DNS ownership and collision checks for the derived
+  canonical origin, per-account origins and public alias.
+- Verify Donbot's Google and Tailscale flows with the vault-backed identities.
+  Missing provider overrides use the corresponding Garmin Username.
 - Test both identities for both people through the real proxy, with the
   same destination for each person's two logins. Test denial for the other
   person's direct URL, forged headers, unknown identities and direct
@@ -53,7 +46,8 @@ Put each Garmin email in Username and its password in Password. The entries
 belong to the accounts and are independent of the deployment host.
 
 - Enroll each Garmin account interactively with its own token directory.
-  Agree on the initial backfill window with each person. Verify a new
+  The primary import defaults to 30 days and can be changed before its first
+  sync. Verify a new
   activity appears only in its owner's dashboard and that the connector
   resumes sync from its saved session after a restart.
 - Converge application backups and verify restore with Dreeve's native

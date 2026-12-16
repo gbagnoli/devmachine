@@ -217,6 +217,7 @@ fn field_rules_reject_unsafe_hosts_ports_and_tls_modes() {
         name: "port".into(),
         rule: FieldRule::Port,
         values: vec![],
+        optional: false,
     };
     for value in ["0", "65536", "-1", "587\n", "587:25"] {
         assert!(!port.valid(value));
@@ -226,6 +227,7 @@ fn field_rules_reject_unsafe_hosts_ports_and_tls_modes() {
         name: "tls".into(),
         rule: FieldRule::Choice,
         values: vec!["starttls".into()],
+        optional: false,
     };
     for value in ["", "none", "optional", "STARTTLS"] {
         assert!(!tls.valid(value));
@@ -591,11 +593,12 @@ fn explicit_donbot_vault_check_requires_primary_and_reports_optional_absence() {
     .unwrap();
     assert!(report.present.contains(&primary.into()));
     assert_eq!(report.optional_absent, [secondary]);
+    assert_eq!(report.notices.len(), 2);
     assert!(!unused_paths(&profiles, &stored)
         .unwrap()
         .contains(&primary.into()));
 
     let apply = check_with_entries(&profiles, policy, &[], &|_, _| Ok(None)).unwrap();
-    assert!(apply.missing.iter().all(|issue| issue.path != primary));
+    assert!(apply.missing.iter().any(|issue| issue.path == primary));
     assert_eq!(apply.optional_absent, Vec::<String>::new());
 }

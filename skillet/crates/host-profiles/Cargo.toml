@@ -12,6 +12,7 @@ tracing.workspace = true
 i2cdev = "0.6.2"
 skillet_kexec.workspace = true
 skillet_gokapi.workspace = true
+skillet_dreeve.workspace = true
 skillet_homeassistant.workspace = true
 skillet_network.workspace = true
 skillet_smtp.workspace = true

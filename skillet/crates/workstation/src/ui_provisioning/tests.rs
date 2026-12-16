@@ -322,6 +322,7 @@ fn cleanup_request(run_directory: &Path) -> DisposableUiCleanupRequest<'_> {
 
 fn persistent_request() -> PersistentUiDelivery<'static> {
     PersistentUiDelivery {
+        dreeve: None,
         publish_public_aliases: false,
         publish_public_service: &[],
         public_targets: &[],

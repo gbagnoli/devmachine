@@ -1692,6 +1692,7 @@ fn run_twice_and_check(name: &str, phase: ApplyPhase, inspect: bool) -> Result<(
         ApplyPhase::Airtrail => "airtrail",
         ApplyPhase::Media => "media",
         ApplyPhase::Plex => "plex",
+        ApplyPhase::Dreeve => "dreeve",
         ApplyPhase::Gokapi => "gokapi",
         ApplyPhase::IdracRecovery => "idrac-recovery",
     };

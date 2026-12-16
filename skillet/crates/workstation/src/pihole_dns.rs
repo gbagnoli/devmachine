@@ -239,6 +239,7 @@ pub fn deliver(
             // resolvers follow public DNS for both ends of that redirect.
             inventory.ui_hostnames.remove(&name);
         }
+        append_dreeve_names(&mut inventory, &profile, policy, vault);
         append_pilot_records(&mut input, inventory, addresses)?;
     }
     if policy.environment() == Environment::Production
@@ -263,6 +264,34 @@ pub fn deliver(
     )?;
     Ok(())
 }
+fn append_dreeve_names(
+    inventory: &mut skillet_caddy::dual_access::DnsInventory,
+    profile: &skillet_hosts::HostProfile,
+    policy: ProvisioningPolicy,
+    vault: &Vault,
+) {
+    if profile.supports_service("dreeve")
+        && policy.environment() == Environment::Production
+        && vault
+            .entry_paths()
+            .contains(&"skillet/dreeve/application/primary".into())
+    {
+        let suffix = &inventory.suffix;
+        inventory.ui_hostnames.extend([
+            format!("{}.{suffix}", skillet_caddy::dreeve::ENTRY),
+            format!("{}.{suffix}", skillet_caddy::dreeve::PRIMARY),
+        ]);
+        if vault
+            .entry_paths()
+            .contains(&skillet_dreeve::Slot::Secondary.garmin_entry().into())
+        {
+            inventory
+                .ui_hostnames
+                .insert(format!("{}.{suffix}", skillet_caddy::dreeve::SECONDARY));
+        }
+    }
+}
+
 fn append_tailnet_devices(
     input: &mut Input,
     devices: Vec<crate::tailscale::DnsDevice>,

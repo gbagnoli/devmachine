@@ -90,6 +90,10 @@ pub enum ServiceConfig {
     Jellyfin(skillet_jellyfin::Config),
     Plex(skillet_plex::Config),
     Gokapi(skillet_gokapi::Config),
+    Dreeve {
+        uid: u32,
+        gid: u32,
+    },
     Airtrail(skillet_airtrail::Config),
     Media {
         app: skillet_media::App,
@@ -157,6 +161,7 @@ impl HostService {
             ServiceConfig::Jellyfin(_) => "jellyfin",
             ServiceConfig::Plex(_) => "plex",
             ServiceConfig::Gokapi(_) => "gokapi",
+            ServiceConfig::Dreeve { .. } => "dreeve",
             ServiceConfig::Airtrail(_) => "airtrail",
             ServiceConfig::Media { app, .. } => app.name(),
             ServiceConfig::Nut(_) => "nut",
@@ -220,6 +225,10 @@ impl HostService {
             ServiceConfig::Syncthing { instance, .. } => vec![CredentialConsumer {
                 credential: instance.credential(),
                 unit: instance.initial_unit(),
+            }],
+            ServiceConfig::Dreeve { .. } => vec![CredentialConsumer {
+                credential: skillet_dreeve::CREDENTIAL,
+                unit: skillet_dreeve::APPLY_UNIT,
             }],
             ServiceConfig::Gokapi(_) => vec![CredentialConsumer {
                 credential: skillet_gokapi::ADMIN_CREDENTIAL,
@@ -484,6 +493,7 @@ impl HostProfile {
                     ServiceConfig::Datadog { .. }
                         | ServiceConfig::Smtp
                         | ServiceConfig::Nut(_)
+                        | ServiceConfig::Dreeve { .. }
                         | ServiceConfig::Network(_)
                 ) && (with_ddns || !matches!(service.config, ServiceConfig::Ddns { .. }))
             })
@@ -779,6 +789,7 @@ impl HostProfile {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService {
     match service.config {
         ServiceConfig::HomeAssistant(_) => homeassistant_acceptance(),
@@ -786,6 +797,7 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
         ServiceConfig::Jellyfin(config) => {
             jellyfin_acceptance(config, service.backend_network(profile))
         }
+        ServiceConfig::Dreeve { .. } => host_unit_acceptance(skillet_dreeve::APPLY_UNIT),
         ServiceConfig::Gokapi(config) => {
             gokapi_acceptance(config, service.backend_network(profile))
         }
@@ -1357,6 +1369,13 @@ fn donbot() -> HostProfile {
 
 fn donbot_application_services() -> Vec<HostService> {
     vec![
+        HostService {
+            config: ServiceConfig::Dreeve {
+                uid: 2003,
+                gid: 2003,
+            },
+            ui: None,
+        },
         HostService {
             config: ServiceConfig::Joplin(skillet_joplin::Config {
                 image: skillet_joplin::DEFAULT_IMAGE,

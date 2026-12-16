@@ -418,15 +418,54 @@ fn deliver_caddy_from_vault(
             vault,
         )?
         .is_some();
+    let (google_oauth, dual_access_public_addresses) =
+        google_ui_inputs(&args.hostname, policy.vault_name(), vault)?;
+    let dreeve =
+        skillet_workstation::dreeve_provisioning::configured(&args.hostname, policy, vault)?;
+    let tenant = magiusstaff_oauth(&args.hostname, policy.vault_name(), vault)?;
+    let cloudflare = skillet_workstation::cloudflare::Cloudflare::new();
+    let mut token_store =
+        skillet_workstation::vault::VaultSecretStore::new(vault, args.key_file.as_deref());
+    skillet_workstation::ui_provisioning::deliver_persistent_ui(
+        &skillet_workstation::ui_provisioning::PersistentUiDelivery {
+            publish_public_aliases: args.publish_public_aliases,
+            publish_public_service: &args.publish_public_service,
+            public_targets: &args.public_target,
+            host: &args.hostname,
+            policy,
+            zone_id: &zone_id,
+            relative_ui_domain: domain_prefix.as_deref(),
+            tailnet_users: &users,
+            creator_token: &creator,
+            homeassistant_api_token: homeassistant_api_token.as_deref(),
+            zigbee_ui,
+            google_oauth,
+            tenant,
+            dreeve,
+            dual_access_public_addresses,
+        },
+        &mut token_store,
+        &cloudflare,
+        &tailnet,
+        transport,
+        activation,
+    )?;
+    Ok(())
+}
+
+fn google_ui_inputs(
+    host: &str,
+    environment: &str,
+    vault: &Vault,
+) -> Result<(
+    Option<skillet_caddy::dual_access::GoogleCredentials>,
+    Vec<String>,
+)> {
     let mut dual_access_public_addresses = Vec::new();
-    let google_oauth = if skillet_hosts::profile_for_name(&args.hostname)
+    let google_oauth = if skillet_hosts::profile_for_name(host)
         .is_some_and(|profile| !profile.dual_access_services.is_empty())
     {
-        let path = format!(
-            "skillet/environments/{}/hosts/{}/google/oauth",
-            policy.vault_name(),
-            args.hostname
-        );
+        let path = format!("skillet/environments/{environment}/hosts/{host}/google/oauth");
         if vault.entry_paths().contains(&path) {
             let field = |name: &str| -> Result<String> {
                 vault
@@ -453,34 +492,7 @@ fn deliver_caddy_from_vault(
     } else {
         None
     };
-    let tenant = magiusstaff_oauth(&args.hostname, policy.vault_name(), vault)?;
-    let cloudflare = skillet_workstation::cloudflare::Cloudflare::new();
-    let mut token_store =
-        skillet_workstation::vault::VaultSecretStore::new(vault, args.key_file.as_deref());
-    skillet_workstation::ui_provisioning::deliver_persistent_ui(
-        &skillet_workstation::ui_provisioning::PersistentUiDelivery {
-            publish_public_aliases: args.publish_public_aliases,
-            publish_public_service: &args.publish_public_service,
-            public_targets: &args.public_target,
-            host: &args.hostname,
-            policy,
-            zone_id: &zone_id,
-            relative_ui_domain: domain_prefix.as_deref(),
-            tailnet_users: &users,
-            creator_token: &creator,
-            homeassistant_api_token: homeassistant_api_token.as_deref(),
-            zigbee_ui,
-            google_oauth,
-            tenant,
-            dual_access_public_addresses,
-        },
-        &mut token_store,
-        &cloudflare,
-        &tailnet,
-        transport,
-        activation,
-    )?;
-    Ok(())
+    Ok((google_oauth, dual_access_public_addresses))
 }
 
 pub(super) fn lock_vault(path: Option<&Path>) -> Result<()> {

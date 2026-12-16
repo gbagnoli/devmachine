@@ -37,6 +37,7 @@ pub enum HostApplyPhase {
     Media,
     Plex,
     Gokapi,
+    Dreeve,
     IdracRecovery,
 }
 
@@ -74,6 +75,7 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
                     | "skillet-airtrail-apply.service"
                     | skillet_media::APPLY_UNIT
                     | skillet_gokapi::APPLY_UNIT
+                    | skillet_dreeve::APPLY_UNIT
                     | idrac_recovery::APPLY_UNIT
             ),
             HostApplyPhase::Caddy => consumer.unit == "caddy.service",
@@ -94,6 +96,10 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
             HostApplyPhase::Media => {
                 (consumer.credential == skillet_media::CREDENTIAL
                     || consumer.credential == skillet_media::SABNZBD_CREDENTIAL)
+                    || consumer.credential == CADDY_SITES_CREDENTIAL
+            }
+            HostApplyPhase::Dreeve => {
+                consumer.credential == skillet_dreeve::CREDENTIAL
                     || consumer.credential == CADDY_SITES_CREDENTIAL
             }
             HostApplyPhase::Gokapi => {
@@ -164,6 +170,8 @@ pub enum ApplyError {
     Plex(#[from] skillet_plex::Error),
     #[error(transparent)]
     Gokapi(#[from] skillet_gokapi::Error),
+    #[error(transparent)]
+    Dreeve(#[from] skillet_dreeve::Error),
     #[error(transparent)]
     Joplin(#[from] skillet_joplin::JoplinError),
     #[error(transparent)]
@@ -543,7 +551,8 @@ fn apply_profile(
             | ServiceConfig::Airtrail(_)
             | ServiceConfig::Media { .. }
             | ServiceConfig::Plex(_)
-            | ServiceConfig::Gokapi(_) => {}
+            | ServiceConfig::Gokapi(_)
+            | ServiceConfig::Dreeve { .. } => {}
             ServiceConfig::Pihole(_) => {
                 apply_pihole(system, files, profile, service, credentials)?;
             }
@@ -696,6 +705,7 @@ pub fn apply_host_phase(
         HostApplyPhase::Airtrail => apply_airtrail_host(hostname, system, files, credentials),
         HostApplyPhase::Media => apply_media_host(hostname, system, files, credentials),
         HostApplyPhase::Gokapi => apply_gokapi_host(hostname, system, files, credentials),
+        HostApplyPhase::Dreeve => apply_dreeve_host(hostname, system, files, credentials),
         HostApplyPhase::Plex => apply_plex_host(hostname, system, files, credentials),
     }
 }
@@ -1042,6 +1052,11 @@ fn apply_caddy_host(
             "tenant UI is not declared for this host".into(),
         ));
     }
+    if sites.dreeve.is_some() && !profile.supports_service("dreeve") {
+        return Err(ApplyError::FixtureInput(
+            "Dreeve UI is not declared for this host".into(),
+        ));
+    }
     project_ui_readiness(&profile, files, &mut sites)?;
     sites.enable_arr_manager(profile.arr_manager_services)?;
     sites.select_pihole_dashboard(profile.pihole_dashboard)?;
@@ -1351,6 +1366,47 @@ fn project_ui_readiness(
         }
     }
 
+    Ok(())
+}
+
+fn apply_dreeve_host(
+    hostname: &str,
+    system: &dyn SystemResource,
+    files: &dyn FileResource,
+    credentials: &CredentialInputs,
+) -> Result<(), ApplyError> {
+    let profile =
+        profile_for_name(hostname).ok_or_else(|| ApplyError::UnknownHost(hostname.into()))?;
+    let identity = profile
+        .services
+        .iter()
+        .find_map(|service| match service.config {
+            ServiceConfig::Dreeve { uid, gid } => Some((uid, gid)),
+            _ => None,
+        })
+        .ok_or_else(|| ApplyError::FixtureInput("host does not declare Dreeve".into()))?;
+    let sites = parse_profile_caddy_sites(
+        credentials.require(CADDY_SITES_CREDENTIAL)?,
+        &profile,
+        Vec::new(),
+    )?;
+    let routing = sites
+        .dreeve
+        .ok_or_else(|| ApplyError::FixtureInput("Dreeve routing credential is missing".into()))?;
+    let deployment =
+        skillet_dreeve::Deployment::parse(credentials.require(skillet_dreeve::CREDENTIAL)?)?;
+    if routing.secondary.is_some() != deployment.secondary.is_some() {
+        return Err(ApplyError::FixtureInput(
+            "Dreeve account selections disagree".into(),
+        ));
+    }
+    for (slot, account) in deployment.accounts() {
+        let name = slot.container_name();
+        let network = skillet_caddy::private_network(hostname, &name);
+        skillet_podman::ensure_network(system, files, &network)?;
+        let origin = format!("https://{name}.{}", sites.machine_hostname);
+        account.apply(system, files, slot, &origin, identity, &network.unit_name)?;
+    }
     Ok(())
 }
 

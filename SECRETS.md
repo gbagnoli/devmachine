@@ -70,8 +70,10 @@ Host-independent Garmin accounts for Dreeve. Host activation is pending. [Rollou
 
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
-| `skillet/dreeve/garmin/primary` | Required | Username = Garmin Connect email for the primary account. Password = Garmin Connect password used only for interactive enrollment. |
-| `skillet/dreeve/garmin/secondary` | Optional | Username = Garmin Connect email for the secondary account. Password = Garmin Connect password used only for interactive enrollment. |
+| `skillet/dreeve/garmin/primary` | Required | Username = Garmin Connect email for the primary account. Password = Garmin Connect password used only for interactive enrollment. Optional custom field since sets the initial backfill window (defaults to 30 days). |
+| `skillet/dreeve/garmin/secondary` | Optional | Username = Garmin Connect email for the secondary account. Password = Garmin Connect password used only for interactive enrollment. Optional custom field since sets the initial backfill window (defaults to now). |
+| `skillet/dreeve/application/primary` | Optional | To enable the primary dashboard set Username = native Dreeve admin name, Password = bcrypt admin password hash, and custom field app-secret (a random 32-byte hex string). Optional google-login and tailscale-login default to the Garmin entry Username. Each resolved login must be on the existing UI allowlist. Set optional publish-alias to yes after validating the canonical entry point. |
+| `skillet/dreeve/application/secondary` | Optional | Use the same fields as the primary application entry with separate values. Required when enabling the optional Garmin account and dashboard. |
 
 ## FileBrowser Quantum
 
