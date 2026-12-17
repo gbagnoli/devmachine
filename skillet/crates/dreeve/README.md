@@ -43,3 +43,17 @@ native `app:backup:create` command. The archive is stored in the slot's
 native application archive. Verify restores in disposable state using
 Dreeve's native restore command before using an archive for recovery.
 [Dreeve backup and restore](https://docs.dreeve.app/maintenance/backup-and-restore/)
+
+## Google admin sign-in
+
+Create a Google OAuth Web application and register the URL of each enabled
+account dashboard with `/admin/login/oidc/callback` appended. In each
+application vault entry, put the Google client ID in `oidc-client-id` and
+the client secret in `oidc-client-secret`. Dreeve allows only the Google
+identity already selected for that account by the proxy.
+
+Apply Donbot and test **Sign in with single sign-on** on each dashboard.
+After successful sign-in, set `oidc-only` to `yes` for that account and
+apply again to disable its native password login. Keep the existing hash in
+KeePass so clearing that flag can restore password login if needed.
+[Dreeve single sign-on](https://docs.dreeve.app/integrations/single-sign-on/)

@@ -1432,6 +1432,20 @@ fn apply_dreeve_host(
             "Dreeve account selections disagree".into(),
         ));
     }
+    if deployment
+        .accounts()
+        .zip(routing.accounts())
+        .any(|((_, account), (_, owner))| {
+            account
+                .google_oidc
+                .as_ref()
+                .is_some_and(|oidc| oidc.allowed_email != owner.google)
+        })
+    {
+        return Err(ApplyError::FixtureInput(
+            "Dreeve OIDC owner and routing identity disagree".into(),
+        ));
+    }
     for (slot, account) in deployment.accounts() {
         let name = slot.container_name();
         let network = skillet_caddy::private_network(hostname, &name);

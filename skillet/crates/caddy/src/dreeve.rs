@@ -65,7 +65,7 @@ impl Policy {
         crate::validate_domain(login)?;
         let entry = format!("{ENTRY}.{suffix}");
         crate::validate_domain(&entry)?;
-        let mut output = site_start(&entry, login);
+        let mut output = site_start(&entry, login, false);
         for (backend, identity) in self.accounts() {
             let origin = format!("{backend}.{suffix}");
             crate::validate_domain(&origin)?;
@@ -75,7 +75,7 @@ impl Policy {
         output.push_str("        respond 403\n    }\n}\n");
         for (backend, identity) in self.accounts() {
             let origin = format!("{backend}.{suffix}");
-            output.push_str(&site_start(&origin, login));
+            output.push_str(&site_start(&origin, login, true));
             write_matcher(&mut output, "owner", identity);
             let _ = writeln!(
                 output,
@@ -86,7 +86,12 @@ impl Policy {
     }
 }
 
-fn site_start(hostname: &str, login: &str) -> String {
+fn site_start(hostname: &str, login: &str, account_site: bool) -> String {
+    let path_check = if account_site {
+        r#"({http.request.uri.path} == "/" || ({http.request.uri.path} == "/admin/login/oidc/callback" && {http.request.header.Origin} == ""))"#
+    } else {
+        r#"{http.request.uri.path} == "/""#
+    };
     let mut site = format!(
         r#"
 {hostname} {{
@@ -103,7 +108,7 @@ fn site_start(hostname: &str, login: &str) -> String {
         request_header -Tailscale-User
         @foreign_origin expression `{{http.request.header.Origin}} != "" && {{http.request.header.Origin}} != "https://{hostname}"`
         respond @foreign_origin 403
-        @foreign_request expression `{{http.request.header.Sec-Fetch-Site}} == "cross-site" && !({{http.request.method}} == "GET" && {{http.request.uri.path}} == "/" && {{http.request.header.Sec-Fetch-Mode}} == "navigate" && {{http.request.header.Sec-Fetch-Dest}} == "document")`
+        @foreign_request expression `{{http.request.header.Sec-Fetch-Site}} == "cross-site" && !({{http.request.method}} == "GET" && {path_check} && {{http.request.header.Sec-Fetch-Mode}} == "navigate" && {{http.request.header.Sec-Fetch-Dest}} == "document")`
         respond @foreign_request 403
 "#
     );

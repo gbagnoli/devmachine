@@ -2237,6 +2237,7 @@ fn donbot_dreeve_apply_starts_web_and_backup_before_garmin_enrollment() {
             primary: skillet_dreeve::ApplicationAccount {
                 admin_username: "fixture".into(),
                 admin_password_hash: format!("$2y$12${}", "A".repeat(53)),
+                google_oidc: None,
                 app_secret: "a".repeat(64),
                 garmin_email: email.into(),
                 garmin_since: "-30d".into(),

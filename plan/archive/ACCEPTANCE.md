@@ -6608,3 +6608,13 @@ The workstation now reads KeePassXC's standard Username field and retains
 compatibility with the legacy key. The live Donbot vault audit checked 39
 entries with zero missing or invalid. Provider fallback and the optional
 secondary account were reported without displaying vault values.
+
+### 2026-12-17 — Dreeve Google admin single sign-on
+
+The pinned Dreeve image served its single sign-on option with synthetic
+Google client settings and an empty native password hash. The real Caddy
+adapter accepted the account-scoped callback configuration. Formatting,
+strict Clippy, workspace all-target tests and Joey Fedora repeat apply
+passed. The signed Donbot VM passed the general fixture checks across
+reboot. Live Google sign-in and the production password cutover require
+the application OAuth client registration and credentials.

@@ -52,6 +52,7 @@ pub struct Instance<'a> {
 pub struct Credentials<'a> {
     pub app_secret: &'a str,
     pub admin_password_hash: &'a str,
+    pub google_oidc: Option<&'a GoogleOidc>,
 }
 
 pub struct GarminAccount<'a> {
@@ -207,6 +208,41 @@ where
     apply_web(system, files, instance, network, credentials)
 }
 
+fn valid_password_hash(hash: &str) -> bool {
+    hash.starts_with("$2")
+        && hash.len() == 60
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"$/.".contains(&byte))
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GoogleOidc {
+    pub client_id: String,
+    pub client_secret: String,
+    pub allowed_email: String,
+}
+
+impl GoogleOidc {
+    pub fn validate(&self) -> Result<(), Error> {
+        if self.client_id.ends_with(".apps.googleusercontent.com")
+            && valid_env(&self.client_id)
+            && !self.client_secret.is_empty()
+            && self
+                .client_secret
+                .bytes()
+                .all(|byte| byte.is_ascii_graphic())
+            && valid_env(&self.allowed_email)
+            && self.allowed_email.matches('@').count() == 1
+        {
+            Ok(())
+        } else {
+            Err(Error::Invalid("Google OIDC settings"))
+        }
+    }
+}
+
 fn apply_web<S, F>(
     system: &S,
     files: &F,
@@ -221,28 +257,44 @@ where
     instance.validate()?;
     if credentials.app_secret.len() < 32
         || !valid_env(credentials.app_secret)
-        || !credentials.admin_password_hash.starts_with("$2")
-        || credentials.admin_password_hash.len() != 60
-        || !credentials
-            .admin_password_hash
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"$/.".contains(&byte))
+        || (credentials.admin_password_hash.is_empty() && credentials.google_oidc.is_none())
+        || (!credentials.admin_password_hash.is_empty()
+            && !valid_password_hash(credentials.admin_password_hash))
     {
         return Err(Error::Invalid("application credentials"));
+    }
+    if let Some(oidc) = credentials.google_oidc {
+        oidc.validate()?;
     }
     files.require_btrfs_subvolume_mount(Path::new("/var/lib/data"), Path::new("/var"), "/data")?;
     let name = instance.slot.container_name();
     let app_secret = format!("{name}-app-secret");
-    let admin_hash = format!("{name}-admin-hash");
     system.ensure_podman_secret(&app_secret, credentials.app_secret)?;
-    system.ensure_podman_secret(&admin_hash, credentials.admin_password_hash)?;
-
+    let mut secrets = vec![(app_secret, "APP_SECRET")];
     let mut environment = instance.identity_environment();
     environment.extend([
         format!("Environment=APP_URL={}", instance.origin),
         format!("Environment=ADMIN_USERNAME={}", instance.admin_username),
         "Environment=IMPORT_MODE=files".into(),
     ]);
+    if credentials.admin_password_hash.is_empty() {
+        environment.push("Environment=ADMIN_PASSWORD_HASH=".into());
+    } else {
+        let admin_hash = format!("{name}-admin-hash");
+        system.ensure_podman_secret(&admin_hash, credentials.admin_password_hash)?;
+        secrets.push((admin_hash, "ADMIN_PASSWORD_HASH"));
+    }
+    if let Some(oidc) = credentials.google_oidc {
+        let client_secret = format!("{name}-oidc-client");
+        system.ensure_podman_secret(&client_secret, &oidc.client_secret)?;
+        secrets.push((client_secret, "OIDC_CLIENT_SECRET"));
+        environment.extend([
+            "Environment=OIDC_ISSUER_URL=https://accounts.google.com".into(),
+            format!("Environment=OIDC_CLIENT_ID={}", oidc.client_id),
+            format!("Environment=OIDC_ALLOWED_USERS={}", oidc.allowed_email),
+        ]);
+    }
+
     for (unit, command) in [
         (name.clone(), None),
         (
@@ -260,10 +312,10 @@ where
                 APP_IMAGE,
                 network,
                 instance.shared_volumes(),
-                vec![
-                    env_secret(&app_secret, "APP_SECRET"),
-                    env_secret(&admin_hash, "ADMIN_PASSWORD_HASH"),
-                ],
+                secrets
+                    .iter()
+                    .map(|(name, variable)| env_secret(name, variable))
+                    .collect(),
                 directives,
             ),
         )?;
@@ -361,6 +413,8 @@ pub const APPLY_UNIT: &str = "skillet-dreeve-apply.service";
 pub struct ApplicationAccount {
     pub admin_username: String,
     pub admin_password_hash: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub google_oidc: Option<GoogleOidc>,
     pub app_secret: String,
     pub garmin_email: String,
     pub garmin_since: String,
@@ -380,7 +434,10 @@ impl Deployment {
     pub fn parse(payload: &str) -> Result<Self, Error> {
         let deployment: Self =
             serde_json::from_str(payload).map_err(|_| Error::Invalid("deployment credential"))?;
-        if deployment.version != 1 {
+        let has_oidc = deployment
+            .accounts()
+            .any(|(_, account)| account.google_oidc.is_some());
+        if !matches!(deployment.version, 1 | 2) || (deployment.version == 2) != has_oidc {
             return Err(Error::Invalid("deployment credential version"));
         }
         Ok(deployment)
@@ -424,6 +481,7 @@ impl ApplicationAccount {
             &Credentials {
                 app_secret: &self.app_secret,
                 admin_password_hash: &self.admin_password_hash,
+                google_oidc: self.google_oidc.as_ref(),
             },
         )?;
         let tokens = instance.volume("garmin-tokens", "/tokens", false);

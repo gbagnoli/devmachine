@@ -28,6 +28,7 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
             &Credentials {
                 app_secret: &"a".repeat(32),
                 admin_password_hash: &format!("$2y$12${}", "A".repeat(53)),
+                google_oidc: None,
             },
             Some(&account),
         )
@@ -78,6 +79,7 @@ fn absent_primary_fails_and_absent_secondary_creates_no_units() {
     let credentials = Credentials {
         app_secret: &"a".repeat(32),
         admin_password_hash: &format!("$2y$12${}", "A".repeat(53)),
+        google_oidc: None,
     };
     let mut instance = Instance {
         slot: Slot::Primary,
@@ -98,4 +100,39 @@ fn absent_primary_fails_and_absent_secondary_creates_no_units() {
     apply(&system, &files, &instance, "fixture", &credentials, None).unwrap();
     apply_enrolled_garmin(&system, &files, &instance, "fixture", "-30d", None).unwrap();
     assert!(files.files.lock().unwrap().is_empty());
+}
+
+#[test]
+fn google_oidc_can_disable_password_without_rendering_client_secret() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    files.record_btrfs_mount(Path::new("/var"), "/dev/test", "/", "btrfs");
+    files.record_btrfs_mount(Path::new("/var/lib/data"), "/dev/test", "/data", "btrfs");
+    let instance = Instance {
+        slot: Slot::Primary,
+        origin: "https://fit.example.invalid",
+        uid: 1234,
+        gid: 1234,
+        admin_username: "admin",
+    };
+    let oidc = GoogleOidc {
+        client_id: "fixture.apps.googleusercontent.com".into(),
+        client_secret: "test-client-secret".into(),
+        allowed_email: "owner@example.invalid".into(),
+    };
+    let mut credentials = Credentials {
+        app_secret: &"a".repeat(32),
+        admin_password_hash: "",
+        google_oidc: None,
+    };
+    assert!(apply_web(&system, &files, &instance, "fixture", &credentials).is_err());
+    credentials.google_oidc = Some(&oidc);
+    apply_web(&system, &files, &instance, "fixture", &credentials).unwrap();
+    let generated = files.files.lock().unwrap();
+    let web = std::str::from_utf8(&generated["/etc/containers/systemd/dreeve-primary.container"])
+        .unwrap();
+    assert!(web.contains("Environment=ADMIN_PASSWORD_HASH=\n"));
+    assert!(web.contains("Environment=OIDC_ALLOWED_USERS=owner@example.invalid"));
+    assert!(web.contains("type=env,target=OIDC_CLIENT_SECRET"));
+    assert!(!web.contains("test-client-secret"));
 }

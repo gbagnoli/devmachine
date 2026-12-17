@@ -40,3 +40,13 @@ Garmin passwords are used for enrollment. Background sync uses the saved
 session only after explicit enrollment. The native backup timer operates
 within each dashboard and the primary Garmin import defaults to 30 days. Protect the session files as credentials and keep them outside the
 application backup scope.
+
+## Admin single sign-on
+
+Each instance can use Google OIDC for its admin session. The proxy keeps
+checking the selected account on every request, including the exact OIDC
+callback. The application allows only the instance owner's verified Google
+email. The encrypted application credential is version 2 when it carries
+OIDC configuration. Its client secret is passed as a Podman secret.
+Password login stays available until the operator explicitly switches the
+instance to OIDC-only after testing sign-in.
