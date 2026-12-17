@@ -352,7 +352,7 @@ where
 #[cfg(test)]
 mod tests;
 
-pub const CREDENTIAL: &str = "dreeve-application";
+pub const CREDENTIAL: &str = "dreeve_application";
 pub const APPLY_UNIT: &str = "skillet-dreeve-apply.service";
 
 #[derive(serde::Deserialize, serde::Serialize)]
