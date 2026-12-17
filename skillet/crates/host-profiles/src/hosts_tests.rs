@@ -2213,6 +2213,7 @@ fn donbot_dreeve_apply_starts_web_and_backup_before_garmin_enrollment() {
         )
         .unwrap(),
     );
+    assert!(super::dreeve_dashboard_link(&sites).unwrap().is_none());
     let sites = sites
         .with_dreeve(skillet_caddy::dreeve::Policy {
             primary: skillet_caddy::dreeve::Identity {
@@ -2223,6 +2224,7 @@ fn donbot_dreeve_apply_starts_web_and_backup_before_garmin_enrollment() {
             publish_short_alias: false,
         })
         .unwrap();
+    assert_dreeve_dashboard_links(&profile, &sites);
     let mut credentials = CredentialInputs::default();
     credentials.insert(
         super::CADDY_SITES_CREDENTIAL,
@@ -2281,4 +2283,18 @@ fn donbot_dreeve_apply_starts_web_and_backup_before_garmin_enrollment() {
             .unwrap();
     assert!(connector.contains("Environment=SINCE=-30d"));
     assert!(!connector.contains(email));
+}
+
+fn assert_dreeve_dashboard_links(profile: &HostProfile, sites: &skillet_caddy::CaddySites) {
+    for (published, hostname) in [
+        (false, "dreever.donbot.ui.example.invalid"),
+        (true, "fit.example.invalid"),
+    ] {
+        let mut sites = sites.clone();
+        sites.dreeve.as_mut().unwrap().publish_short_alias = published;
+        let links = super::dashboard_links(profile, &sites).unwrap();
+        let card = links.iter().find(|link| link.name == "Dreeve").unwrap();
+        assert_eq!(card.group, skillet_homer::APPLICATIONS);
+        assert_eq!(card.hostname, hostname);
+    }
 }

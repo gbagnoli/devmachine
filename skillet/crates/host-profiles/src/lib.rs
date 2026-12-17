@@ -1220,27 +1220,59 @@ fn dashboard_links(
             });
         }
     }
-    if sites.google_oauth.is_some() {
-        let inventory = skillet_caddy::dual_access::DnsInventory::from_sites(
-            sites,
-            profile.dual_access_services,
-        )?;
-        if let Some((alias, _)) = inventory.homeassistant_names(sites)? {
-            links.push(skillet_homer::Link {
-                group: profile.dashboard_group("Home Assistant"),
-                name: "Home Assistant".into(),
-                hostname: alias,
-                path: None,
-                endpoint: None,
-                service_type: None,
-                icon: None,
-                logo: Some("assets/custom/homeassistant.svg"),
-                api_version: None,
-                api_key: None,
-            });
-        }
-    }
+    links.extend(homeassistant_dashboard_link(profile, sites)?);
+    links.extend(dreeve_dashboard_link(sites)?);
     Ok(links)
+}
+
+fn homeassistant_dashboard_link(
+    profile: &HostProfile,
+    sites: &skillet_caddy::CaddySites,
+) -> Result<Option<skillet_homer::Link>, skillet_caddy::CaddyError> {
+    if sites.google_oauth.is_none() {
+        return Ok(None);
+    }
+    let inventory =
+        skillet_caddy::dual_access::DnsInventory::from_sites(sites, profile.dual_access_services)?;
+    Ok(inventory
+        .homeassistant_names(sites)?
+        .map(|(alias, _)| skillet_homer::Link {
+            group: profile.dashboard_group("Home Assistant"),
+            name: "Home Assistant".into(),
+            hostname: alias,
+            path: None,
+            endpoint: None,
+            service_type: None,
+            icon: None,
+            logo: Some("assets/custom/homeassistant.svg"),
+            api_version: None,
+            api_key: None,
+        }))
+}
+
+fn dreeve_dashboard_link(
+    sites: &skillet_caddy::CaddySites,
+) -> Result<Option<skillet_homer::Link>, skillet_caddy::CaddyError> {
+    let Some(policy) = &sites.dreeve else {
+        return Ok(None);
+    };
+    let names = policy.names(sites)?;
+    Ok(Some(skillet_homer::Link {
+        group: skillet_homer::APPLICATIONS,
+        name: "Dreeve".into(),
+        hostname: if policy.publish_short_alias {
+            names.alias
+        } else {
+            names.entry
+        },
+        path: None,
+        endpoint: None,
+        service_type: None,
+        icon: Some("fas fa-running"),
+        logo: None,
+        api_version: None,
+        api_key: None,
+    }))
 }
 
 fn apply_filebrowser(
