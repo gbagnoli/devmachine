@@ -420,8 +420,12 @@ fn deliver_caddy_from_vault(
         .is_some();
     let (google_oauth, dual_access_public_addresses) =
         google_ui_inputs(&args.hostname, policy.vault_name(), vault)?;
-    let dreeve =
-        skillet_workstation::dreeve_provisioning::configured(&args.hostname, policy, vault)?;
+    let dreeve = skillet_workstation::dreeve_provisioning::configured(
+        &args.hostname,
+        policy,
+        vault,
+        google_oauth.as_ref(),
+    )?;
     let tenant = magiusstaff_oauth(&args.hostname, policy.vault_name(), vault)?;
     let cloudflare = skillet_workstation::cloudflare::Cloudflare::new();
     let mut token_store =

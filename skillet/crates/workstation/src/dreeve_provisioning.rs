@@ -4,7 +4,10 @@ use crate::{
     provisioning_policy::{Environment, ProvisioningPolicy},
     vault::Vault,
 };
-use skillet_caddy::dreeve::{Identity, Policy};
+use skillet_caddy::{
+    dreeve::{Identity, Policy},
+    dual_access::GoogleCredentials,
+};
 use skillet_dreeve::{ApplicationAccount, Deployment, GoogleOidc, Slot};
 
 pub struct Inputs {
@@ -16,6 +19,7 @@ pub fn configured(
     host: &str,
     policy: ProvisioningPolicy,
     vault: &Vault,
+    google: Option<&GoogleCredentials>,
 ) -> Result<Option<Inputs>, CredentialDeliveryError> {
     (policy.environment() == Environment::Production
         && skillet_hosts::profile_for_name(host)
@@ -23,16 +27,23 @@ pub fn configured(
         && vault
             .entry_paths()
             .contains(&"skillet/dreeve/application/primary".into()))
-    .then(|| load(vault))
+    .then(|| {
+        let google = google.ok_or_else(|| {
+            CredentialDeliveryError::Invalid(
+                "Dreeve requires the existing host Google OAuth entry".into(),
+            )
+        })?;
+        load(vault, google.oidc_client())
+    })
     .transpose()
 }
 
-fn load(vault: &Vault) -> Result<Inputs, CredentialDeliveryError> {
+fn load(vault: &Vault, google_client: (&str, &str)) -> Result<Inputs, CredentialDeliveryError> {
     let paths = vault.entry_paths();
-    let (primary, primary_application) = load_account(vault, Slot::Primary)?;
+    let (primary, primary_application) = load_account(vault, Slot::Primary, google_client)?;
     let secondary = paths
         .contains(&Slot::Secondary.garmin_entry().to_string())
-        .then(|| load_account(vault, Slot::Secondary))
+        .then(|| load_account(vault, Slot::Secondary, google_client))
         .transpose()?;
     let (secondary, secondary_application) = secondary.unzip();
     let publish_short_alias = match vault
@@ -55,19 +66,10 @@ fn load(vault: &Vault) -> Result<Inputs, CredentialDeliveryError> {
     policy
         .validate()
         .map_err(|error| CredentialDeliveryError::Invalid(error.to_string()))?;
-    let version = if primary_application.google_oidc.is_some()
-        || secondary_application
-            .as_ref()
-            .is_some_and(|account| account.google_oidc.is_some())
-    {
-        2
-    } else {
-        1
-    };
     Ok(Inputs {
         policy,
         deployment: Deployment {
-            version,
+            version: 2,
             primary: primary_application,
             secondary: secondary_application,
         },
@@ -77,6 +79,7 @@ fn load(vault: &Vault) -> Result<Inputs, CredentialDeliveryError> {
 fn load_account(
     vault: &Vault,
     slot: Slot,
+    (client_id, client_secret): (&str, &str),
 ) -> Result<(Identity, ApplicationAccount), CredentialDeliveryError> {
     let field = |path: &str, name: &str| {
         vault
@@ -103,20 +106,27 @@ fn load_account(
             .get_field(&path, "tailscale-login")?
             .unwrap_or_else(|| email.clone()),
     };
-    let google_oidc = google_oidc(vault, &path, &identity.google)?;
+    let google_oidc = GoogleOidc {
+        client_id: client_id.into(),
+        client_secret: client_secret.into(),
+        allowed_email: identity.google.clone(),
+    };
+    google_oidc
+        .validate()
+        .map_err(|error| CredentialDeliveryError::Invalid(format!("{path}: {error}")))?;
     let admin_password_hash = match vault.get_field(&path, "oidc-only")?.as_deref() {
         None | Some("no") => field(&path, "Password")?,
-        Some("yes") if google_oidc.is_some() => String::new(),
+        Some("yes") => String::new(),
         _ => {
             return Err(CredentialDeliveryError::Invalid(format!(
-                "{path}: oidc-only needs Google OIDC and must be yes or no"
+                "{path}: oidc-only must be yes or no"
             )))
         }
     };
     let application = ApplicationAccount {
         admin_username: field(&path, "Username")?,
         admin_password_hash,
-        google_oidc,
+        google_oidc: Some(google_oidc),
         app_secret: field(&path, "app-secret")?,
         garmin_email: email,
         garmin_since: vault
@@ -124,29 +134,4 @@ fn load_account(
             .unwrap_or_else(|| if slot == Slot::Primary { "-30d" } else { "now" }.into()),
     };
     Ok((identity, application))
-}
-
-fn google_oidc(
-    vault: &Vault,
-    path: &str,
-    email: &str,
-) -> Result<Option<GoogleOidc>, CredentialDeliveryError> {
-    let client = vault.get_field(path, "oidc-client-id")?;
-    let secret = vault.get_field(path, "oidc-client-secret")?;
-    match (client, secret) {
-        (None, None) => Ok(None),
-        (Some(client_id), Some(client_secret)) => {
-            let oidc = GoogleOidc {
-                client_id,
-                client_secret,
-                allowed_email: email.into(),
-            };
-            oidc.validate()
-                .map_err(|error| CredentialDeliveryError::Invalid(format!("{path}: {error}")))?;
-            Ok(Some(oidc))
-        }
-        _ => Err(CredentialDeliveryError::Invalid(format!(
-            "{path} requires both oidc-client-id and oidc-client-secret"
-        ))),
-    }
 }

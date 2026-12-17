@@ -46,11 +46,12 @@ Dreeve's native restore command before using an archive for recovery.
 
 ## Google admin sign-in
 
-Create a Google OAuth Web application and register the URL of each enabled
-account dashboard with `/admin/login/oidc/callback` appended. In each
-application vault entry, put the Google client ID in `oidc-client-id` and
-the client secret in `oidc-client-secret`. Dreeve allows only the Google
-identity already selected for that account by the proxy.
+Add the URL of each enabled account dashboard with
+`/admin/login/oidc/callback` appended to the existing host Google OAuth
+client's authorized redirect URIs. Keep the existing proxy callback
+registered. Skillet reuses the client ID and secret from the host Google
+OAuth entry. Dreeve allows only the Google identity already selected for
+that account by the proxy.
 
 Apply Donbot and test **Sign in with single sign-on** on each dashboard.
 After successful sign-in, set `oidc-only` to `yes` for that account and

@@ -372,6 +372,10 @@ pub struct GoogleCredentials {
 }
 
 impl GoogleCredentials {
+    pub fn oidc_client(&self) -> (&str, &str) {
+        (&self.client_id, &self.client_secret)
+    }
+
     pub fn parse(payload: &str) -> Result<Self, CaddyError> {
         let credentials: Self =
             serde_json::from_str(payload).map_err(|_| google_credentials_error())?;

@@ -47,6 +47,8 @@ Each instance can use Google OIDC for its admin session. The proxy keeps
 checking the selected account on every request, including the exact OIDC
 callback. The application allows only the instance owner's verified Google
 email. The encrypted application credential is version 2 when it carries
-OIDC configuration. Its client secret is passed as a Podman secret.
+OIDC configuration. It reuses the host Google OAuth client ID and secret.
+The proxy and Dreeve have separate callbacks and sessions. The client secret
+is passed as a Podman secret.
 Password login stays available until the operator explicitly switches the
 instance to OIDC-only after testing sign-in.
