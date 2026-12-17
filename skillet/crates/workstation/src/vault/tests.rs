@@ -229,11 +229,13 @@ fn exact_field_lookup_supports_standard_protected_and_custom_fields() {
     let mut entry = group.add_entry();
     entry.set_unprotected("Title", "smtp");
     entry.set_protected("UserName", "fixture-user");
+    entry.set_protected("Username", "stale-legacy-user");
     entry.set_protected("Password", "fixture-password");
     entry.set_unprotected("host", "smtp.example.com");
     entry.set_protected("tls", "starttls");
     for (field, expected) in [
         ("UserName", "fixture-user"),
+        ("Username", "fixture-user"),
         ("Password", "fixture-password"),
         ("host", "smtp.example.com"),
         ("tls", "starttls"),
@@ -251,6 +253,16 @@ fn exact_field_lookup_supports_standard_protected_and_custom_fields() {
     assert!(super::lookup_field(&db, "skillet/missing", "Password")
         .unwrap()
         .is_none());
+    let mut legacy_root = db.root_mut();
+    let mut group = legacy_root.add_group();
+    group.name = "legacy".into();
+    let mut entry = group.add_entry();
+    entry.set_unprotected("Title", "application");
+    entry.set_protected("Username", "legacy-user");
+    assert_eq!(
+        super::lookup_field(&db, "legacy/application", "Username").unwrap(),
+        Some("legacy-user".into())
+    );
     let mut root = db.root_mut();
     let mut group = root.add_group();
     group.name = "skillet".into();

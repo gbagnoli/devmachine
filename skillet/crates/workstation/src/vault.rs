@@ -136,6 +136,11 @@ impl Vault {
             .database
             .entry_mut(id)
             .ok_or_else(|| VaultError::Invalid("vault entry disappeared".into()))?;
+        let field = if field == "Username" {
+            keepass::db::fields::USERNAME
+        } else {
+            field
+        };
         entry.set_protected(field, value);
         Ok(())
     }
@@ -449,7 +454,15 @@ fn lookup_field(
     path: &str,
     field: &str,
 ) -> Result<Option<String>, VaultError> {
-    Ok(find_entry(database, path)?.and_then(|entry| entry.get(field).map(str::to_owned)))
+    Ok(find_entry(database, path)?.and_then(|entry| {
+        let value = match field {
+            "Username" | keepass::db::fields::USERNAME => {
+                entry.get_username().or_else(|| entry.get("Username"))
+            }
+            _ => entry.get(field),
+        };
+        value.map(str::to_owned)
+    }))
 }
 
 fn find_entry<'a>(

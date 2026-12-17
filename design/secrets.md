@@ -22,6 +22,9 @@ entries declare required standard/custom fields and validators. Ordinary clear
 policy stays in [source templates](configuration-templates.md), with private leaves
 resolved at the workstation boundary.
 
+The Username label resolves to the standard KDBX `UserName` field. Reads
+fall back to the legacy `Username` key when the standard field is absent.
+
 Use-or-create applies only to fresh state. A missing entry beside an existing
 host secret requires recovery, not invention of a replacement. Atomic KDBX writes
 verify encrypted readback, detect concurrent modification and preserve unrelated

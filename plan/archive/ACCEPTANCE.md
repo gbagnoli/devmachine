@@ -6603,3 +6603,8 @@ archive remained present. A peer on the private bridge resolved and reached
 `dreeve-primary:8080`. The general host smoke remains unverified. The guest
 reported an unrelated failed Plex apply unit. Production activation and
 live provider sign-in and Garmin sync remain open.
+
+The workstation now reads KeePassXC's standard Username field and retains
+compatibility with the legacy key. The live Donbot vault audit checked 39
+entries with zero missing or invalid. Provider fallback and the optional
+secondary account were reported without displaying vault values.
