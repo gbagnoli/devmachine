@@ -6589,3 +6589,17 @@ backup units converge before Garmin enrollment, the connector is gated by
 its enrollment receipt, and an absent secondary creates no units. Two
 isolated native Dreeve containers each imported one distinct synthetic GPX,
 and each SQLite database contained only its own activity.
+
+### 2026-12-17 — Signed Donbot VM Dreeve runtime
+
+The owned `donbot-dreeve-smoke` VM ran the signed Donbot image with SELinux
+enforcing. Its disposable disk was grown to 30 GiB after the image pull
+filled the original filesystem. The real credential installer accepted
+`dreeve_application` and the captured Skillet binary applied the synthetic
+primary account. The web and daemon started, and the backup unit wrote a
+native archive. A changed boot ID verified a reboot. Without a fresh apply,
+the web and daemon started, HTTP responded, the timer was active and the
+archive remained present. A peer on the private bridge resolved and reached
+`dreeve-primary:8080`. The general host smoke remains unverified. The guest
+reported an unrelated failed Plex apply unit. Production activation and
+live provider sign-in and Garmin sync remain open.
