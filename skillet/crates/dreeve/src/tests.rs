@@ -58,6 +58,9 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
             assert!(!service.contains("PublishPort="));
             assert!(!service.contains("GARMIN_"));
         }
+        assert!(app.contains(&format!("ContainerName={name}\n")));
+        assert!(daemon.contains(&format!("ContainerName={name}-daemon\n")));
+        assert!(garmin.contains(&format!("ContainerName={name}-garmin\n")));
         assert!(daemon.contains("Exec=bin/console app:daemon:run"));
         assert!(garmin.contains(&format!("Volume={root}/watch:/watch:z")));
         assert!(garmin.contains(&format!("Volume={root}/garmin-tokens:/tokens:Z")));

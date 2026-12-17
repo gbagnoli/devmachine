@@ -157,8 +157,9 @@ fn container(
     network: &str,
     volumes: Vec<Volume>,
     secrets: Vec<QuadletSecret>,
-    environment: Vec<String>,
+    mut environment: Vec<String>,
 ) -> PodmanConfig {
+    environment.push(format!("ContainerName={name}"));
     PodmanConfig {
         name,
         image: image.into(),
