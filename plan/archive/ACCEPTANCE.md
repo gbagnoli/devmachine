@@ -6629,3 +6629,12 @@ hybrid signature type. BlueBuild validated the common, Roberto and Joey
 Pi 5 recipes. Formatting, strict workspace Clippy, all-target workspace
 tests and Joey Fedora repeat apply passed. Fleet image build, reboot and
 live negotiation with updated packages remain unverified.
+
+### 2026-12-18 — Initial OS hardening slice
+
+Explicit kernel restrictions and systemd coredump suppression are implemented in
+Skillet and ucore-images 8aa6612. Formatting, strict workspace Clippy and all-target
+workspace tests passed. BlueBuild validated the common, Roberto and Pi 5 recipe
+expansion. Physical activation and compatibility with Datadog and containers under
+the stricter live sysctls remain unverified. Remaining implementation is tracked
+in plan/HOST-HARDENING.md.

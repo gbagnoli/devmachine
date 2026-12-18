@@ -6,6 +6,13 @@ it, keeping forwarded traffic and session data out of a shared compression
 context. Hybrid key exchange remains mandatory. Updating the OpenSSH package
 does not rotate host keys or change authorized user keys.
 
+Skillet explicitly converges kernel pointer and diagnostic restrictions, disabled
+unprivileged BPF, ptrace scope and protected filesystem links/FIFOs/regular files.
+Systemd coredump handling is disabled with both Storage=none and ProcessSizeMax=0
+to avoid storing process memory containing credentials. Crash metadata remains
+available. Remaining host hardening is tracked in
+[the active plan](../plan/HOST-HARDENING.md).
+
 Production provisioning temporarily uses uCore's passwordless sudo-group policy.
 Finalization is an explicit operator step after service and credential provisioning,
 not part of base apply or a boot-triggered expiry service. A provisioning-complete

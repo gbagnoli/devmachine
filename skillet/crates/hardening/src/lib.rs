@@ -27,7 +27,7 @@ where
     apply_sysctl_hardening(system, files)?;
 
     // 2. Include 'os-hardening'
-    apply_os_hardening(system);
+    apply_os_hardening(files)?;
 
     // Common setup for SSH
     let ssh_dir = Path::new("/etc/ssh");
@@ -108,8 +108,20 @@ where
     Ok(())
 }
 
-fn apply_os_hardening<S: ServiceResource + ?Sized>(_system: &S) {
-    info!("(Placeholder) Applying os-hardening");
+fn apply_os_hardening<F: FileMutationResource + ?Sized>(files: &F) -> Result<(), HardeningError> {
+    let owner = Ownership::named(Some("root"), Some("root"));
+    files.ensure_directory(
+        Path::new("/etc/systemd/coredump.conf.d"),
+        Some(0o755),
+        &owner,
+    )?;
+    files.ensure_file(
+        Path::new("/etc/systemd/coredump.conf.d/99-skillet-hardening.conf"),
+        b"[Coredump]\nStorage=none\nProcessSizeMax=0\n",
+        Some(0o644),
+        &owner,
+    )?;
+    Ok(())
 }
 
 fn apply_ssh_hardening_server<S, F>(system: &S, files: &F) -> Result<(), HardeningError>
