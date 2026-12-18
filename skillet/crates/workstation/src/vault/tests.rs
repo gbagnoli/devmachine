@@ -258,6 +258,7 @@ fn exact_field_lookup_supports_standard_protected_and_custom_fields() {
     group.name = "legacy".into();
     let mut entry = group.add_entry();
     entry.set_unprotected("Title", "application");
+    entry.set_protected("UserName", "");
     entry.set_protected("Username", "legacy-user");
     assert_eq!(
         super::lookup_field(&db, "legacy/application", "Username").unwrap(),

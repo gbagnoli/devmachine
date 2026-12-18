@@ -456,9 +456,11 @@ fn lookup_field(
 ) -> Result<Option<String>, VaultError> {
     Ok(find_entry(database, path)?.and_then(|entry| {
         let value = match field {
-            "Username" | keepass::db::fields::USERNAME => {
-                entry.get_username().or_else(|| entry.get("Username"))
-            }
+            "Username" | keepass::db::fields::USERNAME => entry
+                .get_username()
+                .filter(|value| !value.is_empty())
+                .or_else(|| entry.get("Username"))
+                .or_else(|| entry.get_username()),
             _ => entry.get(field),
         };
         value.map(str::to_owned)

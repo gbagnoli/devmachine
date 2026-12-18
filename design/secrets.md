@@ -23,7 +23,7 @@ policy stays in [source templates](configuration-templates.md), with private lea
 resolved at the workstation boundary.
 
 The Username label resolves to the standard KDBX `UserName` field. Reads
-fall back to the legacy `Username` key when the standard field is absent.
+fall back to the legacy `Username` key when the standard field is absent or empty.
 
 Use-or-create applies only to fresh state. A missing entry beside an existing
 host secret requires recovery, not invention of a replacement. Atomic KDBX writes
