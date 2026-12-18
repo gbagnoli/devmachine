@@ -18,18 +18,19 @@ The UI and its backup timer can start before Garmin enrollment. Set
 `since` in the Garmin entry before the first sync. The primary default is
 `-30d`. The connector stores its first cutoff in its ledger.
 
-On Donbot, enroll interactively with the pinned connector digest
-(`GARMIN_IMAGE` in [the crate](src/lib.rs)) and the intended account's
-directory under `/var/lib/data/dreeve`. Mount its `garmin-tokens` directory
-at `/tokens` with private SELinux relabeling (`:Z`). Set `PUID` and `PGID`
-to the profile's data identity, and supply `GARMIN_EMAIL_FILE` and
-`GARMIN_PASSWORD_FILE` through temporary Podman file secrets. Run the
-connector's `login` command with a TTY. Remove the temporary Podman secrets
-after it exits.
+Copy [garmin-login.sh](scripts/garmin-login.sh) to the host and run it
+in an interactive terminal after applying the selected dashboard:
 
-After successful login, put the Garmin email without a newline in
-`garmin-tokens/skillet-enrolled` as a root-owned regular file with mode
-0600, then apply Donbot again. The connector starts from the saved session.
+```bash
+bash garmin-login.sh primary
+```
+
+The script prompts for the Garmin email and password, runs the pinned
+connector login and accepts its MFA prompts. It derives ownership from the
+applied account's token directory. Temporary Podman secrets are removed on
+exit. A successful login writes the enrollment receipt. Reapply the host
+from the workstation to start background sync.
+
 On re-enrollment, stop the slot's connector before writing tokens and
 retain its `garmin-state` ledger. Check the connector's `status` command and
 the account's activity import page before considering sync live.
