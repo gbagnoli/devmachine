@@ -67,6 +67,8 @@ fn test_hardening_applies_ssh_server() {
         String::from_utf8(files_map.get("/etc/ssh/sshd_config").unwrap().clone()).unwrap();
     assert!(content.contains("PermitRootLogin without-password"));
     assert!(content.contains("Ciphers chacha20-poly1305@openssh.com"));
+    assert!(content.lines().any(|line| line == "Protocol 2"));
+    assert!(content.lines().any(|line| line == "Compression no"));
 
     assert_eq!(
         system
@@ -92,4 +94,7 @@ fn test_hardening_applies_ssh_client() {
 
     let content = String::from_utf8(files_map.get("/etc/ssh/ssh_config").unwrap().clone()).unwrap();
     assert!(content.contains("StrictHostKeyChecking ask"));
+    for directive in ["Protocol 2", "UseRoaming no", "Compression no"] {
+        assert!(content.lines().any(|line| line == directive), "{directive}");
+    }
 }

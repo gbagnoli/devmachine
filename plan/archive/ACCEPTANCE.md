@@ -6618,3 +6618,14 @@ strict Clippy, workspace all-target tests and Joey Fedora repeat apply
 passed. The signed Donbot VM passed the general fixture checks across
 reboot. Live Google sign-in and the production password cutover require
 the application OAuth client registration and credentials.
+
+### 2026-12-18 — SSH compression and image package minimum
+
+Skillet and ucore-images de70e39 SSH templates matched byte for byte.
+OpenSSH 10.5p1 locally and 10.6p1 in a disposable Fedora 45 container
+reported compression disabled for both client and server. DNF installed
+all three requested packages and the updated client listed the stable
+hybrid signature type. BlueBuild validated the common, Roberto and Joey
+Pi 5 recipes. Formatting, strict workspace Clippy, all-target workspace
+tests and Joey Fedora repeat apply passed. Fleet image build, reboot and
+live negotiation with updated packages remain unverified.

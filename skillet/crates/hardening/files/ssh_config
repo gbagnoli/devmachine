@@ -69,8 +69,7 @@ PermitLocalCommand no
 # Misc. configuration
 # ===================
 
-# Enable compression. More pressure on the CPU, less on the network.
-Compression yes
+Compression no
 
 #EscapeChar ~
 #VisualHostKey yes

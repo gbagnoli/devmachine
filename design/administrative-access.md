@@ -1,5 +1,11 @@
 # Administrative access lifecycle
 
+The shared uCore image and Skillet use matching SSH defaults. The client
+disables compression and the server refuses it even when a client requests
+it, keeping forwarded traffic and session data out of a shared compression
+context. Hybrid key exchange remains mandatory. Updating the OpenSSH package
+does not rotate host keys or change authorized user keys.
+
 Production provisioning temporarily uses uCore's passwordless sudo-group policy.
 Finalization is an explicit operator step after service and credential provisioning,
 not part of base apply or a boot-triggered expiry service. A provisioning-complete
