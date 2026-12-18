@@ -36,7 +36,10 @@ connectors initiate outbound sync and have no browser ingress.
 
 Hostnames derive from environment configuration. Identity mappings and
 credentials are delivered through the vault and encrypted guest credentials.
-Garmin passwords are used for enrollment. Background sync uses the saved
+Garmin credentials are supplied interactively by the enrollment script.
+The root-owned enrollment receipt supplies the connector email. Retained
+vault Username and Password fields are optional. Missing enrollment emits
+a warning during host apply. Background sync uses the saved
 session only after explicit enrollment. The native backup timer operates
 within each dashboard and the primary Garmin import defaults to 30 days. Protect the session files as credentials and keep them outside the
 application backup scope.

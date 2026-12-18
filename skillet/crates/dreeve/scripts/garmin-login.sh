@@ -17,7 +17,7 @@ root="/var/lib/data/dreeve/$slot"
 tokens="$root/garmin-tokens"
 unit="dreeve-$slot-garmin.service"
 web="dreeve-$slot"
-image='ghcr.io/dreeveapp/dreeve-garmin-connector@sha256:d0da6b23995e48ccf9efaeeb22b6591f4ab7f870e75f756cd26037037dabf9e6'
+image='ghcr.io/dreeveapp/dreeve-garmin-connector:latest'
 
 # Existing application state supplies the actual selected storage identity.
 sudo test -d "$tokens"
@@ -34,7 +34,7 @@ if sudo systemctl is-active --quiet "$unit"; then
     exit 1
 fi
 
-read -r -p 'Garmin email (same as KeePass Username): ' garmin_email
+read -r -p 'Garmin email: ' garmin_email
 if [[ ! "$garmin_email" =~ ^[^[:space:]@]+@[^[:space:]@]+$ ]]; then
     printf 'Enter a complete email address.\n' >&2
     exit 1

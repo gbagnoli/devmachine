@@ -572,13 +572,13 @@ fn idrac_recovery_audit_checks_only_the_production_caller() {
 }
 
 #[test]
-fn explicit_donbot_vault_check_requires_primary_and_reports_optional_absence() {
+fn explicit_donbot_vault_check_accepts_script_enrollment_and_reports_optional_absence() {
     let profiles = [skillet_hosts::profile_for_name("donbot").unwrap()];
     let policy = ProvisioningPolicy::new(Environment::Production);
     let primary = "skillet/dreeve/garmin/primary";
     let secondary = "skillet/dreeve/garmin/secondary";
     let empty = check_vault(&profiles, policy, &[], &|_, _| Ok(None)).unwrap();
-    assert!(empty.missing.iter().any(|issue| issue.path == primary));
+    assert!(empty.missing.iter().all(|issue| issue.path != primary));
     assert_eq!(empty.optional_absent, [secondary]);
     assert!(empty.missing.iter().all(|issue| issue.path != secondary));
 
@@ -604,6 +604,6 @@ fn explicit_donbot_vault_check_requires_primary_and_reports_optional_absence() {
         .contains(&primary.into()));
 
     let apply = check_with_entries(&profiles, policy, &[], &|_, _| Ok(None)).unwrap();
-    assert!(apply.missing.iter().any(|issue| issue.path == primary));
+    assert!(apply.missing.iter().all(|issue| issue.path != primary));
     assert_eq!(apply.optional_absent, Vec::<String>::new());
 }

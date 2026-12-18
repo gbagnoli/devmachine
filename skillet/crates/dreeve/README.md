@@ -25,7 +25,7 @@ in an interactive terminal after applying the selected dashboard:
 bash garmin-login.sh primary
 ```
 
-The script prompts for the Garmin email and password, runs the pinned
+The script prompts for the Garmin email and password, runs the tagged
 connector login and accepts its MFA prompts. It derives ownership from the
 applied account's token directory. Temporary Podman secrets are removed on
 exit. A successful login writes the enrollment receipt. Reapply the host
@@ -59,3 +59,9 @@ After successful sign-in, set `oidc-only` to `yes` for that account and
 apply again to disable its native password login. Keep the existing hash in
 KeePass so clearing that flag can restore password login if needed.
 [Dreeve single sign-on](https://docs.dreeve.app/integrations/single-sign-on/)
+
+Garmin Username and Password are optional retained vault fields. Enrollment
+prompts for both and records the account email locally. Set the application
+entry’s `google-login` when no retained Garmin Username is available. Host
+apply warns when enrollment is missing and starts the connector after the
+script has completed and the host is reapplied.

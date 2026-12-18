@@ -556,7 +556,7 @@ pub fn check_vault(
                 for field in ["google-login", "tailscale-login"] {
                     if lookup(&application, field)?.is_none() {
                         report.notices.push(format!(
-                            "{application} has no {field}. Using Garmin Username."
+                            "{application} has no {field}. Provider login uses the configured fallback; google-login is required if Garmin Username is absent."
                         ));
                     }
                 }

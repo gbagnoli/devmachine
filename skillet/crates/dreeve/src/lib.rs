@@ -491,9 +491,17 @@ impl ApplicationAccount {
             &tokens.host_ownership.unwrap_or_default(),
         )?;
         let receipt = format!("{}/garmin-tokens/skillet-enrolled", instance.root());
-        if files.read_regular_file(Path::new(&receipt))?.as_deref()
-            == Some(self.garmin_email.as_bytes())
-        {
+        let enrolled = files.read_regular_file(Path::new(&receipt))?;
+        let email = enrolled
+            .as_deref()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .filter(|email| valid_env(email) && email.matches('@').count() == 1);
+        if let Some(email) = email {
+            if !self.garmin_email.is_empty() && self.garmin_email != email {
+                return Err(Error::Invalid(
+                    "Garmin enrollment account differs from configured account",
+                ));
+            }
             let egress = skillet_podman::isolated_network(&format!("{network}-garmin"));
             skillet_podman::ensure_network(system, files, &egress)?;
             apply_garmin(
@@ -502,8 +510,10 @@ impl ApplicationAccount {
                 &instance,
                 &egress.unit_name,
                 &self.garmin_since,
-                &self.garmin_email,
+                email,
             )?;
+        } else {
+            tracing::warn!("Garmin enrollment missing or invalid for {}. Run garmin-login.sh {} on this host, then reapply to start sync.", slot.name(), slot.name());
         }
         apply_backup(system, files, slot, identity)
     }

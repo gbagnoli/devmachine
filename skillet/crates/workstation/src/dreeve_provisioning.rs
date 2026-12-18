@@ -90,21 +90,23 @@ fn load_account(
             })
     };
     let garmin = slot.garmin_entry();
-    let email = field(garmin, "Username")?;
-    if !skillet_smtp::valid_sender(&email) {
-        return Err(CredentialDeliveryError::Invalid(format!(
-            "KeePassXC entry {garmin} requires a valid Garmin email"
-        )));
-    }
-    field(garmin, "Password")?;
     let path = format!("skillet/dreeve/application/{}", slot.name());
+    let retained_email = vault
+        .get_field(garmin, "Username")?
+        .filter(|value| !value.trim().is_empty());
+    let google = vault
+        .get_field(&path, "google-login")?
+        .or_else(|| retained_email.clone())
+        .ok_or_else(|| {
+            CredentialDeliveryError::Invalid(format!(
+                "{path} requires google-login when the optional Garmin Username is absent"
+            ))
+        })?;
     let identity = Identity {
-        google: vault
-            .get_field(&path, "google-login")?
-            .unwrap_or_else(|| email.clone()),
         tailnet: vault
             .get_field(&path, "tailscale-login")?
-            .unwrap_or_else(|| email.clone()),
+            .unwrap_or_else(|| google.clone()),
+        google,
     };
     let google_oidc = GoogleOidc {
         client_id: client_id.into(),
@@ -128,7 +130,7 @@ fn load_account(
         admin_password_hash,
         google_oidc: Some(google_oidc),
         app_secret: field(&path, "app-secret")?,
-        garmin_email: email,
+        garmin_email: retained_email.unwrap_or_default(),
         garmin_since: vault
             .get_field(garmin, "since")?
             .unwrap_or_else(|| if slot == Slot::Primary { "-30d" } else { "now" }.into()),
