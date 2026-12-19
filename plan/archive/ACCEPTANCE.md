@@ -6663,3 +6663,22 @@ verified archive inventory, executable modes and normalized ownership/timestamps
 All ten release metadata tests passed. Real OIDC attestation issuance and GitHub
 release attachment require a release event and remain unverified. Host polling,
 activation and the VM failure matrix remain in SKILLET-SELF-UPDATE.md.
+
+### 2026-12-19 — Release verification and shared staging failure acceptance
+
+The release verifier restricts stable patch channels and checks archive provenance
+with gh against repository, workflow, tag and commit before executing candidates.
+Private staging and bounded download/subprocess output are implemented. Positive
+verification against an actual newly published Skillet release is unverified.
+Prebuilt release pairs now enter the existing deployment staging owner.
+
+The ownership-checked release_update_acceptance fixture ran on the retained
+clamps/ui-relay-boot disposable VM through native libvirt. Live-lock contention
+was refused, a completed owner released its lock for reuse, a failed real systemd
+oneshot preserved the selected pair, and its temporary ExecStart override was
+removed. The fixture removed its unit and executable. This does not establish
+power-loss recovery, automatic activation, rollback or image takeover.
+
+Formatting, strict workspace Clippy, workspace all-target tests and Joey Fedora
+repeat apply passed. The first workspace run timed out in the nested Cargo
+freshness test during a competing fixture build; the isolated rerun passed.

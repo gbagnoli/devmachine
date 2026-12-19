@@ -43,3 +43,5 @@ pub mod credential_cache;
 pub mod image;
 
 pub mod apply_runner_transport;
+
+pub mod release_update;

@@ -361,6 +361,33 @@ pub fn stage_apply_runner(
             .into());
         }
     }
+    stage_prebuilt_runner(
+        host,
+        guest,
+        force,
+        binary,
+        built.get(&caller).map(std::path::PathBuf::as_path),
+        revision,
+    )
+}
+
+/// Stage a caller-verified release through the same deployment owner as remote apply.
+/// Provenance verification must complete before calling this entry point.
+pub fn stage_prebuilt_runner(
+    host: &str,
+    guest: &impl GuestTransport,
+    force: bool,
+    binary: &Path,
+    caller_binary: Option<&Path>,
+    revision: Option<String>,
+) -> Result<TemporaryRunner> {
+    verify_host(host, guest)?;
+    if revision
+        .as_ref()
+        .is_some_and(|value| !promotion::valid_hex(value, 40))
+    {
+        return Err(VmError::Invalid("invalid release source revision".into()).into());
+    }
     let token = uuid::Uuid::new_v4().simple().to_string();
     let mut runner = TemporaryRunner {
         host: host.into(),
@@ -376,8 +403,7 @@ pub fn stage_apply_runner(
         stage_one(guest, binary, &runner.upload, &runner.path)?;
         runner.generic_version = staged_version(guest, binary, &runner.path)?;
         if let Some(revision) = revision {
-            let caller_binary = built
-                .get(&caller)
+            let caller_binary = caller_binary
                 .ok_or_else(|| VmError::Invalid("missing host promotion artifact".into()))?;
             stage_promotion(guest, &mut runner, binary, caller_binary, revision)?;
         }

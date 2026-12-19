@@ -53,4 +53,10 @@ Host-side consumption is planned in
 against the exact repository, workflow, tag and commit before executing an asset.
 Artifact verification is defensive supply-chain validation using an established
 verifier. An attached checksum alone is insufficient to authorize execution.
-Automatic activation is not yet implemented or enabled.
+The implemented verifier uses the established GitHub CLI verifier and constrains
+repository, workflow, tag and commit. Asset and subprocess output sizes are
+bounded. Only fixed archive members are read after provenance verification;
+arbitrary archive paths are never unpacked. Generic and host binary identities
+must agree with the attested source. Prebuilt staging reuses the remote deployment
+owner. Host scheduling, durable activation recovery and automatic activation are
+not yet implemented or enabled.
