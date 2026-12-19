@@ -6652,3 +6652,14 @@ The named Donbot VM smoke resolved retained generic/host binaries, so it was
 stopped and is unverified for this change. SELinux-confined access to the actual
 root-owned host audit log and cloud ingestion remain unverified. Custom audit
 rules are still pending in the host hardening plan.
+
+### 2026-12-19 — Self-update release publication foundation
+
+The release workflow now packages both native musl architectures with all
+validated executables and version/commit identity, then generates GitHub build
+provenance and attaches the offline attestation bundle. Pinned CI Actionlint
+passed. Executing the packaging step against isolated fixture executables
+verified archive inventory, executable modes and normalized ownership/timestamps.
+All ten release metadata tests passed. Real OIDC attestation issuance and GitHub
+release attachment require a release event and remain unverified. Host polling,
+activation and the VM failure matrix remain in SKILLET-SELF-UPDATE.md.

@@ -54,6 +54,10 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     env:
       BUILD_TARGET: ${{ matrix.target }}
       CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
@@ -111,16 +115,36 @@ jobs:
           name: skillet-release-identity
           path: ${{ runner.temp }}/skillet-release.json
           if-no-files-found: error
-      - name: Package ARM64 executables
-        if: matrix.target == 'aarch64-unknown-linux-musl'
+      - name: Package verified release executables
+        working-directory: skillet
         run: |
-          tar -czf "$RUNNER_TEMP/skillet-$BUILD_TARGET.tar.gz" \
-            -C "$CARGO_TARGET_DIR/$BUILD_TARGET/release" skillet skillet-joey skillet-roberto
-      - uses: actions/upload-artifact@v4
-        if: matrix.target == 'aarch64-unknown-linux-musl'
+          set -euo pipefail
+          staging="$RUNNER_TEMP/release-staging"
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir -m 0755 "$staging" "$assets"
+          cp "$RUNNER_TEMP/skillet-release.json" "$staging/release.json"
+          install -m 0755 "$CARGO_TARGET_DIR/$BUILD_TARGET/release/skillet" "$staging/skillet"
+          for crate in crates/hosts/*; do
+            host=${crate##*/}
+            install -m 0755 "$CARGO_TARGET_DIR/$BUILD_TARGET/release/skillet-$host" "$staging/skillet-$host"
+          done
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 \
+            -czf "$assets/skillet-$BUILD_TARGET.tar.gz" -C "$staging" .
+      - name: Attest the exact release archive
+        id: provenance
+        uses: actions/attest-build-provenance@v3
         with:
-          name: skillet-arm64-release
-          path: ${{ runner.temp }}/skillet-aarch64-unknown-linux-musl.tar.gz
+          subject-path: ${{ runner.temp }}/release-assets/skillet-${{ matrix.target }}.tar.gz
+      - name: Preserve offline attestation bundle
+        env:
+          ATTESTATION_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          cp "$ATTESTATION_BUNDLE" \
+            "$RUNNER_TEMP/release-assets/skillet-$BUILD_TARGET.tar.gz.sigstore.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skillet-release-${{ matrix.target }}
+          path: ${{ runner.temp }}/release-assets/*
           if-no-files-found: error
 
   publish:
@@ -144,7 +168,8 @@ jobs:
           path: ${{ runner.temp }}/release-identity
       - uses: actions/download-artifact@v4
         with:
-          name: skillet-arm64-release
+          pattern: skillet-release-*-unknown-linux-musl
+          merge-multiple: true
           path: ${{ runner.temp }}/release-assets
       - name: Recheck the tag and tested commit before publication
         env:
@@ -164,4 +189,4 @@ jobs:
           if [[ "$PRERELEASE" == true ]]; then
             args+=(--prerelease --latest=false)
           fi
-          gh "${args[@]}" "$RUNNER_TEMP/release-assets/skillet-aarch64-unknown-linux-musl.tar.gz"
+          gh "${args[@]}" "$RUNNER_TEMP/release-assets/"*

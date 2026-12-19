@@ -42,3 +42,11 @@ Artifact paths follow the explicit Cargo target directory used for that build.
 
 Public bundle commands: [image bundles](image-bundles.md).
 Compatibility policy: [design](../../../../design/skillet-releases.md).
+
+## Executable release assets
+
+Both musl targets publish `skillet-<target>.tar.gz` containing the generic CLI,
+all host executables and `release.json` with the tested version and commit.
+Each archive has a matching `.sigstore.json` GitHub build attestation bundle.
+CI attests only after full checks and source/binary identity verification.
+Host automatic download and activation are still under implementation.

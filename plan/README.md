@@ -9,6 +9,7 @@ commands and [design](../design/README.md) for architecture. The
 
 | Work | Next open step |
 | --- | --- |
+| [Skillet self-update](SKILLET-SELF-UPDATE.md) | Publish attested release assets, then implement host activation and VM failure acceptance. |
 | [Host hardening](HOST-HARDENING.md) | Validate kernel and coredump protections, then SSH validation, filesystem restrictions, firewall migration and audit ingestion. |
 | [Donbot](DONBOT-MIGRATION.md) | Complete the [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover), then run the [Usenet provider trial](DONBOT-USENET.md). |
 | [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |

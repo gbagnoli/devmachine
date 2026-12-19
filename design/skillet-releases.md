@@ -38,3 +38,19 @@ Operations: [release guide](../skillet/crates/workstation/docs/releases.md).
 
 Cargo-release is not version-pinned. CI tests the current tool in disposable
 repositories to catch behavior changes.
+
+## Release archives for host updates
+
+Release CI packages every validated generic/host executable pair for each native
+musl target, plus the version/commit identity. The archive is attested by the
+release workflow using GitHub OIDC after the full check job succeeds. Both the
+archive and offline Sigstore bundle are attached during release creation. The
+existing ARM64 asset name remains compatible, with additional host executables
+and identity metadata. x86_64 now has the equivalent asset.
+
+Host-side consumption is planned in
+[the self-update plan](../plan/SKILLET-SELF-UPDATE.md). It must verify provenance
+against the exact repository, workflow, tag and commit before executing an asset.
+Artifact verification is defensive supply-chain validation using an established
+verifier. An attached checksum alone is insufficient to authorize execution.
+Automatic activation is not yet implemented or enabled.
