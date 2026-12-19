@@ -401,6 +401,7 @@ where
         revisions.push(config.into_bytes());
     }
     revisions.push(apply_dotfiles_journal(files, &root)?);
+    revisions.push(apply_audit_logs(files, &root)?);
     let tags = input
         .tags
         .into_iter()
@@ -422,6 +423,28 @@ where
     )?;
     crate::nic::install(system, files)?;
     Ok(())
+}
+
+fn apply_audit_logs(
+    files: &(impl FileMutationResource + ?Sized),
+    root: &Ownership,
+) -> Result<Vec<u8>, FileError> {
+    let audit_directory = Path::new(CONFIG_DIR).join("linux_audit_logs.d");
+    files.ensure_directory(&audit_directory, Some(0o755), root)?;
+    let audit_config = json!({"logs": [{
+        "type": "file",
+        "path": "/host/var/log/audit/audit.log",
+        "source": "linux-audit-logs",
+        "service": "linux-audit-logs",
+    }]})
+    .to_string();
+    files.ensure_file(
+        &audit_directory.join("conf.yaml"),
+        audit_config.as_bytes(),
+        Some(0o644),
+        root,
+    )?;
+    Ok(audit_config.into_bytes())
 }
 
 fn apply_dotfiles_journal(
@@ -462,6 +485,7 @@ fn check_volumes() -> impl Iterator<Item = Volume> {
         "openmetrics",
         "http_check",
         "journald",
+        "linux_audit_logs",
     ]
     .into_iter()
     .map(|name| Volume {

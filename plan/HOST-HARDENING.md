@@ -11,7 +11,10 @@ forwarding, user namespaces, module loading and current password lifecycle.
    policy. Preserve public SSH, remove exact owned public/LAN ET grants, retain
    Tailscale ET and verify IPv4/IPv6 reachability in disposable VMs before rollout.
 4. Focused audit rules and Datadog delivery, with bounded volume, rotation,
-   permissions and actual ingestion acceptance.
+   permissions and actual ingestion acceptance. Agent file collection is now
+   implemented using the existing read-only host log mount and credentials.
+   Custom audit rules, confined host file access and cloud ingestion acceptance
+   remain pending.
 5. Hybrid host/user authentication after the image OpenSSH upgrade.
 
 Kernel settings and coredump configuration are implemented in source. Remaining

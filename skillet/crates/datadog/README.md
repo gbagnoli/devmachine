@@ -149,6 +149,21 @@ look like a healthy gigabit connection. A manual dry-run does not send metrics.
 The historical `ucore-kexec` tag is retained for both reboot modes so existing
 uptime monitors continue covering hosts after switching to normal reboot.
 
+## Linux audit logs
+
+Datadog apply collects the existing audit daemon's active
+`/var/log/audit/audit.log` through the Agent's read-only host log mount.
+Reapply each selected host with Datadog credentials to activate collection.
+No additional vault fields are required. The Agent follows rotation of the
+active file without globbing retained archives. Audit rules and retention
+remain owned by the host audit daemon.
+
+In Logs Explorer, filter `service:linux-audit-logs` and the selected host.
+Check `sudo podman exec datadog-agent agent status` for the file source and
+bytes sent. Local tailing alone does not establish Datadog ingestion.
+Install the Linux Audit Logs integration in the Datadog UI for its pipeline
+and dashboards. Cloud SIEM requires the corresponding Datadog subscription.
+
 ## Dotfiles update outcomes
 
 Filter Logs Explorer by `service:dotfiles-update @event:dotfiles_update`.

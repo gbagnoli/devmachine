@@ -37,6 +37,13 @@ same defaults. Host/client filtering stays unchanged and strict TLS validation
 remains enabled. DNS sinkhole replies can otherwise send intake HTTPS to the
 local proxy and masquerade as a TLS failure.
 
+The selected Agent tails the active host audit log through its existing read-only
+log mount. The built-in Linux Audit Logs integration uses its prescribed source
+and service identifiers. Config revisions trigger Agent convergence. Collection
+uses existing Agent credentials, does not alter audit log ownership or SELinux
+labels, and excludes rotated archives to avoid replay. Host audit rules and
+retention remain separate from telemetry activation.
+
 ## Native collectors
 
 Native modules may use the existing static guest binary to submit bounded

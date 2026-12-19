@@ -6638,3 +6638,17 @@ workspace tests passed. BlueBuild validated the common, Roberto and Pi 5 recipe
 expansion. Physical activation and compatibility with Datadog and containers under
 the stricter live sysctls remain unverified. Remaining implementation is tracked
 in plan/HOST-HARDENING.md.
+
+### 2026-12-19 — Datadog Linux audit log collection
+
+Agent configuration includes the built-in Linux Audit Logs source and a dedicated
+read-only configuration mount. Existing credentials and host log mounts are reused.
+Agent 7.86.3 configcheck accepted the source in a network-isolated disposable
+container. Agent status reported 69 bytes read and Status OK after a synthetic
+audit event was appended. No real credentials or host logs were used.
+Formatting, strict workspace Clippy, all-target workspace tests and Joey Fedora
+repeat apply passed.
+The named Donbot VM smoke resolved retained generic/host binaries, so it was
+stopped and is unverified for this change. SELinux-confined access to the actual
+root-owned host audit log and cloud ingestion remain unverified. Custom audit
+rules are still pending in the host hardening plan.

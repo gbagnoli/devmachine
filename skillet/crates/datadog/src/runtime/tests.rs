@@ -98,6 +98,13 @@ fn rootful_secrets_and_host_observation_are_explicit() {
         serde_json::json!(["dotfiles-update.service"])
     );
     assert_eq!(source["path"], "/host/var/log/journal");
+    let audit: serde_json::Value =
+        serde_json::from_slice(&state["/etc/skillet/datadog/conf.d/linux_audit_logs.d/conf.yaml"])
+            .unwrap();
+    assert_eq!(audit["logs"][0]["path"], "/host/var/log/audit/audit.log");
+    assert_eq!(audit["logs"][0]["source"], "linux-audit-logs");
+    assert_eq!(audit["logs"][0]["service"], "linux-audit-logs");
+    assert!(quadlet.contains("/etc/datadog-agent/conf.d/linux_audit_logs.d:ro"));
     assert_eq!(
         source["log_processing_rules"][0]["type"],
         "include_at_match"
