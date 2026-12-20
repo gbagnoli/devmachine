@@ -133,3 +133,15 @@ outcome in the system journal. The shared host baseline enables lingering for
 the fleet account. The optional Datadog Agent collects only the updater's
 summary records through its journald integration. Dotfiles updates work with
 the same local diagnostics on hosts without the Agent.
+
+## Release update outcomes
+
+The selected release updater owns its native metrics timer. It reports persisted
+per-host activation success, failure and image rollback totals and timestamps.
+A separate boolean recovery gauge remains set while a failed or abandoned durable
+transaction needs operator action. It is not inferred from transient process exit
+codes, and a live coordinator suppresses interruption alerts. Restart/retry does
+not double-count the same transaction. Existing Agent identity and credentials
+apply, with no release versions or resource IDs added as metric tags. The module
+ships a MINOR warning monitor template; installing it and choosing recipients are
+separate Datadog administration.

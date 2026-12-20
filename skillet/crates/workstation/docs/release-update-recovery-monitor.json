@@ -1,0 +1,14 @@
+{
+  "name": "MINOR - Skillet release recovery required on {{host.name}}",
+  "type": "query alert",
+  "query": "min(last_5m):max:skillet.release_update.recovery_required{!env:test} by {host} > 1.5",
+  "message": "{{#is_warning}}MINOR: A Skillet release transaction needs operator recovery. Inspect journalctl -u skillet-release-update.service and run sudo skillet update recover on the affected host. Recovery retries retained inputs and never unlocks the vault.{{/is_warning}} {{#is_recovery}}Skillet release recovery is clear.{{/is_recovery}}",
+  "tags": ["service:skillet", "severity:minor"],
+  "priority": 4,
+  "options": {
+    "thresholds": {"warning": 0.5, "critical": 1.5},
+    "notify_no_data": false,
+    "require_full_window": true,
+    "include_tags": true
+  }
+}

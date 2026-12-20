@@ -148,6 +148,29 @@ fn process_start_time(stat: &str) -> Option<u64> {
 }
 
 fn acquire_apply_lock(guest: &impl GuestTransport, force: bool) -> Result<()> {
+    let pending = privileged_output(
+        guest,
+        &["test", "-e", skillet_cli_common::update_guard::JOURNAL],
+    )?;
+    match pending.status.code() {
+        Some(1) => {
+            let link = privileged_output(
+                guest,
+                &["test", "-L", skillet_cli_common::update_guard::JOURNAL],
+            )?;
+            if link.status.code() != Some(1) {
+                return Err(VmError::Invalid("unsafe release update journal path".into()).into());
+            }
+            acquire_apply_lock_inner(guest, force)
+        }
+        Some(0) => {
+            Err(VmError::Invalid("release activation needs explicit update recovery".into()).into())
+        }
+        _ => Err(VmError::Invalid("cannot inspect release update state".into()).into()),
+    }
+}
+
+fn acquire_apply_lock_inner(guest: &impl GuestTransport, force: bool) -> Result<()> {
     let owner = LockOwner::current().map_err(VmError::from)?;
     let claim = || run_sudo(guest, &["mkdir", "-m", "0700", APPLY_LOCK], None);
     if let Err(error) = claim() {
@@ -282,7 +305,8 @@ pub fn finish_image_apply(guest: &impl GuestTransport) -> Result<()> {
     release_apply_lock(guest)
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TemporaryRunner {
     host: String,
     path: String,
@@ -295,6 +319,9 @@ pub struct TemporaryRunner {
 impl TemporaryRunner {
     pub(crate) fn host(&self) -> &str {
         &self.host
+    }
+    pub fn promotion_pending(&self) -> bool {
+        self.promotion.is_some()
     }
     pub fn path(&self) -> &str {
         &self.path
@@ -381,6 +408,21 @@ pub fn stage_prebuilt_runner(
     caller_binary: Option<&Path>,
     revision: Option<String>,
 ) -> Result<TemporaryRunner> {
+    stage_release_runner(host, guest, force, binary, caller_binary, revision, &|_| {
+        Ok(())
+    })
+}
+
+/// Record ownership under the shared lock before a release mutates staging paths.
+pub fn stage_release_runner(
+    host: &str,
+    guest: &impl GuestTransport,
+    force: bool,
+    binary: &Path,
+    caller_binary: Option<&Path>,
+    revision: Option<String>,
+    record: &impl Fn(&TemporaryRunner) -> Result<()>,
+) -> Result<TemporaryRunner> {
     verify_host(host, guest)?;
     if revision
         .as_ref()
@@ -399,6 +441,7 @@ pub fn stage_prebuilt_runner(
     };
     acquire_apply_lock(guest, force)?;
     let staged = (|| {
+        record(&runner)?;
         cleanup_orphaned_overrides(guest)?;
         stage_one(guest, binary, &runner.upload, &runner.path)?;
         runner.generic_version = staged_version(guest, binary, &runner.path)?;
@@ -511,7 +554,8 @@ fn cleanup_orphaned_overrides(guest: &impl GuestTransport) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Promotion {
     revision: String,
     generation: String,
@@ -675,11 +719,22 @@ fn discard_promotion(guest: &impl GuestTransport, host: &str, generation: &str) 
         ],
         None,
     )?;
-    run_sudo(guest, &["rmdir", "--", &directory], None)?;
+    let exists = privileged_output(guest, &["test", "-e", &directory])?;
+    match exists.status.code() {
+        Some(0) => {
+            run_sudo(guest, &["rmdir", "--", &directory], None)?;
+        }
+        Some(1) => {}
+        _ => {
+            return Err(
+                VmError::Invalid("cannot inspect promotion cleanup directory".into()).into(),
+            )
+        }
+    }
     Ok(())
 }
 
-fn selected_generation(guest: &impl GuestTransport) -> Result<Option<String>> {
+pub fn selected_generation(guest: &impl GuestTransport) -> Result<Option<String>> {
     let exists = privileged_output(guest, &["test", "-f", SELECTION])?;
     if exists.status.code() == Some(1) {
         return Ok(None);
@@ -714,7 +769,7 @@ pub fn select_promotion(runner: &mut TemporaryRunner, guest: &impl GuestTranspor
     runner.promotion.take();
     run_sudo(guest, &["mv", "-T", "--", &pending, SELECTION], None)?;
     run_sudo(guest, &["sync", STATE_DIR], None)?;
-    if let Some(old) = old {
+    if let Some(old) = old.filter(|old| old != &runner.token) {
         discard_promotion(guest, &runner.host, &old)?;
     }
     Ok(true)
@@ -952,3 +1007,98 @@ pub fn installed_versions(host: &str, guest: &impl GuestTransport) -> Result<Rep
 #[cfg(test)]
 #[path = "deployment_tests.rs"]
 mod tests;
+
+/// Re-enter a journaled transaction after validating its root-owned staged pair.
+pub fn resume_release_runner(
+    runner: &TemporaryRunner,
+    generic_hash: &str,
+    host_hash: &str,
+    guest: &impl GuestTransport,
+    completed: bool,
+) -> Result<()> {
+    if !promotion::valid_hex(&runner.token, 32)
+        || runner.path != format!("/var/usrlocal/bin/.skillet-remote-apply-{}", runner.token)
+        || runner.upload != format!("/var/tmp/skillet-remote-apply-{}.upload", runner.token)
+        || skillet_hosts::profile_for_name(&runner.host).is_none()
+    {
+        return Err(VmError::Invalid("invalid release recovery receipt".into()).into());
+    }
+    if let Some(pair) = &runner.promotion {
+        if pair.generation != runner.token || !promotion::valid_hex(&pair.revision, 40) {
+            return Err(VmError::Invalid("invalid promotion recovery receipt".into()).into());
+        }
+        for (path, hash) in [
+            (&runner.path, generic_hash),
+            (&format!("{}/skillet", pair.directory()), generic_hash),
+            (
+                &format!("{}/skillet-{}", pair.directory(), runner.host),
+                host_hash,
+            ),
+        ] {
+            if completed {
+                continue;
+            }
+            if !promotion::valid_hex(hash, 64) {
+                return Err(VmError::Invalid("invalid recovery hash".into()).into());
+            }
+            let output = run_sudo(guest, &["sha256sum", path], None)?;
+            if std::str::from_utf8(&output)
+                .ok()
+                .and_then(|s| s.split_whitespace().next())
+                != Some(hash)
+            {
+                return Err(VmError::Invalid("release recovery binary changed".into()).into());
+            }
+        }
+    }
+    verify_host(&runner.host, guest)?;
+    acquire_apply_lock_inner(guest, true)?;
+    if let Err(error) = cleanup_orphaned_overrides(guest) {
+        release_apply_lock(guest)?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+/// Abandon only a transaction interrupted before activation began.
+pub fn recover_release_staging(
+    runner: &TemporaryRunner,
+    guest: &impl GuestTransport,
+) -> Result<()> {
+    resume_release_runner(runner, "", "", guest, true)?;
+    if selected_generation(guest)?.as_deref() == Some(runner.token()) {
+        return Err(
+            VmError::Invalid("staging token is already selected; recovery refused".into()).into(),
+        );
+    }
+    let directory = format!("{BIN_DIR}/.skillet-promotion-{}", runner.token());
+    let exists = privileged_output(guest, &["test", "-e", &directory])?;
+    match exists.status.code() {
+        Some(0) => discard_promotion(guest, runner.host(), runner.token())?,
+        Some(1) => {}
+        _ => return Err(VmError::Invalid("cannot inspect interrupted staging".into()).into()),
+    }
+    cleanup_temporary_runner(runner, guest)
+}
+
+/// Retire the exact previous generation retained by a durable release receipt.
+pub fn retire_previous_release(
+    host: &str,
+    generation: &str,
+    guest: &impl GuestTransport,
+) -> Result<()> {
+    if !promotion::valid_hex(generation, 32) || skillet_hosts::profile_for_name(host).is_none() {
+        return Err(VmError::Invalid("invalid previous release generation".into()).into());
+    }
+    if selected_generation(guest)?.as_deref() == Some(generation) {
+        return Err(VmError::Invalid("cannot retire the selected release".into()).into());
+    }
+    discard_promotion(guest, host, generation)
+}
+
+/// Select the booted image while the caller owns the shared recovery transaction.
+pub fn select_image_for_recovery(guest: &impl GuestTransport) -> Result<()> {
+    run_sudo(guest, &["rm", "-f", "--", SELECTION], None)?;
+    run_sudo(guest, &["sync", STATE_DIR], None)?;
+    Ok(())
+}

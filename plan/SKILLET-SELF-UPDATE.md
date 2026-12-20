@@ -22,24 +22,38 @@
 
 ## Status
 
-CI archive and provenance publication are implemented in source. Pinned
-Actionlint, local archive packaging validation and release metadata tests passed.
-Actual GitHub issuance requires the next release event and remains unverified.
+CI publishes both native musl architectures with provenance bundles. The host
+implementation now includes explicit stable-patch selection, the update and metrics
+timers, retained-credential orchestration, pre-staging ownership receipts, durable
+writer refusal, hash-checked recovery, image rollback and image-ancestry handover.
+A bootstrap image provides protocol v1 and the packaged GitHub CLI verifier.
+No vault access or secret delivery is performed by update commands.
 
-The Rust release verifier selects only newer stable patches in the installed
-minor, downloads bounded assets to private temporary state, verifies GitHub
-provenance with the established gh verifier against repository/workflow/tag/commit,
-and checks both executable versions. It requires the GitHub CLI verifier at
-runtime. It has no scheduled caller yet.
+The native metrics collector reports persistent success/failure/rollback totals,
+timestamps and an outstanding-recovery gauge through the existing Agent socket.
+The MINOR monitor JSON is a warning-only P4 template with no notification target;
+it has not been installed in Datadog.
 
-Prebuilt pairs use the shared deployment staging owner and its existing apply
-lock, temporary overrides and promotion verification. A named disposable Clamps
-VM passed live-lock contention, lock reuse, failed activation preserving the
-selected pair, and override cleanup after failure.
+## Acceptance
 
-Still pending are the host command/timer, durable activation/recovery journal,
-credential-free orchestration and missing-input preflight, explicit host opt-in,
-verifier dependency delivery, positive provenance acceptance with a published
-release, interruption/reboot/recovery tests, and signed-image takeover acceptance.
-No automatic update timer is enabled. These four VM checks do not establish the
-remaining failure matrix.
+The ownership-checked clamps/ui-relay-boot VM passed live apply lock contention,
+lock reuse, failed activation preserving selection and temporary override cleanup.
+The dedicated clamps/release-updater VM passed missing prerequisites and inputs,
+failed activation, interrupted staging/application/selection/cleanup, corruption
+rejection, repeat recovery and nonduplicated outcome metrics. A real reboot
+preserved the interrupted activation journal and outcome counters. Recovery
+cleared the gauge, explicit image rollback reconverged, and simulated descendant
+image metadata retired the promotion without revival after image rollback.
+The fixture uses synthetic executables and a writable image overlay. The reboot
+and post-reboot cases ran across factory CoreOS and a previously staged uCore
+image; they do not establish signed publication or production service health.
+
+Formatting, strict Clippy, workspace all-target tests, Joey Fedora repeat apply,
+and shared image recipe validation passed. Results and fixture limitations are
+recorded in the acceptance archive.
+
+Remaining deployment gates are real GitHub attestation issuance and verification,
+boot of the published signed bootstrap image on each supported architecture,
+production retained-input activation and actual Datadog cloud ingestion. No
+physical host has been activated by this work. The monitor template is available
+for installation when the gauge first reports from physical hosts.

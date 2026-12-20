@@ -4177,6 +4177,7 @@ dependencies = [
  "hex",
  "keepass",
  "keyutils",
+ "nix 0.29.0",
  "osc8",
  "pulldown-cmark",
  "reqwest",

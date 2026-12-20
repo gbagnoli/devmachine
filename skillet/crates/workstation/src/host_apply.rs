@@ -379,8 +379,17 @@ pub fn activate(guest: &impl GuestTransport, unit: &str) -> skillet_vm::Result<(
     if runtime_state_confirms_execution(&status) {
         return Ok(());
     }
-    if journal_confirms_start(guest, unit, &cursor)? {
-        return Ok(());
+    // Journald may publish the manager's completion message after systemctl
+    // returns and the transient service state has already been unloaded.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        if journal_confirms_start(guest, unit, &cursor)? {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     }
     Err(skillet_vm::Error::Invalid(format!(
         "{unit} did not execute successfully; inspect its journal"

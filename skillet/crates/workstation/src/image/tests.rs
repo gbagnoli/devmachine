@@ -18,7 +18,7 @@ fn rendering_is_deterministic_public_and_allowlisted() {
     let bytes = binary();
     let files = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
     let again = render("clamps", REVISION, VERSION, &bytes, &bytes).unwrap();
-    assert_eq!(files.len(), 27);
+    assert_eq!(files.len(), 32);
     let ancestry = files
         .iter()
         .find(|file| {

@@ -1,8 +1,7 @@
 //! Release verification and credential-free activation use the deployment owner.
-use crate::deployment::{self, DeploymentError};
+use crate::deployment::DeploymentError;
 use serde::Deserialize;
 use skillet_cli_common::promotion;
-use skillet_vm::transport::GuestTransport;
 use std::{
     fs,
     io::{Read, Write},
@@ -203,7 +202,7 @@ fn verify_download(
     attest(&archive, &bundle, &release.tag_name, None)?;
     // Extract only fixed leaves after verification. Never unpack arbitrary archive paths.
     let identity_bytes = command(
-        "tar",
+        "/usr/bin/tar",
         &[
             "-xOzf".as_ref(),
             archive.as_os_str(),
@@ -255,8 +254,15 @@ fn attest(archive: &Path, bundle: &Path, tag: &str, commit: Option<&str>) -> Res
         "attestation".as_ref(),
         "verify".as_ref(),
         archive.as_os_str(),
+        "--format".as_ref(),
+        "json".as_ref(),
         "--bundle".as_ref(),
         bundle.as_os_str(),
+        "--hostname".as_ref(),
+        "github.com".as_ref(),
+        "--deny-self-hosted-runners".as_ref(),
+        "--cert-oidc-issuer".as_ref(),
+        "https://token.actions.githubusercontent.com".as_ref(),
         "--repo".as_ref(),
         REPOSITORY.as_ref(),
         "--signer-workflow".as_ref(),
@@ -268,14 +274,29 @@ fn attest(archive: &Path, bundle: &Path, tag: &str, commit: Option<&str>) -> Res
         args.push(std::ffi::OsStr::new("--source-digest"));
         args.push(std::ffi::OsStr::new(commit));
     }
-    command("gh", &args)?;
+    let proof = command("/usr/bin/gh", &args)?;
+    let records: Vec<serde_json::Value> = serde_json::from_slice(&proof)?;
+    if records.is_empty()
+        || records.iter().any(|record| {
+            !record
+                .get("verificationResult")
+                .is_some_and(serde_json::Value::is_object)
+                || !record
+                    .get("attestation")
+                    .is_some_and(serde_json::Value::is_object)
+        })
+    {
+        return Err(Error::Invalid(
+            "verifier supplied no successful provenance record",
+        ));
+    }
     Ok(())
 }
 
 fn extract(archive: &Path, directory: &Path, name: &str) -> Result<PathBuf> {
     use std::os::unix::fs::PermissionsExt as _;
     let bytes = command(
-        "tar",
+        "/usr/bin/tar",
         &[
             "-xOzf".as_ref(),
             archive.as_os_str(),
@@ -291,21 +312,8 @@ fn extract(archive: &Path, directory: &Path, name: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-pub fn stage(
-    release: &VerifiedRelease,
-    host: &str,
-    guest: &impl GuestTransport,
-) -> Result<deployment::TemporaryRunner> {
-    Ok(deployment::stage_prebuilt_runner(
-        host,
-        guest,
-        false,
-        &release.generic,
-        Some(&release.caller),
-        Some(release.commit.clone()),
-    )?)
-}
-
 #[cfg(test)]
 #[path = "release_update/tests.rs"]
 mod tests;
+
+pub mod runtime;

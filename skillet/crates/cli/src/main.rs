@@ -12,6 +12,7 @@ mod root_recovery;
 mod secret_delivery;
 mod secret_output;
 mod ssh;
+mod update;
 mod vm;
 mod vm_encryption;
 
@@ -30,6 +31,11 @@ struct Args {
 
 #[derive(clap::Subcommand, Debug)]
 enum Commands {
+    /// Check, activate or recover verified release updates without vault access
+    Update {
+        #[command(subcommand)]
+        command: update::Commands,
+    },
     /// Run controlled guest kernel activation
     Kexec {
         #[command(subcommand)]
@@ -468,6 +474,7 @@ fn main() -> Result<()> {
 fn dispatch(command: Commands) -> Result<()> {
     match command {
         Commands::CredentialBatch { unit } => {
+            skillet_cli_common::update_guard::check()?;
             skillet_core::credential_install::install_batch(&unit, false)?;
         }
         Commands::Image {
@@ -527,6 +534,7 @@ fn dispatch(command: Commands) -> Result<()> {
             command: SecretCommands::Lock(args),
         } => secret_delivery::lock_vault(args.database.as_deref())?,
         Commands::Auth { command } => auth::dispatch(&command)?,
+        Commands::Update { command } => update::dispatch(command)?,
         Commands::Apply(args) => apply::dispatch(&args)?,
         Commands::Test {
             command: TestCommands::Run(args),

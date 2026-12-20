@@ -57,10 +57,20 @@ impl GuestTransport for LocalTransport {
         })
     }
 
-    fn upload(&self, _: &Path, _: &str) -> Result<()> {
-        Err(Error::Invalid(
-            "local image apply does not upload executables".into(),
-        ))
+    fn upload(&self, source: &Path, destination: &str) -> Result<()> {
+        if !nix::unistd::geteuid().is_root() {
+            return Err(Error::Invalid(
+                "local executable upload requires root".into(),
+            ));
+        }
+        let mut output = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(destination)?;
+        let mut input = std::fs::File::open(source)?;
+        std::io::copy(&mut input, &mut output)?;
+        output.sync_all()?;
+        Ok(())
     }
 }
 

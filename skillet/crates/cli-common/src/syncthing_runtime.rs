@@ -30,6 +30,7 @@ pub enum Commands {
 }
 
 pub fn dispatch(command: Commands) -> Result<(), CliCommonError> {
+    crate::update_guard::check()?;
     let Commands::Initialize {
         host_file,
         instance,

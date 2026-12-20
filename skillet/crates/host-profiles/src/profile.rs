@@ -294,6 +294,12 @@ pub struct NetworkPolicy {
     pub ipv6_gateway: &'static str,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReleaseUpdatePolicy {
+    Disabled,
+    StablePatches,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HostProfile {
     pub id: HostId,
@@ -301,6 +307,7 @@ pub struct HostProfile {
     pub argon_one: Option<super::argon_one::Config>,
     pub tty1_getty: bool,
     pub public_et_zone: Option<&'static str>,
+    pub release_updates: ReleaseUpdatePolicy,
     pub signed_image: Option<&'static str>,
     pub masked_units: &'static [&'static str],
     pub dual_access_services: &'static [&'static str],
@@ -1058,6 +1065,7 @@ const fn normal_reboot(staging_calendar: &'static str) -> HostService {
 
 fn clamps() -> HostProfile {
     HostProfile {
+        release_updates: ReleaseUpdatePolicy::StablePatches,
         id: HostId::known("clamps"),
         idrac_recovery: true,
         argon_one: None,
@@ -1205,6 +1213,7 @@ fn pi_server(
     staging_calendar: &'static str,
 ) -> HostProfile {
     HostProfile {
+        release_updates: ReleaseUpdatePolicy::StablePatches,
         id: HostId::known(hostname),
         idrac_recovery: false,
         argon_one: None,
@@ -1268,6 +1277,7 @@ fn pi_server(
 /// baseline and private application services.
 fn donbot() -> HostProfile {
     let mut profile = HostProfile {
+        release_updates: ReleaseUpdatePolicy::StablePatches,
         id: HostId::known("donbot"),
         idrac_recovery: false,
         argon_one: None,
@@ -1583,6 +1593,7 @@ fn donbot_media_services() -> Vec<HostService> {
 
 fn agent_baseline() -> HostProfile {
     HostProfile {
+        release_updates: ReleaseUpdatePolicy::Disabled,
         id: HostId::known("agent"),
         idrac_recovery: false,
         argon_one: None,

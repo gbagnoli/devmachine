@@ -340,6 +340,7 @@ impl GuestTransport for LockGuest {
     fn execute(&self, command: &GuestCommand<'_>, _: Option<&[u8]>) -> skillet_vm::Result<Output> {
         let mut stdout = Vec::new();
         let code = match command.arguments {
+            ["-n", "test", "-e" | "-L", skillet_cli_common::update_guard::JOURNAL] => 1,
             ["-n", "mkdir", "-m", "0700", APPLY_LOCK] => i32::from(self.locked.replace(true)),
             ["-n", "test", "-d", APPLY_LOCK] => i32::from(!self.locked.get()),
             ["-n", "cat", OWNER] => {

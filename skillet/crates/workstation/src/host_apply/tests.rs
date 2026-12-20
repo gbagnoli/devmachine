@@ -154,6 +154,7 @@ fn every_failure_stops_later_steps_and_can_retry() {
 struct Guest {
     status: String,
     journal_after: String,
+    delayed: bool,
     calls: RefCell<Vec<Vec<String>>>,
 }
 impl GuestTransport for Guest {
@@ -169,7 +170,19 @@ impl GuestTransport for Guest {
         let output = if command.arguments.contains(&"--show-cursor") {
             "-- cursor: before-start\n".into()
         } else if command.arguments.contains(&"--after-cursor") {
-            self.journal_after.clone()
+            if self.delayed
+                && self
+                    .calls
+                    .borrow()
+                    .iter()
+                    .filter(|args| args.iter().any(|arg| arg == "--after-cursor"))
+                    .count()
+                    == 1
+            {
+                String::new()
+            } else {
+                self.journal_after.clone()
+            }
         } else if command.arguments.contains(&"show") {
             self.status.clone()
         } else {
@@ -202,6 +215,7 @@ fn successful_runtime_state_remains_a_valid_execution_proof() {
     let guest = Guest {
         status: "LoadState=loaded\nConditionResult=yes\nResult=success\nExecMainStatus=0\nExecMainStartTimestampMonotonic=123\n".into(),
         journal_after: String::new(),
+        delayed: false,
         calls: RefCell::default(),
     };
     activate(&guest, "skillet-full-apply.service").unwrap();
@@ -220,6 +234,7 @@ fn completed_inactive_oneshot_is_verified_from_the_journal() {
     let guest = Guest {
         status: "LoadState=loaded\nConditionResult=no\nResult=success\nExecMainStatus=0\nExecMainStartTimestampMonotonic=0\n".into(),
         journal_after: successful_journal_entry("skillet-full-apply.service"),
+        delayed: true,
         calls: RefCell::default(),
     };
     activate(&guest, "skillet-full-apply.service").unwrap();
@@ -256,7 +271,8 @@ fn skipped_or_failed_oneshot_is_not_success() {
         let guest = Guest {
             status: "LoadState=loaded\nConditionResult=no\nResult=success\nExecMainStatus=0\nExecMainStartTimestampMonotonic=0\n".into(),
             journal_after,
-            calls: RefCell::default(),
+            delayed: false,
+        calls: RefCell::default(),
         };
         assert!(activate(&guest, "skillet-full-apply.service").is_err());
     }

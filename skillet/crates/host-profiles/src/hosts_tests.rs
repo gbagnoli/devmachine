@@ -1,7 +1,7 @@
 use super::{
     profile::{
-        AcceptanceOwner, HostId, HostProfile, HostService, NetworkPolicy, ServiceConfig,
-        UiServiceDeclaration,
+        AcceptanceOwner, HostId, HostProfile, HostService, NetworkPolicy, ReleaseUpdatePolicy,
+        ServiceConfig, UiServiceDeclaration,
     },
     tailscale_config, ui_config_for_host, TAILSCALE_AUTH_KEY_CREDENTIAL,
 };
@@ -830,6 +830,7 @@ fn host_ids_validate_ascii_dns_label_syntax() {
 #[test]
 fn synthetic_profile_derives_network_and_ui_from_its_identity() {
     let profile = HostProfile {
+        release_updates: ReleaseUpdatePolicy::Disabled,
         public_et_zone: None,
         id: HostId::parse("remote-node").unwrap(),
         idrac_recovery: false,
@@ -884,6 +885,7 @@ fn synthetic_profile_derives_network_and_ui_from_its_identity() {
 #[test]
 fn a_credential_service_remains_eligible_when_its_ui_is_not_exposed() {
     let profile = HostProfile {
+        release_updates: ReleaseUpdatePolicy::Disabled,
         public_et_zone: None,
         id: HostId::parse("pihole-node").unwrap(),
         idrac_recovery: false,
@@ -2297,5 +2299,31 @@ fn assert_dreeve_dashboard_links(profile: &HostProfile, sites: &skillet_caddy::C
         let card = links.iter().find(|link| link.name == "Dreeve").unwrap();
         assert_eq!(card.group, skillet_homer::APPLICATIONS);
         assert_eq!(card.hostname, hostname);
+    }
+}
+
+#[test]
+fn release_timers_require_the_image_contract_and_follow_explicit_selection() {
+    let files = skillet_core::test_utils::MockFiles::new();
+    let system = MockSystem::new();
+    super::release_updates::install(&system, &files, true).unwrap();
+    assert!(system.services.lock().unwrap().is_empty());
+    files.files.lock().unwrap().insert(
+        "/usr/share/skillet/release-update-v1".into(),
+        b"1\n".to_vec(),
+    );
+    for unit in super::release_updates::image_units() {
+        files.files.lock().unwrap().insert(
+            format!("/usr/lib/systemd/system/{}", unit.name),
+            unit.content.into_bytes(),
+        );
+    }
+    super::release_updates::install(&system, &files, true).unwrap();
+    for timer in super::release_updates::MONITORED_UNITS {
+        assert!(system.service_is_active(timer).unwrap());
+    }
+    super::release_updates::install(&system, &files, false).unwrap();
+    for timer in super::release_updates::MONITORED_UNITS {
+        assert!(!system.service_is_active(timer).unwrap());
     }
 }

@@ -6682,3 +6682,31 @@ power-loss recovery, automatic activation, rollback or image takeover.
 Formatting, strict workspace Clippy, workspace all-target tests and Joey Fedora
 repeat apply passed. The first workspace run timed out in the nested Cargo
 freshness test during a competing fixture build; the isolated rerun passed.
+
+### 2026-12-20 — Release updater lifecycle and monitoring
+
+The updater now has explicit stable-patch policy, image-owned timer definitions,
+retained-input activation, durable staging and recovery ownership, verified
+promotion selection and persistent outcome metrics. The image verifier package
+is recorded in ucore-images c02677e. Formatting, strict workspace Clippy,
+all-target workspace tests and Joey Fedora repeat apply passed. BlueBuild
+validated the common, Roberto and Pi 5 recipe expansion.
+
+The owned clamps/release-updater VM passed missing verifier and encrypted input
+checks, failed activation refusal, recovery with preserved selection, interrupted
+staging/application/selection/cleanup, duplicate counter prevention and corrupted
+candidate refusal. The fixture uses synthetic release executables and a writable
+factory-CoreOS overlay. It intentionally excludes live provider access. An actual
+systemd journal publication race was corrected by retrying bounded positive
+completion observations; the delayed-journal regression and VM rerun passed.
+The corrected fixture then passed a real reboot of a durable interrupted
+activation, persisted outcome counters, successful recovery clearing the gauge,
+explicit image rollback counted separately, simulated descendant-image recovery,
+and ancestry retirement without revival after image rollback. The reboot booted
+a previously staged uCore image; the fixture preserved and restored its image
+files through an overlay. This is native activation acceptance with synthetic
+candidates, not signed-image publication acceptance. The initial cleanup of the
+bootstrap unit attempted a cross-filesystem rename; the fixture now copies its
+saved bytes and removes the backup only after the copy succeeds. Real published
+attestation verification, signed bootstrap image and Datadog intake remain
+deployment gates.

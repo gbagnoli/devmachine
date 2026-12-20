@@ -4,6 +4,13 @@ use std::path::PathBuf;
 
 #[derive(clap::Subcommand, Debug)]
 pub enum MetricsCommands {
+    /// Report persisted release update outcomes and outstanding recovery
+    ReleaseUpdate {
+        #[arg(long, default_value = skillet_datadog::DOGSTATSD_SOCKET)]
+        dogstatsd_socket: PathBuf,
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Report negotiated physical Ethernet link speeds to local `DogStatsD`
     Nic {
         #[arg(long, default_value = skillet_datadog::DOGSTATSD_SOCKET)]
@@ -41,6 +48,10 @@ pub enum MetricsCommands {
 
 pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
     match command {
+        MetricsCommands::ReleaseUpdate {
+            dogstatsd_socket,
+            dry_run,
+        } => run_release_update(&dogstatsd_socket, dry_run),
         MetricsCommands::Nic {
             dogstatsd_socket,
             dry_run,
@@ -133,6 +144,17 @@ pub fn run_metrics(command: MetricsCommands) -> Result<(), CliCommonError> {
                 .map_err(|error| CliCommonError::Config(error.to_string()))
         }
     }
+}
+
+fn run_release_update(socket: &std::path::Path, dry_run: bool) -> Result<(), CliCommonError> {
+    let packets =
+        crate::update_metrics::collect(std::path::Path::new(crate::update_guard::DIRECTORY))?;
+    if dry_run {
+        println!("{}", packets.join("\n"));
+    } else {
+        send_packets(socket, &packets)?;
+    }
+    Ok(())
 }
 
 fn send_packets(path: &std::path::Path, packets: &[String]) -> std::io::Result<()> {

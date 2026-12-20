@@ -17,6 +17,8 @@ pub use skillet_kexec as kexec;
 pub mod logging;
 mod metrics;
 pub mod promotion;
+pub mod update_guard;
+pub mod update_metrics;
 pub mod version;
 pub use metrics::{run_argon_fan, run_metrics, MetricsCommands};
 pub mod airtrail_runtime;
@@ -267,6 +269,7 @@ where
         HostCommands::Credential { command } => {
             match command {
                 CredentialCommands::InstallBatch { unit, no_start } => {
+                    update_guard::check()?;
                     skillet_core::credential_install::install_batch(&unit, !no_start)?;
                 }
                 CredentialCommands::State { name } => {
@@ -276,7 +279,10 @@ where
                     name,
                     unit,
                     no_start,
-                } => skillet_core::credential_install::install(&name, &unit, !no_start)?,
+                } => {
+                    update_guard::check()?;
+                    skillet_core::credential_install::install(&name, &unit, !no_start)?;
+                }
             }
             Ok(())
         }
@@ -363,6 +369,7 @@ fn handle_apply_with_credentials<F>(
 where
     F: Fn(&dyn SystemResource, &dyn FileResource, &CredentialInputs) -> Result<(), String>,
 {
+    update_guard::check()?;
     info!(
         version = version::version(),
         "Starting Skillet configuration for {}...", hostname
@@ -455,6 +462,7 @@ pub enum SmtpCommands {
 }
 
 pub fn prepare_smtp() -> Result<(), CliCommonError> {
+    update_guard::check()?;
     let _maintenance = skillet_core::maintenance::writer()?;
     let manager = CredentialManager::new()?;
     let payload = manager.read_secret(skillet_smtp::CREDENTIAL)?;

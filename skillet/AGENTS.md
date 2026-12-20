@@ -351,3 +351,8 @@ skillet/
 - Readiness validates installed prerequisites against declared requirements. Keep
   availability checks separate from package freshness and upgrade policy, so an
   upstream release cannot invalidate an otherwise satisfied installation.
+
+- Unattended executable updates use the same staging, exclusion and promotion
+  owner as workstation apply. Persist recovery ownership before staging mutations.
+  VM acceptance must identify the exercised candidate binaries; retained image
+  binaries alone cannot verify a new source change.

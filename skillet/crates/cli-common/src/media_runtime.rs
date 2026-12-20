@@ -12,6 +12,7 @@ pub enum Commands {
 }
 
 pub fn dispatch(command: Commands) -> Result<(), CliCommonError> {
+    crate::update_guard::check()?;
     let Commands::Reconcile { host_file } = command;
     let host = std::fs::read_to_string(host_file)?;
     let config = skillet_hosts::profile_for_name(host.trim())

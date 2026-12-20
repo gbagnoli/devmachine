@@ -116,6 +116,14 @@ fn argon_shutdown_hook() -> Output {
     }
 }
 
+fn release_update_protocol() -> Output {
+    Output {
+        path: "usr/share/skillet/release-update-v1".into(),
+        bytes: b"1\n".to_vec(),
+        mode: 0o644,
+    }
+}
+
 fn render_with_ancestry(
     host: &str,
     revision: &str,
@@ -148,6 +156,7 @@ fn render_with_ancestry(
             mode: 0o755,
         },
     ];
+    files.push(release_update_protocol());
     files.push(Output {
         path: skillet_cli_common::promotion::IMAGE_ANCESTRY
             .trim_start_matches('/')
@@ -175,6 +184,7 @@ fn render_with_ancestry(
     units.extend(skillet_unifi::backup::image_units());
     units.extend(skillet_unifi::readiness::image_units());
     units.extend(skillet_datadog::nic::image_units());
+    units.extend(skillet_hosts::release_updates::image_units());
     units.extend(skillet_homeassistant::metrics::image_units());
     units.extend(skillet_nut::monitoring::image_units());
     let mut presets = String::new();

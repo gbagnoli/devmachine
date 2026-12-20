@@ -59,4 +59,34 @@ bounded. Only fixed archive members are read after provenance verification;
 arbitrary archive paths are never unpacked. Generic and host binary identities
 must agree with the attested source. Prebuilt staging reuses the remote deployment
 owner. Host scheduling, durable activation recovery and automatic activation are
-not yet implemented or enabled.
+implemented behind an explicit caller policy and signed-image protocol marker.
+
+## Host activation and recovery
+
+A bootstrap image provides protocol v1 and the GitHub CLI verifier. Explicit host
+policy selects stable patch updates within the running minor channel. The native
+hourly timer uses randomized delay. Checks and activation never unlock the vault
+or deliver secrets. Canonical apply ordering reuses retained encrypted inputs;
+optional units without inputs remain inactive. OS package installation stays in
+the image lifecycle, and incompatible activation stops for recovery.
+
+The shared deployment lock excludes workstation apply. A root-owned, synced
+receipt is published before staging mutates paths. It freezes unrelated apply and
+credential writers until recovery. The coordinator authorizes only the verified
+temporary executable while it is alive; existing writers drain before application.
+Failed/interrupted transactions remain durable across reboot. Recovery validates
+candidate hashes and resumes, or removes only token-owned incomplete staging.
+Selection is atomic and cleanup is retryable, including interruption immediately
+after publication. Receipts retain the previous generation for exact retirement.
+
+A booted descendant image can complete pending configuration with its own code.
+Explicit image rollback follows the same recovery path and is bound to the
+recorded image ancestry. Both require an update-capable booted image. Application
+data and configuration schemas are not restored by selecting an older executable.
+
+The updater owns persistent success/failure/rollback totals and timestamps plus a
+recovery-required gauge. Its minute collector uses the existing local Agent socket
+and no provider credentials. Live coordinator identity prevents an active update
+from raising a recovery alarm; failed or exited coordinators require recovery.
+Unknown/corrupt observations fail collection. The optional MINOR monitor template
+uses a warning threshold and P4 priority, without notification recipients.

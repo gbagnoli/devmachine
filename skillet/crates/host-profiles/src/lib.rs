@@ -14,12 +14,14 @@ mod apply_units;
 pub mod argon_one;
 pub mod idrac_recovery;
 pub mod profile;
+pub mod release_updates;
 pub mod tailscale;
 mod unifi_dependency;
 pub use profile::{
     declared_profiles, profile_for_host, profile_for_name, AcceptanceListener, AcceptanceOwner,
     AcceptanceService, CredentialConsumer, HealthProbe, HostAcceptancePlan, HostId, HostProfile,
-    HostService, ListenerProtocol, ServiceConfig, SharingDeclaration, UiServiceDeclaration,
+    HostService, ListenerProtocol, ReleaseUpdatePolicy, ServiceConfig, SharingDeclaration,
+    UiServiceDeclaration,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -133,6 +135,10 @@ pub fn boot_policy_for_host(hostname: &str) -> Option<HostBootPolicy> {
 #[derive(Error, Debug)]
 pub enum ApplyError {
     #[error(transparent)]
+    VendorUnit(#[from] skillet_core::vendor_units::Error),
+    #[error("release update: {0}")]
+    ReleaseUpdate(&'static str),
+    #[error(transparent)]
     Kexec(#[from] skillet_kexec::service::Error),
     #[error(transparent)]
     Activation(#[from] skillet_core::activation::ActivationError),
@@ -206,6 +212,11 @@ fn apply_base(
     profile: &HostProfile,
 ) -> Result<(), ApplyError> {
     skillet_hardening::apply(system, files).map_err(|e| ApplyError::Hardening(e.to_string()))?;
+    release_updates::install(
+        system,
+        files,
+        profile.release_updates == ReleaseUpdatePolicy::StablePatches,
+    )?;
     if profile.tty1_getty {
         enable_tty1_getty(system)?;
     }
@@ -934,6 +945,18 @@ fn apply_datadog_host(
         .into_iter()
         .map(|service| service.unit)
         .collect::<Vec<_>>();
+    if profile.release_updates == ReleaseUpdatePolicy::StablePatches
+        && files
+            .read_file(std::path::Path::new("/usr/share/skillet/release-update-v1"))?
+            .as_deref()
+            == Some(b"1\n")
+    {
+        monitored_units.extend(
+            release_updates::MONITORED_UNITS
+                .iter()
+                .map(|unit| (*unit).to_owned()),
+        );
+    }
     if profile.supports_service("smtp") {
         monitored_units.extend(
             skillet_smtp::MONITORED_UNITS
