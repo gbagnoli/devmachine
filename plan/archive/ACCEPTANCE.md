@@ -6710,3 +6710,25 @@ bootstrap unit attempted a cross-filesystem rename; the fixture now copies its
 saved bytes and removes the backup only after the copy succeeds. Real published
 attestation verification, signed bootstrap image and Datadog intake remain
 deployment gates.
+
+### 2026-12-21 — Magiusstaff production cutover
+
+Pre-copied 148 GiB from Calculon directly to an isolated Donbot staging tree,
+using restricted SSH rsync with numeric ownership, ACL and hard-link
+preservation. Retried the interrupted parallel batch successfully. Stopped and
+masked the source Syncthing and File Browser units, then copied the final data
+delta and 170 MiB configuration/database. The source and staged certificate,
+private key and configuration SHA-256 hashes matched. Promoted the staged
+tenant while retaining the original empty Donbot tenant for recovery. The
+source data remains intact. The operator confirmed Chef is stopped on Calculon.
+
+Donbot Syncthing and its tenant OAuth proxy are active. The Syncthing API
+reported all four original folder IDs and modes. Three folders were idle with
+zero errors; the documents folder retains its original paused setting. An
+existing trusted peer connected successfully. External TCP port 22201 was
+reachable. Both legacy Cloudflare CNAMEs were updated to Donbot with proxy
+settings, TTL and record metadata preserved. Public DNS resolved the sync name
+to Donbot, and the proxied browser entry returned HTTP 302 to OAuth. Temporary
+SSH migration access was removed and password-required sudo restored and
+verified on both hosts. Authenticated browser allow/deny, new peer file
+transfer, and production repeat apply/reboot remain unverified.

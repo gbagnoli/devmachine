@@ -1,14 +1,15 @@
 # Donbot fresh installation
 
-## Production status — 2026-12-05
+## Production status — 2026-12-21
 
 The operator confirmed AirTrail migration, Joplin sync, Jellyfin playback and
 client reconfiguration, Gokapi, and the fully working Arr stack. Eternal
 Terminal is reachable, sudo access has been finalized, and reboot succeeded.
 
-The operator confirmed the production private UIs work. Next, complete the
-[Magiusstaff cutover](#magiusstaff-syncthing-cutover), including the files and
-Syncthing identity, legacy DNS, Google sign-in, and peer transfer. Then run the
+The operator confirmed the production private UIs work. The
+[Magiusstaff cutover](#magiusstaff-syncthing-cutover) is complete, including the
+files, Syncthing identity, legacy DNS, OAuth redirect and trusted peer reconnection.
+Next, run the
 [SABnzbd provider/indexer trial](DONBOT-USENET.md). The operator confirmed [iDRAC recovery](DONBOT-IDRAC-CONSOLE.md) works and
 canceled [further Jellyfin caching work](JELLYFIN-CADDY-CACHE.md) on December 14.
 
@@ -716,11 +717,17 @@ port 22201 and a private bridge. The optional production GUI uses a dedicated
 Google OAuth2 Proxy at the legacy tenant hostname. Its callback is unchanged.
 The tenant file browser remains deferred.
 
-1. Stage the tenant's complete vault inputs. Verify the GUI and denial paths
-   against Donbot with the canonical Host/SNI before repointing legacy DNS.
-2. Inventory existing tenant folders and identifiers. Stop the Calculon tenant
-   before importing and starting its existing identity on Donbot. Preserve the
-   source and keep the two instances from sharing one identity concurrently.
-3. Repoint the legacy record to Donbot and verify sign-in with both an allowed
-   account and a main-proxy-only account. Verify a real peer transfer, then
-   repeat apply and reboot. Roll back DNS and restart Calculon if cutover fails.
+**Cutover complete, 2026-12-21.** All 148 GiB of tenant data and the stopped
+Syncthing configuration/database were migrated. The original certificate, key,
+folder IDs, modes and peer trust are preserved. Both legacy DNS records now
+target Donbot, the public browser entry redirects to OAuth, and a trusted peer
+reconnected. The source Syncthing and file browser units are stopped and masked.
+The operator confirmed Chef is stopped on Calculon. Temporary migration SSH
+access was removed and password-required sudo restored on both hosts.
+
+Remaining acceptance (separate from the completed cutover): authenticated
+browser checks with allowed and main-proxy-only accounts, an actual new peer
+file transfer, and production repeat apply/reboot. See
+[production cutover evidence](archive/ACCEPTANCE.md#2026-12-21--magiusstaff-production-cutover).
+Recovery retains the stopped source data. If rollback is needed, stop the
+Donbot tenant before restarting Calculon's instance and restoring DNS.
