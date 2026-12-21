@@ -42,7 +42,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.1"
+version = "0.7.0"
 
 [workspace.dependencies]
 osc8 = "0.1"
