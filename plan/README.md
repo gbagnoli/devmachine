@@ -11,7 +11,8 @@ commands and [design](../design/README.md) for architecture. The
 | --- | --- |
 | [Skillet self-update](SKILLET-SELF-UPDATE.md) | Publish attested release assets, then implement host activation and VM failure acceptance. |
 | [Host hardening](HOST-HARDENING.md) | Validate kernel and coredump protections, then SSH validation, filesystem restrictions, firewall migration and audit ingestion. |
-| [Donbot](DONBOT-MIGRATION.md) | [Magiusstaff cutover](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover) complete. Next: [Usenet provider trial](DONBOT-USENET.md). |
+| [Donbot Google Photos workflow](DONBOT-MIGRATION.md#google-photos-workflow) | Finish the Takeout download and address workflow issues on Donbot. The Calculon migration is complete. |
+| [Donbot Usenet trial](DONBOT-USENET.md) | Run the provider and indexer trial. |
 | [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |
 | [Dreeve on Donbot](DREEVE-DONBOT.md) | Validate two isolated instances and their Garmin connectors in a disposable VM. |
 
@@ -22,7 +23,6 @@ commands and [design](../design/README.md) for architecture. The
 | [Home automation companion backups](HOME-AUTOMATION-INTEGRATIONS.md#5-companion-backup-restore-and-monitoring) | Mosquitto restore passed. Verify Zigbee2MQTT and snapshot-copy recovery. |
 | [Home Assistant recovery](HOME-ASSISTANT.md#4-isolated-recovery-acceptance) | Synthetic native restore passed. Verify the independently received and snapshot copies. |
 | [Clamps UPS](CLAMPS-DATADOG.md) | Verify the NUT repair on Clamps. |
-| [Magiusstaff](DONBOT-MIGRATION.md#magiusstaff-syncthing-cutover) | Verify authenticated browser access and denial, a new peer file transfer, and production repeat apply/reboot. |
 
 ## Deferred investigations and future work
 

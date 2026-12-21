@@ -6732,3 +6732,16 @@ to Donbot, and the proxied browser entry returned HTTP 302 to OAuth. Temporary
 SSH migration access was removed and password-required sudo restored and
 verified on both hosts. Authenticated browser allow/deny, new peer file
 transfer, and production repeat apply/reboot remain unverified.
+
+### 2026-12-21 — Calculon migration closeout
+
+The operator confirmed the shared and personal Syncthing instances, media
+files, Plex and Magiusstaff on Donbot and closed the Calculon migration.
+Previous confirmations covered AirTrail, Joplin, Gokapi, Jellyfin, the Arr
+stack and private UIs. This records operator acceptance of the migration;
+earlier individual test observations retain their recorded scope. AdventureLog,
+Wanderer and OpenClaw remain outside the agreed migration scope.
+
+The operator started the Google Photos rclone/GPTH Takeout download on Donbot
+and will address any remaining workflow issues there. The Usenet provider
+trial remains independent future work. The original source data was retained.
