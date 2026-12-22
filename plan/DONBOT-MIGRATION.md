@@ -20,8 +20,8 @@ retains the scope of the direct checks performed.
 
 ## Google Photos workflow
 
-The operator is running the rclone/GPTH Takeout download on Donbot. Finish the
-download and address any workflow issues on Donbot as they arise. This is
-ongoing operation of the new host.
+**Complete, 2026-12-22.** The operator confirmed successful Google Photos
+synchronization on Donbot using the rclone/GPTH Takeout workflow. See the
+[acceptance record](archive/ACCEPTANCE.md#2026-12-22--donbot-google-photos-sync).
 
 The [Usenet provider trial](DONBOT-USENET.md) remains independent future work.

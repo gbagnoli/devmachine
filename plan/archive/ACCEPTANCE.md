@@ -6745,3 +6745,9 @@ Wanderer and OpenClaw remain outside the agreed migration scope.
 The operator started the Google Photos rclone/GPTH Takeout download on Donbot
 and will address any remaining workflow issues there. The Usenet provider
 trial remains independent future work. The original source data was retained.
+
+### 2026-12-22 — Donbot Google Photos sync
+
+The operator confirmed the Google Photos synchronization completed successfully
+on Donbot following the rclone/GPTH Takeout download. This closes the remaining
+Google Photos migration follow-up.
