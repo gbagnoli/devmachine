@@ -6790,3 +6790,16 @@ callback, browser and calendar-provider tests remain open.
 The production vault was locked during the credential check. An earlier VM
 creation intent (`donbot-test-partiu`) has no domain and retains its incomplete
 prepared manifest for recovery.
+
+### 2026-12-23 — Stale apply lock and Tailnet UI broker
+
+Donbot refused recovery of a stale apply lock because the persistent Tailnet
+UI authorization broker was still executing a removed temporary runner. No
+systemd apply jobs were active. The operator restarted the broker and live
+inspection confirmed it was active using the persistent selected binary.
+The workstation recovery check now permits the exact read-only temporary
+broker command while retaining refusal for unknown temporary commands and
+apply/credential operations. Regression fixtures verified recovery with the
+broker alone and refusal with a concurrent credential writer. Formatting,
+strict workspace Clippy, workspace all-target tests and Joey Fedora base
+repeat apply passed. Production apply retry remains operator-owned.

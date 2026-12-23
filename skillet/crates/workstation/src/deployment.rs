@@ -251,21 +251,38 @@ fn require_no_guest_apply(guest: &impl GuestTransport) -> Result<()> {
         line.split_whitespace()
             .nth(1)
             .is_some_and(|unit| crate::host_apply::temporary_arguments(unit).is_some())
-    }) || processes.lines().any(|command| {
-        command.contains("skillet-remote-apply-")
-            || command.split_whitespace().next().is_some_and(|binary| {
-                binary.rsplit('/').next().is_some_and(|name| {
-                    (name == "skillet" || name.starts_with("skillet-"))
-                        && (command.contains(" apply ") || command.contains(" credential "))
-                })
-            })
-    }) {
+    }) || processes.lines().any(guest_process_is_writer)
+    {
         return Err(VmError::Invalid(
             "a guest apply or credential operation is still running; recovery refused".into(),
         )
         .into());
     }
     Ok(())
+}
+
+fn guest_process_is_writer(command: &str) -> bool {
+    let mut fields = command.split_whitespace();
+    let Some(binary) = fields.next() else {
+        return false;
+    };
+    let name = Path::new(binary)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    let arguments = fields.collect::<Vec<_>>();
+
+    if let Some(token) = name.strip_prefix(".skillet-remote-apply-") {
+        let is_tailnet_ui_server =
+            promotion::valid_hex(token, 32) && arguments.as_slice() == ["tailnet-ui", "serve"];
+        return !is_tailnet_ui_server;
+    }
+
+    let is_skillet = name == "skillet" || name.starts_with("skillet-");
+    is_skillet
+        && (arguments.contains(&"apply")
+            || arguments.contains(&"credential")
+            || arguments.contains(&"credential-batch"))
 }
 
 fn release_apply_lock(guest: &impl GuestTransport) -> Result<()> {

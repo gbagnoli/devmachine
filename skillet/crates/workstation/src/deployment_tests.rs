@@ -337,7 +337,7 @@ fn current_runner_wraps_native_dependencies_and_cleans_up() {
 struct LockGuest {
     owner: Option<LockOwner>,
     locked: Cell<bool>,
-    busy: bool,
+    processes: &'static str,
 }
 
 impl GuestTransport for LockGuest {
@@ -355,9 +355,7 @@ impl GuestTransport for LockGuest {
                 i32::from(self.owner.is_none())
             }
             ["-n", "ps", "-ewwo", "args="] => {
-                if self.busy {
-                    stdout = b"/usr/bin/skillet apply --phase base\n".to_vec();
-                }
+                stdout = self.processes.as_bytes().to_vec();
                 0
             }
             ["-n", "systemctl", "list-jobs", "--no-legend", "--no-pager"]
@@ -384,7 +382,7 @@ fn force_requires_an_exited_owner_and_an_idle_guest() {
     let guest = LockGuest {
         owner: Some(LockOwner::current().unwrap()),
         locked: Cell::new(true),
-        busy: false,
+        processes: "",
     };
     assert!(acquire_apply_lock(&guest, true)
         .unwrap_err()
@@ -403,14 +401,14 @@ fn force_requires_an_exited_owner_and_an_idle_guest() {
     let busy = LockGuest {
         owner: Some(exited),
         locked: Cell::new(true),
-        busy: true,
+        processes: "/usr/bin/skillet apply --phase base\n",
     };
     assert!(acquire_apply_lock(&busy, true)
         .unwrap_err()
         .to_string()
         .contains("still running"));
     let idle = LockGuest {
-        busy: false,
+        processes: "",
         ..busy
     };
     assert!(acquire_apply_lock(&idle, false)
@@ -424,6 +422,36 @@ fn force_requires_an_exited_owner_and_an_idle_guest() {
 }
 
 #[test]
+fn stale_lock_recovery_allows_read_only_tailnet_ui_broker_and_still_blocks_writers() {
+    let mut exited = LockOwner::current().unwrap();
+    exited.start_time += 1;
+    let broker = LockGuest {
+        owner: Some(exited),
+        locked: Cell::new(true),
+        processes: "/var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n",
+    };
+    acquire_apply_lock(&broker, true).unwrap();
+    assert!(broker.locked.get());
+    finish_image_apply(&broker).unwrap();
+
+    let mut exited = LockOwner::current().unwrap();
+    exited.start_time += 1;
+    let writer = LockGuest {
+        owner: Some(exited),
+        locked: Cell::new(true),
+        processes: concat!(
+            "/var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n",
+            "/usr/bin/skillet credential install app-key app.service\n",
+        ),
+    };
+    assert!(acquire_apply_lock(&writer, true)
+        .unwrap_err()
+        .to_string()
+        .contains("still running"));
+    assert!(writer.locked.get());
+}
+
+#[test]
 fn orphan_recognition_accepts_only_skillet_runtime_override_paths() {
     let token = "0123456789abcdef0123456789abcdef";
     let path = format!(
@@ -432,6 +460,46 @@ fn orphan_recognition_accepts_only_skillet_runtime_override_paths() {
     assert_eq!(override_unit(&path), Some("skillet-apply.service"));
     assert!(override_unit(&path.replace("skillet-apply.service", "sshd.service")).is_none());
     assert!(override_unit(&path.replace("/run/", "/etc/")).is_none());
+}
+
+#[test]
+fn stale_lock_probe_ignores_only_the_known_read_only_tailnet_ui_server() {
+    let token = "0123456789abcdef0123456789abcdef";
+    assert!(!guest_process_is_writer(&format!(
+        "/var/usrlocal/bin/.skillet-remote-apply-{token} tailnet-ui serve"
+    )));
+    assert!(guest_process_is_writer(&format!(
+        "/var/usrlocal/bin/.skillet-remote-apply-{token} apply --phase base"
+    )));
+    assert!(guest_process_is_writer(&format!(
+        "/var/usrlocal/bin/.skillet-remote-apply-{token} credential-batch caddy.service"
+    )));
+    assert!(guest_process_is_writer(
+        "/var/usrlocal/bin/.skillet-remote-apply-invalid tailnet-ui serve"
+    ));
+    assert!(guest_process_is_writer(&format!(
+        "/var/usrlocal/bin/.skillet-remote-apply-{token} tailnet-ui reconcile"
+    )));
+    assert!(guest_process_is_writer(
+        "/usr/bin/skillet apply --phase base"
+    ));
+    assert!(guest_process_is_writer(
+        "/usr/bin/skillet-donbot credential-batch caddy.service"
+    ));
+    assert!(guest_process_is_writer(
+        "/usr/bin/skillet credential install app-key app.service"
+    ));
+    assert!(guest_process_is_writer(
+        "/usr/bin/skillet credential install-batch app.service"
+    ));
+    assert!(guest_process_is_writer("/usr/bin/skillet btrbk apply"));
+    assert!(guest_process_is_writer(
+        "/usr/bin/skillet credential state app-key"
+    ));
+    assert!(!guest_process_is_writer(
+        "/usr/bin/grep skillet apply /proc/1/cmdline"
+    ));
+    assert!(!guest_process_is_writer("/usr/bin/skillet --version"));
 }
 
 #[test]

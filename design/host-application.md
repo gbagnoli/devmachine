@@ -42,6 +42,13 @@ long-running helpers still require a ucore-images build containing the change an
 activated image. VM provisioning retains its separate run-owned binaries and
 lifecycle guards.
 
+Stale apply-lock recovery checks queued apply units and guest process command
+arguments before removing the lock. It treats temporary runners as writers
+unless their exact arguments identify the read-only `tailnet-ui serve` process.
+Unknown temporary commands fail closed. Process matching starts from the
+executable and its actual subcommand so unrelated command text cannot block
+recovery.
+
 
 Caller-selected native networking prepares boot profiles before monitoring,
 without switching the live management connection. Its credentials are excluded
