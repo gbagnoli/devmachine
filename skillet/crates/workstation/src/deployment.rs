@@ -89,7 +89,7 @@ const MOTD_DIR: &str = "/run/motd.d";
 const RUNNER_MOTD: &str = "/run/motd.d/31-skillet-temporary.motd";
 const PENDING_MOTD: &str = "/run/motd.d/.skillet-temporary.pending";
 
-#[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 struct LockOwner {
     boot_id: String,
@@ -226,7 +226,7 @@ fn require_exited_owner(guest: &impl GuestTransport, current: &LockOwner) -> Res
         .then(|| serde_json::from_slice::<LockOwner>(&metadata.stdout).ok())
         .flatten();
     match owner.and_then(|owner| owner.exited(current)) {
-        Some(true) => require_no_guest_apply(guest),
+        Some(true) => require_no_guest_apply(guest, current),
         Some(false) => Err(VmError::Invalid(
             "another remote apply is running; wait for it to finish".into(),
         ).into()),
@@ -236,7 +236,7 @@ fn require_exited_owner(guest: &impl GuestTransport, current: &LockOwner) -> Res
     }
 }
 
-fn require_no_guest_apply(guest: &impl GuestTransport) -> Result<()> {
+fn require_no_guest_apply(guest: &impl GuestTransport, current: &LockOwner) -> Result<()> {
     let jobs = run_sudo(
         guest,
         &["systemctl", "list-jobs", "--no-legend", "--no-pager"],
@@ -244,21 +244,72 @@ fn require_no_guest_apply(guest: &impl GuestTransport) -> Result<()> {
     )?;
     let jobs = std::str::from_utf8(&jobs)
         .map_err(|_| VmError::Invalid("invalid guest job listing".into()))?;
-    let processes = run_sudo(guest, &["ps", "-ewwo", "args="], None)?;
+    let processes = run_sudo(guest, &["ps", "-ewwo", "pid=,args="], None)?;
     let processes = std::str::from_utf8(&processes)
         .map_err(|_| VmError::Invalid("invalid guest process listing".into()))?;
     if jobs.lines().any(|line| {
         line.split_whitespace()
             .nth(1)
             .is_some_and(|unit| crate::host_apply::temporary_arguments(unit).is_some())
-    }) || processes.lines().any(guest_process_is_writer)
-    {
+    }) {
         return Err(VmError::Invalid(
             "a guest apply or credential operation is still running; recovery refused".into(),
         )
         .into());
     }
+    for line in processes.lines() {
+        let Some((pid, command)) = line.trim().split_once(char::is_whitespace) else {
+            if line.trim().is_empty() {
+                continue;
+            }
+            return Err(VmError::Invalid("invalid guest process listing".into()).into());
+        };
+        let pid = pid
+            .parse::<u32>()
+            .map_err(|_| VmError::Invalid("invalid guest process listing".into()))?;
+        if guest_process_is_writer(command)
+            && (pid != current.pid || !guest_process_matches_current(guest, pid, current)?)
+        {
+            return Err(VmError::Invalid(
+                "a guest apply or credential operation is still running; recovery refused".into(),
+            )
+            .into());
+        }
+    }
     Ok(())
+}
+
+fn guest_process_matches_current(
+    guest: &impl GuestTransport,
+    pid: u32,
+    current: &LockOwner,
+) -> Result<bool> {
+    let boot_id = run_sudo(guest, &["cat", "/proc/sys/kernel/random/boot_id"], None)?;
+    let process = format!("/proc/{pid}");
+    let pid_namespace = run_sudo(
+        guest,
+        &["stat", "-Lc", "%i", &format!("{process}/ns/pid")],
+        None,
+    )?;
+    let network_namespace = run_sudo(
+        guest,
+        &["stat", "-Lc", "%i", &format!("{process}/ns/net")],
+        None,
+    )?;
+    let stat = run_sudo(guest, &["cat", &format!("{process}/stat")], None)?;
+    Ok(
+        std::str::from_utf8(&boot_id).is_ok_and(|value| value.trim() == current.boot_id)
+            && std::str::from_utf8(&pid_namespace)
+                .ok()
+                .and_then(|value| value.trim().parse::<u64>().ok())
+                == Some(current.pid_namespace)
+            && std::str::from_utf8(&network_namespace)
+                .ok()
+                .and_then(|value| value.trim().parse::<u64>().ok())
+                == Some(current.network_namespace)
+            && std::str::from_utf8(&stat).ok().and_then(process_start_time)
+                == Some(current.start_time),
+    )
 }
 
 fn guest_process_is_writer(command: &str) -> bool {

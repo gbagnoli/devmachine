@@ -358,4 +358,6 @@ skillet/
   binaries alone cannot verify a new source change.
 - Stale apply-lock recovery checks process executables and argument boundaries.
   Exempt only explicitly declared long-running read-only helpers by exact
-  executable arguments; unknown temporary runners remain active writers.
+  executable arguments. Exempt the current same-host apply process only after
+  verifying its PID, boot ID, PID and network namespaces, and process start
+  time through the guest. Unknown temporary runners remain active writers.

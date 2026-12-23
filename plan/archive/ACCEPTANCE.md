@@ -6803,3 +6803,14 @@ apply/credential operations. Regression fixtures verified recovery with the
 broker alone and refusal with a concurrent credential writer. Formatting,
 strict workspace Clippy, workspace all-target tests and Joey Fedora base
 repeat apply passed. Production apply retry remains operator-owned.
+
+The next retry reached the guest process probe and stopped again. Donbot was
+also the workstation invoking the remote apply, so its process listing included
+the invoking Skillet command. Live SSH inspection confirmed matching kernel
+boot identity and namespaces, and a read-only probe confirmed the invoking
+process's PID and start time through the guest. The recovery probe now includes
+PIDs and excludes the invoking process only after verifying all of these
+identity fields. Tests cover same-host recovery, mismatched and missing identity,
+malformed process listings and another concurrent writer. Formatting, strict
+workspace Clippy, workspace all-target tests and Joey Fedora base repeat apply
+passed again. Production recovery remains pending operator retry.

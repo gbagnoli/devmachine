@@ -43,11 +43,13 @@ activated image. VM provisioning retains its separate run-owned binaries and
 lifecycle guards.
 
 Stale apply-lock recovery checks queued apply units and guest process command
-arguments before removing the lock. It treats temporary runners as writers
-unless their exact arguments identify the read-only `tailnet-ui serve` process.
-Unknown temporary commands fail closed. Process matching starts from the
-executable and its actual subcommand so unrelated command text cannot block
-recovery.
+arguments before removing the lock. It permits the exact read-only `tailnet-ui
+serve` temporary runner. When the workstation invokes apply on the same host,
+it permits that process only when PID, boot ID, PID namespace, network
+namespace and process start time match on both sides. Unknown temporary
+commands and unverified writer identities fail closed. Process matching starts
+from the executable and its actual subcommand so unrelated command text cannot
+block recovery.
 
 
 Caller-selected native networking prepares boot profiles before monitoring,

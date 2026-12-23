@@ -1,5 +1,9 @@
 use super::*;
-use std::{cell::Cell, os::unix::process::ExitStatusExt as _, path::Path, process::Output};
+use std::{
+    cell::Cell, os::unix::process::ExitStatusExt as _, path::Path, process::Output, sync::Mutex,
+};
+
+static APPLY_LOCK_TEST_MUTEX: Mutex<()> = Mutex::new(());
 struct Guest {
     identity: &'static str,
     calls: Cell<usize>,
@@ -337,7 +341,8 @@ fn current_runner_wraps_native_dependencies_and_cleans_up() {
 struct LockGuest {
     owner: Option<LockOwner>,
     locked: Cell<bool>,
-    processes: &'static str,
+    processes: String,
+    guest_identity: Option<LockOwner>,
 }
 
 impl GuestTransport for LockGuest {
@@ -354,8 +359,43 @@ impl GuestTransport for LockGuest {
                     .map_or_default(|owner| serde_json::to_vec(owner).unwrap());
                 i32::from(self.owner.is_none())
             }
-            ["-n", "ps", "-ewwo", "args="] => {
+            ["-n", "ps", "-ewwo", "pid=,args="] => {
                 stdout = self.processes.as_bytes().to_vec();
+                0
+            }
+            ["-n", "cat", "/proc/sys/kernel/random/boot_id"] => {
+                stdout = self
+                    .guest_identity
+                    .as_ref()
+                    .map_or_else(Vec::new, |identity| identity.boot_id.as_bytes().to_vec());
+                0
+            }
+            ["-n", "stat", "-Lc", "%i", path] if path.ends_with("/ns/pid") => {
+                stdout = self
+                    .guest_identity
+                    .as_ref()
+                    .map_or_else(Vec::new, |identity| {
+                        identity.pid_namespace.to_string().into_bytes()
+                    });
+                0
+            }
+            ["-n", "stat", "-Lc", "%i", path] if path.ends_with("/ns/net") => {
+                stdout = self
+                    .guest_identity
+                    .as_ref()
+                    .map_or_else(Vec::new, |identity| {
+                        identity.network_namespace.to_string().into_bytes()
+                    });
+                0
+            }
+            ["-n", "cat", path] if path.starts_with("/proc/") && path.ends_with("/stat") => {
+                if let Some(identity) = &self.guest_identity {
+                    let mut fields = vec!["S".to_owned()];
+                    fields.extend(std::iter::repeat_n("0".to_owned(), 18));
+                    fields.push(identity.start_time.to_string());
+                    stdout = format!("{} (skillet apply) {}", identity.pid, fields.join(" "))
+                        .into_bytes();
+                }
                 0
             }
             ["-n", "systemctl", "list-jobs", "--no-legend", "--no-pager"]
@@ -379,10 +419,14 @@ impl GuestTransport for LockGuest {
 
 #[test]
 fn force_requires_an_exited_owner_and_an_idle_guest() {
+    let _serial = APPLY_LOCK_TEST_MUTEX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let guest = LockGuest {
         owner: Some(LockOwner::current().unwrap()),
         locked: Cell::new(true),
-        processes: "",
+        processes: String::new(),
+        guest_identity: None,
     };
     assert!(acquire_apply_lock(&guest, true)
         .unwrap_err()
@@ -399,16 +443,17 @@ fn force_requires_an_exited_owner_and_an_idle_guest() {
     let mut exited = LockOwner::current().unwrap();
     exited.start_time += 1;
     let busy = LockGuest {
-        owner: Some(exited),
+        owner: Some(exited.clone()),
         locked: Cell::new(true),
-        processes: "/usr/bin/skillet apply --phase base\n",
+        processes: format!("{} /usr/bin/skillet apply --phase base\n", exited.pid),
+        guest_identity: None,
     };
     assert!(acquire_apply_lock(&busy, true)
         .unwrap_err()
         .to_string()
         .contains("still running"));
     let idle = LockGuest {
-        processes: "",
+        processes: String::new(),
         ..busy
     };
     assert!(acquire_apply_lock(&idle, false)
@@ -423,12 +468,16 @@ fn force_requires_an_exited_owner_and_an_idle_guest() {
 
 #[test]
 fn stale_lock_recovery_allows_read_only_tailnet_ui_broker_and_still_blocks_writers() {
+    let _serial = APPLY_LOCK_TEST_MUTEX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut exited = LockOwner::current().unwrap();
     exited.start_time += 1;
     let broker = LockGuest {
-        owner: Some(exited),
+        owner: Some(exited.clone()),
         locked: Cell::new(true),
-        processes: "/var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n",
+        processes: "123 /var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n".into(),
+        guest_identity: None,
     };
     acquire_apply_lock(&broker, true).unwrap();
     assert!(broker.locked.get());
@@ -437,18 +486,102 @@ fn stale_lock_recovery_allows_read_only_tailnet_ui_broker_and_still_blocks_write
     let mut exited = LockOwner::current().unwrap();
     exited.start_time += 1;
     let writer = LockGuest {
-        owner: Some(exited),
+        owner: Some(exited.clone()),
         locked: Cell::new(true),
-        processes: concat!(
-            "/var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n",
-            "/usr/bin/skillet credential install app-key app.service\n",
+        processes: format!(
+            "{} /var/usrlocal/bin/.skillet-remote-apply-0123456789abcdef0123456789abcdef tailnet-ui serve\n{} /usr/bin/skillet credential install app-key app.service\n",
+            exited.pid,
+            exited.pid + 1
         ),
+        guest_identity: None,
     };
     assert!(acquire_apply_lock(&writer, true)
         .unwrap_err()
         .to_string()
         .contains("still running"));
     assert!(writer.locked.get());
+}
+
+#[test]
+fn stale_lock_recovery_excludes_only_the_verified_same_host_invoker() {
+    let _serial = APPLY_LOCK_TEST_MUTEX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let current = LockOwner::current().unwrap();
+    let mut exited = current.clone();
+    exited.start_time += 1;
+    let process = format!("{} /usr/bin/skillet apply --phase base\n", current.pid);
+    let same_host = LockGuest {
+        owner: Some(exited.clone()),
+        locked: Cell::new(true),
+        processes: process.clone(),
+        guest_identity: Some(current.clone()),
+    };
+    acquire_apply_lock(&same_host, true).unwrap();
+    finish_image_apply(&same_host).unwrap();
+
+    let mut different_boot = current.clone();
+    different_boot.boot_id.push_str("-other");
+    let mut different_pid_namespace = current.clone();
+    different_pid_namespace.pid_namespace += 1;
+    let mut different_network_namespace = current.clone();
+    different_network_namespace.network_namespace += 1;
+    let mut different_start_time = current.clone();
+    different_start_time.start_time += 1;
+    for guest_identity in [
+        different_boot,
+        different_pid_namespace,
+        different_network_namespace,
+        different_start_time,
+    ] {
+        let guest = LockGuest {
+            owner: Some(exited.clone()),
+            locked: Cell::new(true),
+            processes: process.clone(),
+            guest_identity: Some(guest_identity),
+        };
+        assert!(acquire_apply_lock(&guest, true)
+            .unwrap_err()
+            .to_string()
+            .contains("still running"));
+    }
+
+    let missing_identity = LockGuest {
+        owner: Some(exited.clone()),
+        locked: Cell::new(true),
+        processes: process.clone(),
+        guest_identity: None,
+    };
+    assert!(acquire_apply_lock(&missing_identity, true)
+        .unwrap_err()
+        .to_string()
+        .contains("still running"));
+
+    let malformed_process = LockGuest {
+        owner: Some(exited.clone()),
+        locked: Cell::new(true),
+        processes: "malformed process row".into(),
+        guest_identity: None,
+    };
+    assert!(acquire_apply_lock(&malformed_process, true)
+        .unwrap_err()
+        .to_string()
+        .contains("invalid guest process listing"));
+
+    let concurrent_writer = LockGuest {
+        owner: Some(exited),
+        locked: Cell::new(true),
+        processes: format!(
+            "{}\n{} /usr/bin/skillet credential install key app.service\n",
+            process.trim_end(),
+            current.pid + 1
+        ),
+        guest_identity: Some(current),
+    };
+    assert!(acquire_apply_lock(&concurrent_writer, true)
+        .unwrap_err()
+        .to_string()
+        .contains("still running"));
 }
 
 #[test]
