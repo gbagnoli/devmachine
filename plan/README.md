@@ -14,7 +14,7 @@ commands and [design](../design/README.md) for architecture. The
 | [Donbot Usenet trial](DONBOT-USENET.md) | Run the provider and indexer trial. |
 | [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |
 | [Dreeve on Donbot](DREEVE-DONBOT.md) | Validate two isolated instances and their Garmin connectors in a disposable VM. |
-| [Partiu on Donbot](PARTIU-DONBOT.md) | Verify Partiu boot with the promoted runtime pair, then deliver production credentials and apply Donbot. |
+| [Partiu on Donbot](PARTIU-DONBOT.md) | Deliver production credentials, apply Donbot and verify real browser/provider access. |
 
 ## Remaining acceptance and operations
 

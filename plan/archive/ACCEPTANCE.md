@@ -6778,8 +6778,15 @@ successfully, including reboot and readiness. Native Partiu activation from
 synthetic encrypted settings confirmed the application and backup timer active,
 no published host port, native account/subscription creation and feed access,
 repeat apply preserving container identity, deletion, and restoration from
-the consistent archive. Partiu reboot with the matching runtime pair remains
-open, as do the production OAuth callback, browser and calendar-provider tests.
+the consistent archive. The committed runtime pair (`73c1cbc4`) was then
+promoted through the normal deployment owner. A real reboot changed the boot
+ID, and the application started without a reapply. The application returned
+HTTP 200, preserved the restored subscription count, kept its private backend
+without published ports, regenerated proxy trust state, and activated the
+backup timer. The promoted launcher reported the expected committed revision.
+The named VM was disposed successfully after preserving its smoke snapshots
+and logs in `/tmp/skillet-partiu-evidence-20261223`. The production OAuth
+callback, browser and calendar-provider tests remain open.
 The production vault was locked during the credential check. An earlier VM
 creation intent (`donbot-test-partiu`) has no domain and retains its incomplete
 prepared manifest for recovery.

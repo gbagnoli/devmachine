@@ -1,7 +1,7 @@
 # Partiu on Donbot
 
-Status: implementation and initial disposable VM acceptance complete; Partiu
-boot and production acceptance pending. Deploy the calendar-subscriptions feature branch from the operator's
+Status: implementation and disposable VM acceptance complete; production
+acceptance pending. Deploy the calendar-subscriptions feature branch from the operator's
 fork. See [design](../design/partiu.md).
 
 1. **Published.** The feature-branch channel and immutable commit tag were
@@ -26,7 +26,9 @@ fork. See [design](../design/partiu.md).
    The named disposable Donbot VM passed the standard real-runtime smoke and
    reboot checks. Partiu activated with synthesized credentials, had no host
    port publication, retained its container on repeat apply, and restored a
-   deleted subscription from a native backup. Verify Partiu boot using the
-   promoted runtime pair and record actual client/provider checks separately.
+   deleted subscription from a native backup. The promoted runtime pair also
+   passed a real reboot, preserving the subscription, private backend, proxy
+   setup and backup timer. Partiu responded to native HTTP after boot.
+   Record actual client/provider checks separately.
 6. Deliver production credentials, register the OIDC callback and apply
    Donbot. Verify real browser account linking and hosted calendar refresh.
