@@ -26,6 +26,7 @@ pub mod gokapi_runtime;
 pub mod homeassistant_runtime;
 pub mod host_ui_proxy;
 pub mod media_runtime;
+pub mod partiu_runtime;
 pub mod postgres_runtime;
 mod smtp_runtime;
 pub mod syncthing_runtime;
@@ -102,6 +103,10 @@ pub enum HostCommands {
     Gokapi {
         #[command(subcommand)]
         command: gokapi_runtime::Commands,
+    },
+    Partiu {
+        #[command(subcommand)]
+        command: partiu_runtime::Commands,
     },
     Homeassistant {
         #[command(subcommand)]
@@ -249,6 +254,7 @@ where
         HostCommands::Homeassistant { command } => homeassistant_runtime::dispatch(&command),
         HostCommands::Postgres { command } => postgres_runtime::dispatch(command),
         HostCommands::Gokapi { command } => gokapi_runtime::dispatch(command),
+        HostCommands::Partiu { command } => partiu_runtime::dispatch(command),
         HostCommands::Airtrail { command } => airtrail_runtime::dispatch(command),
         HostCommands::Media { command } => media_runtime::dispatch(command),
         HostCommands::UiProxy { command } => host_ui_proxy::dispatch(command),
@@ -329,6 +335,7 @@ where
         ApplyPhase::Media => skillet_hosts::HostApplyPhase::Media,
         ApplyPhase::Dreeve => skillet_hosts::HostApplyPhase::Dreeve,
         ApplyPhase::Gokapi => skillet_hosts::HostApplyPhase::Gokapi,
+        ApplyPhase::Partiu => skillet_hosts::HostApplyPhase::Partiu,
         ApplyPhase::Plex => skillet_hosts::HostApplyPhase::Plex,
     };
     if phase == skillet_hosts::HostApplyPhase::Network && record_path.is_some() {
@@ -337,6 +344,9 @@ where
         ));
     }
     let _maintenance = skillet_core::maintenance::writer()?;
+    let _partiu = (phase == skillet_hosts::HostApplyPhase::Partiu && record_path.is_none())
+        .then(skillet_partiu::backup::lock)
+        .transpose()?;
     let required = skillet_hosts::credentials_for_phase(hostname, phase)
         .map_err(|error| CliCommonError::Config(error.to_string()))?;
     let mut credentials = CredentialInputs::default();

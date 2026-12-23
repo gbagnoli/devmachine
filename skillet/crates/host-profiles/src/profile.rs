@@ -90,6 +90,7 @@ pub enum ServiceConfig {
     Jellyfin(skillet_jellyfin::Config),
     Plex(skillet_plex::Config),
     Gokapi(skillet_gokapi::Config),
+    Partiu(skillet_partiu::Config),
     Dreeve {
         uid: u32,
         gid: u32,
@@ -134,9 +135,9 @@ impl HostService {
                 ServiceConfig::Media { .. }
                 | ServiceConfig::Jellyfin(_)
                 | ServiceConfig::Plex(_) => skillet_homer::MEDIA,
-                ServiceConfig::Joplin(_) | ServiceConfig::Airtrail(_) => {
-                    skillet_homer::APPLICATIONS
-                }
+                ServiceConfig::Joplin(_)
+                | ServiceConfig::Airtrail(_)
+                | ServiceConfig::Partiu(_) => skillet_homer::APPLICATIONS,
                 ServiceConfig::Gokapi(_)
                 | ServiceConfig::Syncthing { .. }
                 | ServiceConfig::FileBrowser { .. } => skillet_homer::FILES,
@@ -161,6 +162,7 @@ impl HostService {
             ServiceConfig::Jellyfin(_) => "jellyfin",
             ServiceConfig::Plex(_) => "plex",
             ServiceConfig::Gokapi(_) => "gokapi",
+            ServiceConfig::Partiu(_) => "partiu",
             ServiceConfig::Dreeve { .. } => "dreeve",
             ServiceConfig::Airtrail(_) => "airtrail",
             ServiceConfig::Media { app, .. } => app.name(),
@@ -229,6 +231,10 @@ impl HostService {
             ServiceConfig::Dreeve { .. } => vec![CredentialConsumer {
                 credential: skillet_dreeve::CREDENTIAL,
                 unit: skillet_dreeve::APPLY_UNIT,
+            }],
+            ServiceConfig::Partiu(_) => vec![CredentialConsumer {
+                credential: skillet_partiu::CREDENTIAL,
+                unit: skillet_partiu::APPLY_UNIT,
             }],
             ServiceConfig::Gokapi(_) => vec![CredentialConsumer {
                 credential: skillet_gokapi::ADMIN_CREDENTIAL,
@@ -805,6 +811,18 @@ fn acceptance_service(profile: &str, service: &HostService) -> AcceptanceService
             jellyfin_acceptance(config, service.backend_network(profile))
         }
         ServiceConfig::Dreeve { .. } => host_unit_acceptance(skillet_dreeve::APPLY_UNIT),
+        ServiceConfig::Partiu(config) => AcceptanceService {
+            unit: "partiu.service".into(),
+            container: Some("partiu".into()),
+            network_mode: Some(service.backend_network(profile)),
+            bind_paths: vec![format!("{}/data", config.state_path)],
+            owner: Some(AcceptanceOwner::Named {
+                user: config.owner.into(),
+                group: config.group.into(),
+            }),
+            listeners: vec![],
+            health_probe: None,
+        },
         ServiceConfig::Gokapi(config) => {
             gokapi_acceptance(config, service.backend_network(profile))
         }
@@ -1296,6 +1314,7 @@ fn donbot() -> HostProfile {
             "syncthing",
             "syncthing-personal",
             "airtrail",
+            "partiu",
             "prowlarr",
             "sonarr",
             "radarr",
@@ -1379,6 +1398,32 @@ fn donbot() -> HostProfile {
 
 fn donbot_application_services() -> Vec<HostService> {
     vec![
+        HostService {
+            config: ServiceConfig::Partiu(skillet_partiu::Config {
+                state_path: "/var/lib/data/partiu",
+                backup_path: "/var/lib/data/syncthing/data/backups/partiu",
+                backup_subvolume: "/var/lib/data/syncthing",
+                owner: "giacomo",
+                group: "giacomo",
+            }),
+            ui: Some(UiServiceDeclaration {
+                origin_policy: skillet_caddy::OriginPolicy::Equivalent,
+                dashboard_group: Some(skillet_homer::APPLICATIONS),
+                sharing: Some(SharingDeclaration {
+                    names: &[],
+                    policy: skillet_caddy::sharing::Policy::PartiuCalendarV1,
+                }),
+                public_names: &[],
+                cache: None,
+                name: "partiu",
+                upstream: "partiu",
+                transport: skillet_caddy::UpstreamTransport::Bridge,
+                port: skillet_partiu::PORT,
+                tailnet_identity: true,
+                cross_site_get_paths: &[],
+                aliases: &[],
+            }),
+        },
         HostService {
             config: ServiceConfig::Dreeve {
                 uid: 2003,

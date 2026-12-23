@@ -20,7 +20,7 @@ pub(super) fn container_options() -> [String; 3] {
 }
 
 pub(super) fn global() -> &'static str {
-    "    log {\n        format filter {\n            wrap json\n            fields {\n                request delete\n            }\n        }\n    }\n    cache {\n        ttl 10m\n        stale 0s\n        max_cacheable_body_bytes 2097152\n        default_cache_control no-store\n        log_level error\n        key {\n            hash\n            hide\n            headers Accept Accept-Encoding\n        }\n        simplefs {\n            configuration {\n                path /var/cache/skillet/jellyfin\n                size 2048\n                directory_size 64MB\n            }\n        }\n    }\n"
+    "    cache {\n        ttl 10m\n        stale 0s\n        max_cacheable_body_bytes 2097152\n        default_cache_control no-store\n        log_level error\n        key {\n            hash\n            hide\n            headers Accept Accept-Encoding\n        }\n        simplefs {\n            configuration {\n                path /var/cache/skillet/jellyfin\n                size 2048\n                directory_size 64MB\n            }\n        }\n    }\n"
 }
 
 pub(super) fn route(upstream: &str) -> String {

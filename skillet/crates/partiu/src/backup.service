@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Partiu database and attachments
+After=partiu.service
+RequiresMountsFor=/var/lib/data
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/skillet partiu backup --host-file /etc/skillet/host
+TimeoutStartSec=1800
+UMask=0077

@@ -194,6 +194,28 @@ Optional read-only NETGEAR Plus switch monitoring. When enabled, add the product
 
 No vault entry required. Skillet generates a local-only monitoring password on each opted-in host; no operator login. [UPS setup](skillet/crates/nut/README.md).
 
+## Partiu
+
+Partiu settings use one persisted secret key and optional production provider integrations. Test instances receive instance-scoped keys and skip production provider credentials. [Setup](skillet/crates/partiu/README.md).
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/partiu/secret-key` | Generated | Password = generated 32-byte Partiu signing key encoded as 64 hexadecimal characters. Skillet persists it before delivery and refuses replacement when the guest already has an encrypted Partiu credential. |
+| `skillet/partiu/carto-api-key` | Optional | Password = production CARTO API key from the CARTO account. Omit to disable CARTO-backed map enrichment; test instances never receive this provider credential. |
+| `skillet/partiu/aviationstack-api-key` | Optional | Password = production Aviationstack API key from the provider account. Omit to disable flight lookup; test instances never receive this provider credential. |
+| `skillet/partiu/ai-suggestions-provider` | Optional | Password = explicit AI provider identifier for suggestions. Configure the matching API key when the provider requires one. |
+| `skillet/partiu/ai-suggestions-model` | Optional | Password = optional model identifier for the selected AI suggestions provider. |
+| `skillet/partiu/ai-suggestions-base-url` | Optional | Password = optional provider-compatible HTTPS API base URL for AI suggestions. |
+| `skillet/partiu/ai-suggestions-api-key` | Optional | Password = API key for the explicitly selected AI suggestions provider, when required by that provider. |
+
+## Partiu (test)
+
+Disposable instance-scoped signing and encryption key. Provider integrations remain disabled.
+
+| Entry | Status | Fields / how to obtain them |
+| --- | --- | --- |
+| `skillet/environments/test/hosts/<host>/instances/<instance>/partiu/secret-key` | Generated | Password = instance-scoped generated Partiu signing key for a disposable test VM. It remains in KeePassXC after VM destruction until removed. |
+
 ## Pi-hole
 
 Identity-protected UIs use the shared Tailscale allowlist and no application password. [Setup](skillet/crates/pihole/README.md#credentials-and-apply).

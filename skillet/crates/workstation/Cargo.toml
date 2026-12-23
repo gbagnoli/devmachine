@@ -16,6 +16,7 @@ skillet_kexec.workspace = true
 skillet_nut.workspace = true
 nix = { workspace = true, features = ["signal"] }
 skillet_gokapi.workspace = true
+skillet_partiu.workspace = true
 skillet_dreeve.workspace = true
 skillet_homeassistant.workspace = true
 skillet_joplin.workspace = true

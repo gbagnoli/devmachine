@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily Partiu backup
+[Timer]
+OnCalendar=*-*-* 04:45:00
+RandomizedDelaySec=15min
+Persistent=yes
+[Install]
+WantedBy=timers.target

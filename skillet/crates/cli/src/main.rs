@@ -63,6 +63,11 @@ enum Commands {
         #[command(subcommand)]
         command: skillet_cli_common::gokapi_runtime::Commands,
     },
+    /// Prepare, back up or restore the guest Partiu application
+    Partiu {
+        #[command(subcommand)]
+        command: skillet_cli_common::partiu_runtime::Commands,
+    },
     /// Reconcile the guest's linked Arr stack
     Media {
         #[command(subcommand)]
@@ -228,7 +233,7 @@ struct SecretDeliverArgs {
     publish_public_service: Vec<String>,
     /// Canonical host profile and default SSH alias
     hostname: String,
-    #[arg(value_parser = ["pihole", "pihole-dns", "tailscale", "caddy", "ddns", "datadog", "smtp", "network", "syncthing", "homeassistant", "joplin", "airtrail", "media", "gokapi"])]
+    #[arg(value_parser = ["pihole", "pihole-dns", "tailscale", "caddy", "ddns", "datadog", "smtp", "network", "syncthing", "homeassistant", "joplin", "airtrail", "media", "gokapi", "partiu"])]
     service: String,
     #[arg(long)]
     database: Option<PathBuf>,
@@ -493,6 +498,7 @@ fn dispatch(command: Commands) -> Result<()> {
             )?;
         }
         Commands::Gokapi { command } => skillet_cli_common::gokapi_runtime::dispatch(command)?,
+        Commands::Partiu { command } => skillet_cli_common::partiu_runtime::dispatch(command)?,
         Commands::Media { command } => skillet_cli_common::media_runtime::dispatch(command)?,
         Commands::Postgres { command } => skillet_cli_common::postgres_runtime::dispatch(command)?,
         Commands::Airtrail { command } => skillet_cli_common::airtrail_runtime::dispatch(command)?,
@@ -1702,6 +1708,7 @@ fn run_twice_and_check(name: &str, phase: ApplyPhase, inspect: bool) -> Result<(
         ApplyPhase::Plex => "plex",
         ApplyPhase::Dreeve => "dreeve",
         ApplyPhase::Gokapi => "gokapi",
+        ApplyPhase::Partiu => "partiu",
         ApplyPhase::IdracRecovery => "idrac-recovery",
     };
     for round in ["first", "second"] {

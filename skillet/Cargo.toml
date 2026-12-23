@@ -26,6 +26,7 @@ members = [
     "crates/gokapi",
     "crates/airtrail",
     "crates/dreeve",
+    "crates/partiu",
     "crates/media",
     "crates/sabnzbd",
     "crates/cli",
@@ -71,6 +72,7 @@ skillet_jellyfin = { path = "crates/jellyfin" }
 skillet_plex = { path = "crates/plex" }
 skillet_gokapi = { path = "crates/gokapi" }
 skillet_dreeve = { path = "crates/dreeve" }
+skillet_partiu = { path = "crates/partiu" }
 skillet_airtrail = { path = "crates/airtrail" }
 skillet_media = { path = "crates/media" }
 skillet_sabnzbd = { path = "crates/sabnzbd" }

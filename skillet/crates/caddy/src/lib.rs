@@ -291,7 +291,14 @@ impl CaddySites {
             services,
         )?;
         Ok(Self {
-            version: if services
+            version: if services.iter().any(|service| {
+                service
+                    .sharing
+                    .as_ref()
+                    .is_some_and(|s| s.policy == sharing::Policy::PartiuCalendarV1)
+            }) {
+                sharing::PARTIU_PAYLOAD_VERSION
+            } else if services
                 .iter()
                 .any(|service| service.origin_policy.is_canonical())
             {
@@ -421,7 +428,9 @@ impl CaddySites {
                 }
             }
         }
-        self.version = if matches!(mode, PublicDnsMode::Selected(_)) {
+        self.version = if self.has_partiu_calendar() {
+            sharing::PARTIU_PAYLOAD_VERSION
+        } else if matches!(mode, PublicDnsMode::Selected(_)) {
             11
         } else {
             10
@@ -532,6 +541,16 @@ impl CaddySites {
                 })
                 .cloned(),
         );
+        // A newly selected Partiu service requires newly delivered credentials.
+        // Retained UI credentials keep their original site inventory.
+        if sites.version < sharing::PARTIU_PAYLOAD_VERSION {
+            declarations.retain(|service| {
+                !service
+                    .sharing
+                    .as_ref()
+                    .is_some_and(|sharing| sharing.policy == sharing::Policy::PartiuCalendarV1)
+            });
+        }
         Self::validate_against_declarations(sites, host, declarations)
     }
 
@@ -660,17 +679,27 @@ impl CaddySites {
                 .zone_domain
                 .as_ref()
                 .map(|zone| format!("pihole.{zone}")),
-            16..=17 => self.private_dashboard_service_hostname(),
+            16..=18 => self.private_dashboard_service_hostname(),
             _ => None,
         }
     }
 
     pub fn with_dreeve(mut self, policy: dreeve::Policy) -> Result<Self, CaddyError> {
-        self.version = dreeve::PAYLOAD_VERSION;
+        self.version = if self.has_partiu_calendar() {
+            sharing::PARTIU_PAYLOAD_VERSION
+        } else {
+            dreeve::PAYLOAD_VERSION
+        };
         policy.names(&self)?;
         self.dreeve = Some(policy);
         validate_payload_version(&self)?;
         Ok(self)
+    }
+
+    pub fn has_partiu_calendar(&self) -> bool {
+        self.services
+            .iter()
+            .any(|site| site.public_routes == Some(sharing::Policy::PartiuCalendarV1))
     }
 
     pub fn render(&self) -> String {
@@ -750,8 +779,15 @@ impl CaddySites {
         } else {
             ""
         };
+        let calendar_log = if self.has_partiu_calendar() {
+            "    log {\n        format filter {\n            wrap json\n            fields {\n                request delete\n                msg regexp partiu_cal_[A-Za-z0-9_-]+ REDACTED\n                error regexp partiu_cal_[A-Za-z0-9_-]+ REDACTED\n            }\n        }\n    }\n"
+        } else if !cache.is_empty() {
+            "    log {\n        format filter {\n            wrap json\n            fields {\n                request delete\n            }\n        }\n    }\n"
+        } else {
+            ""
+        };
         let mut config = format!(
-            "{{\n    admin off\n{acme}    acme_dns cloudflare {{env.CF_API_TOKEN}}\n{cache}}}\n"
+            "{{\n    admin off\n{acme}    acme_dns cloudflare {{env.CF_API_TOKEN}}\n{cache}{calendar_log}}}\n"
         );
         let homer_origins = self
             .services
@@ -846,6 +882,7 @@ fn render_site(
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
     config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
+    config.push_str(&sharing::render_same_origin(service, hostname));
     let dashboard_peer = match sites.pihole_dashboard {
         pihole_dashboard::Role::Dashboard => Some("home-members"),
         pihole_dashboard::Role::Receiver { dashboard } => Some(dashboard),
@@ -886,7 +923,10 @@ fn render_site(
         );
         return config;
     }
-    if let Some(policy) = service.public_routes {
+    if let Some(policy) = service
+        .public_routes
+        .filter(|policy| *policy != sharing::Policy::PartiuCalendarV1)
+    {
         let private_hostname = sites
             .services
             .iter()
@@ -937,7 +977,7 @@ fn render_identity_policy(
     // integration landing page as a top-level GET navigation without Origin;
     // API/subresource requests keep their cross-site checks, and forward_auth
     // still authorizes this request using the actual tailnet peer.
-    let navigation_guard = if service.name == "homeassistant" {
+    let mut navigation_guard = if service.name == "homeassistant" {
         format!(
             " && !({{http.request.method}} == \"GET\" && {{http.request.uri.path}} == \"{}\" && {{http.request.header.Origin}} == \"\" && {{http.request.header.Sec-Fetch-Mode}} == \"navigate\" && {{http.request.header.Sec-Fetch-Dest}} == \"document\")",
             skillet_homeassistant::CONFIG_FLOW_REDIRECT_PATH
@@ -952,6 +992,7 @@ fn render_identity_policy(
     } else {
         String::new()
     };
+    navigation_guard.push_str(sharing::oidc_navigation_guard(service.public_routes));
     let cross_site_exceptions = if service.cross_site_get_paths.is_empty() {
         String::new()
     } else {
@@ -1746,8 +1787,10 @@ fn validate_payload_version(sites: &CaddySites) -> Result<(), CaddyError> {
     if let Some(policy) = &sites.dreeve {
         policy.names(sites)?;
     }
-    if !matches!(sites.version, 2..=dreeve::PAYLOAD_VERSION)
-        || (sites.version == dreeve::PAYLOAD_VERSION) != sites.dreeve.is_some()
+    if !matches!(sites.version, 2..=sharing::PARTIU_PAYLOAD_VERSION)
+        || (sites.version == sharing::PARTIU_PAYLOAD_VERSION) != sites.has_partiu_calendar()
+        || (sites.version < sharing::PARTIU_PAYLOAD_VERSION
+            && (sites.version == dreeve::PAYLOAD_VERSION) != sites.dreeve.is_some())
         || (sites.version < dreeve::PAYLOAD_VERSION
             && (sites.version >= 13) != sites.dashboard_vips.is_some())
         || (sites.version <= tenant::PAYLOAD_VERSION

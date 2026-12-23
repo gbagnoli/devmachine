@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 #[serde(rename_all = "snake_case")]
 pub enum Policy {
     Gokapi224,
+    PartiuCalendarV1,
 }
+
+pub const PARTIU_PAYLOAD_VERSION: u8 = 18;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -35,10 +38,27 @@ pub(super) fn extend(
             || !declaration.public_names.is_empty()
             || declaration.transport != UpstreamTransport::Bridge
             || declaration.cache.is_some()
-            || sharing.names.is_empty()
         {
             return Err(CaddyError::InvalidConfiguration(
                 "sharing requires a private identity-protected bridge and public names".into(),
+            ));
+        }
+        if sharing.policy == Policy::PartiuCalendarV1 {
+            if !sharing.names.is_empty() || declaration.name != "partiu" {
+                return Err(CaddyError::InvalidConfiguration(
+                    "Partiu calendar feeds require the canonical private UI origin".into(),
+                ));
+            }
+            let site = sites
+                .iter_mut()
+                .find(|site| site.name == declaration.name)
+                .ok_or_else(|| CaddyError::InvalidConfiguration("sharing owner absent".into()))?;
+            site.public_routes = Some(sharing.policy);
+            continue;
+        }
+        if sharing.names.is_empty() {
+            return Err(CaddyError::InvalidConfiguration(
+                "sharing requires public names".into(),
             ));
         }
         let zone = zone.ok_or_else(|| {
@@ -99,6 +119,7 @@ pub fn render(policy: Policy, upstream: &str, private_hostname: Option<&str>) ->
     });
 
     match policy {
+        Policy::PartiuCalendarV1 => String::new(),
         Policy::Gokapi224 => format!(
             r#"        @encoded_path expression `{{http.request.orig_uri}}.matches('^[^?]*%')`
         respond @encoded_path 403
@@ -137,3 +158,37 @@ pub fn render(policy: Policy, upstream: &str, private_hostname: Option<&str>) ->
 
 #[cfg(test)]
 mod tests;
+
+/// Partiu's bearer-token endpoint lives on its canonical dashboard origin.
+/// The raw URI excludes encoded paths, query strings and normalized variants.
+pub(super) fn render_same_origin(site: &CaddySite, hostname: &str) -> String {
+    if site.public_routes != Some(Policy::PartiuCalendarV1) || hostname != site.hostname {
+        return String::new();
+    }
+    let upstream = super::upstream_target(site);
+    format!(
+        r"        @partiu_calendar {{
+            method GET HEAD
+            expression `{{http.request.orig_uri}}.matches('^/api/calendar-feeds/partiu_cal_[A-Za-z0-9_-]{{43}}/travel[.]ics$')`
+        }}
+        handle @partiu_calendar {{
+            header Referrer-Policy no-referrer
+            reverse_proxy {upstream} {{
+                header_up -Authorization
+                header_up -Cookie
+                header_up -X-Auth-Request-User
+                header_up -X-Auth-Request-Email
+                header_up -X-Forwarded-User
+            }}
+        }}
+"
+    )
+}
+
+pub(super) fn oidc_navigation_guard(policy: Option<Policy>) -> &'static str {
+    if policy == Some(Policy::PartiuCalendarV1) {
+        " && !({http.request.method} == \"GET\" && {http.request.uri.path} == \"/api/auth/oidc/callback\" && {http.request.header.Origin} == \"\" && {http.request.header.Sec-Fetch-Mode} == \"navigate\" && {http.request.header.Sec-Fetch-Dest} == \"document\")"
+    } else {
+        ""
+    }
+}

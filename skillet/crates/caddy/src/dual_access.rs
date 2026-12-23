@@ -52,7 +52,7 @@ impl DnsInventory {
                 continue;
             }
             // Pre-dashboard payloads must retain their original inventory.
-            if *name == crate::pihole_dashboard::SERVICE
+            if matches!(*name, crate::pihole_dashboard::SERVICE | "partiu")
                 && !sites.services.iter().any(|site| site.name == *name)
             {
                 continue;

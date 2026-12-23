@@ -509,7 +509,7 @@ pub fn deliver_persistent_ui(
         && (request.host != "donbot" || request.google_oauth.is_some())
     {
         plan.sites.dashboard_vips = Some(tailnet.dashboard_service(request.host)?);
-        plan.sites.version = 16;
+        plan.sites.version = plan.sites.version.max(16);
     }
     configure_google_pilot(&mut plan, request, profile.dual_access_services)?;
     if let Some(token) = request.homeassistant_api_token {
@@ -929,7 +929,10 @@ fn configure_tenant(
     }
     tenant.validate(&plan.sites)?;
     plan.sites.tenant = Some(tenant.clone());
-    plan.sites.version = skillet_caddy::tenant::PAYLOAD_VERSION;
+    plan.sites.version = plan
+        .sites
+        .version
+        .max(skillet_caddy::tenant::PAYLOAD_VERSION);
     Ok(())
 }
 

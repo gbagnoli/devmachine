@@ -288,6 +288,10 @@ fn current_runner_wraps_native_dependencies_and_cleans_up() {
             "skillet-gokapi-apply.service",
             "skillet-gokapi-initialize.service",
         ),
+        (
+            "skillet-partiu-apply.service",
+            "skillet-partiu-proxy.service",
+        ),
         ("skillet-caddy-apply.service", "skillet-tailnet-ui.service"),
     ] {
         for fail_start in [false, true] {

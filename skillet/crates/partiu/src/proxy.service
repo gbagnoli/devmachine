@@ -1,0 +1,9 @@
+[Unit]
+Description=Prepare Partiu trusted proxy ranges
+Before=partiu.service
+After=NETWORK_UNIT
+Requires=NETWORK_UNIT
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/skillet partiu prepare-proxy --host-file /etc/skillet/host
+UMask=0077

@@ -509,6 +509,7 @@ fn donbot_declares_joplin_and_airtrail_uis_that_register_with_homer_and_caddy() 
         [
             "pihole",
             "syncthing",
+            "partiu",
             "joplin",
             "airtrail",
             "syncthing-personal",

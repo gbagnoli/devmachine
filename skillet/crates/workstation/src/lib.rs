@@ -35,6 +35,7 @@ pub mod media_provisioning;
 
 pub mod dreeve_provisioning;
 pub mod gokapi_provisioning;
+pub mod partiu_provisioning;
 
 pub mod sudo;
 

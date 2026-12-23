@@ -39,6 +39,7 @@ pub enum HostApplyPhase {
     Media,
     Plex,
     Gokapi,
+    Partiu,
     Dreeve,
     IdracRecovery,
 }
@@ -77,6 +78,7 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
                     | "skillet-airtrail-apply.service"
                     | skillet_media::APPLY_UNIT
                     | skillet_gokapi::APPLY_UNIT
+                    | skillet_partiu::APPLY_UNIT
                     | skillet_dreeve::APPLY_UNIT
                     | idrac_recovery::APPLY_UNIT
             ),
@@ -102,6 +104,10 @@ fn credential_names_for_phase(profile: &HostProfile, phase: HostApplyPhase) -> V
             }
             HostApplyPhase::Dreeve => {
                 consumer.credential == skillet_dreeve::CREDENTIAL
+                    || consumer.credential == CADDY_SITES_CREDENTIAL
+            }
+            HostApplyPhase::Partiu => {
+                consumer.credential == skillet_partiu::CREDENTIAL
                     || consumer.credential == CADDY_SITES_CREDENTIAL
             }
             HostApplyPhase::Gokapi => {
@@ -176,6 +182,8 @@ pub enum ApplyError {
     Plex(#[from] skillet_plex::Error),
     #[error(transparent)]
     Gokapi(#[from] skillet_gokapi::Error),
+    #[error(transparent)]
+    Partiu(#[from] skillet_partiu::Error),
     #[error(transparent)]
     Dreeve(#[from] skillet_dreeve::Error),
     #[error(transparent)]
@@ -563,6 +571,7 @@ fn apply_profile(
             | ServiceConfig::Media { .. }
             | ServiceConfig::Plex(_)
             | ServiceConfig::Gokapi(_)
+            | ServiceConfig::Partiu(_)
             | ServiceConfig::Dreeve { .. } => {}
             ServiceConfig::Pihole(_) => {
                 apply_pihole(system, files, profile, service, credentials)?;
@@ -716,6 +725,7 @@ pub fn apply_host_phase(
         HostApplyPhase::Airtrail => apply_airtrail_host(hostname, system, files, credentials),
         HostApplyPhase::Media => apply_media_host(hostname, system, files, credentials),
         HostApplyPhase::Gokapi => apply_gokapi_host(hostname, system, files, credentials),
+        HostApplyPhase::Partiu => apply_partiu_host(hostname, system, files, credentials),
         HostApplyPhase::Dreeve => apply_dreeve_host(hostname, system, files, credentials),
         HostApplyPhase::Plex => apply_plex_host(hostname, system, files, credentials),
     }
@@ -1476,6 +1486,52 @@ fn apply_dreeve_host(
         let origin = format!("https://{name}.{}", sites.machine_hostname);
         account.apply(system, files, slot, &origin, identity, &network.unit_name)?;
     }
+    Ok(())
+}
+
+fn apply_partiu_host(
+    hostname: &str,
+    system: &dyn SystemResource,
+    files: &dyn FileResource,
+    credentials: &CredentialInputs,
+) -> Result<(), ApplyError> {
+    let profile =
+        profile_for_name(hostname).ok_or_else(|| ApplyError::UnknownHost(hostname.into()))?;
+    let config = profile
+        .services
+        .iter()
+        .find_map(|service| match service.config {
+            ServiceConfig::Partiu(config) => Some(config),
+            _ => None,
+        })
+        .ok_or_else(|| ApplyError::FixtureInput("host does not declare Partiu".into()))?;
+    let sites = parse_profile_caddy_sites(
+        credentials.require(CADDY_SITES_CREDENTIAL)?,
+        &profile,
+        Vec::new(),
+    )?;
+    let canonical = sites
+        .services
+        .iter()
+        .find(|site| site.name == "partiu")
+        .ok_or_else(|| {
+            ApplyError::FixtureInput(
+                "Partiu UI declaration absent; redeliver Caddy configuration".into(),
+            )
+        })?;
+    let settings: skillet_partiu::Settings =
+        serde_json::from_str(credentials.require(skillet_partiu::CREDENTIAL)?)
+            .map_err(skillet_partiu::Error::from)?;
+    if settings.oidc.as_ref().is_some_and(|oidc| {
+        oidc.redirect_uri != format!("https://{}/api/auth/oidc/callback", canonical.hostname)
+    }) {
+        return Err(ApplyError::FixtureInput(
+            "Partiu OIDC callback does not match canonical hostname".into(),
+        ));
+    }
+    let network = skillet_caddy::private_network(hostname, "partiu");
+    skillet_podman::ensure_network(system, files, &network)?;
+    skillet_partiu::apply(system, files, config, &network.unit_name, &settings)?;
     Ok(())
 }
 

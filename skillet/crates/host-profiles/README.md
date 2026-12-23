@@ -26,6 +26,7 @@ stay in the vault or private installation inputs.
 | Jellyfin | [Jellyfin](../jellyfin/README.md) |
 | Plex | [Plex](../plex/README.md) |
 | File sharing | [Gokapi](../gokapi/README.md) |
+| Trip planning and calendar feeds | [Partiu](../partiu/README.md) |
 | AirTrail | [AirTrail](../airtrail/README.md) |
 | Arr / download clients | [Media](../media/README.md), [SABnzbd](../sabnzbd/README.md) |
 | Mail relay | [SMTP](../smtp/README.md) |

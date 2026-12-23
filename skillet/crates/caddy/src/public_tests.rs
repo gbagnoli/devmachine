@@ -760,3 +760,21 @@ fn real_caddy_dreeve_configuration_adapts() {
         &sites.render_dual_access(&["files"]).unwrap(),
     );
 }
+
+#[test]
+#[ignore = "requires Podman and the Caddy container image"]
+fn real_partiu_calendar_configuration_adapts() {
+    let root = tempfile::tempdir().unwrap();
+    let mut service = public_service();
+    service.name = "partiu".into();
+    service.upstream = "partiu".into();
+    service.port = 8000;
+    service.public_names.clear();
+    service.tailnet_identity = true;
+    service.sharing = Some(sharing::Declaration {
+        names: vec![],
+        policy: sharing::Policy::PartiuCalendarV1,
+    });
+    let config = sites(&[service]).render_dual_access(&["partiu"]).unwrap();
+    adapt_caddyfile(&root.path().join("Caddyfile"), &config);
+}

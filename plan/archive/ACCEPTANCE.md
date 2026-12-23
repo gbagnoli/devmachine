@@ -6751,3 +6751,35 @@ trial remains independent future work. The original source data was retained.
 The operator confirmed the Google Photos synchronization completed successfully
 on Donbot following the rclone/GPTH Takeout download. This closes the remaining
 Google Photos migration follow-up.
+
+### 2026-12-23 — Partiu feature image and Skillet integration
+
+The operator's fork published the calendar-subscriptions feature image in
+GitHub Actions run 51187808219. The branch and immutable commit tag
+`sha-10af2aa609d1be17184af22e3c79dfea87c4f979` resolved anonymously to the
+same amd64 digest
+`sha256:9c0ad166c80323f721b58b565ebd243ae732f5138292232eb0e0a0a70b1d66f6`.
+An isolated native container passed non-root startup, SQLite initialization,
+account and subscription creation, GET/HEAD, ETag 304, management denial
+and revocation checks. The Caddy container adapted the full Donbot config
+using the selected cache image. Separate real-proxy matcher checks verified
+method/raw-path restrictions, nearby denials and removal of supplied identity
+and browser credentials.
+
+Formatting, strict workspace Clippy, workspace all-target tests and Joey
+Fedora base repeat apply passed. The owned `donbot-test-partiu-check` VM
+required recovery after the bootstrap service reached its 45-minute timeout;
+its underlying rebase finished successfully, and restarting bootstrap
+completed signed boot. An initial base readiness retry encountered the
+effective temporary ExecStart check, then filesystem exhaustion on the 10 GiB
+guest disk. The ownership-checked resize to 48 GiB and Btrfs expansion resolved
+the capacity failure. The standard real-systemd/Podman smoke test completed
+successfully, including reboot and readiness. Native Partiu activation from
+synthetic encrypted settings confirmed the application and backup timer active,
+no published host port, native account/subscription creation and feed access,
+repeat apply preserving container identity, deletion, and restoration from
+the consistent archive. Partiu reboot with the matching runtime pair remains
+open, as do the production OAuth callback, browser and calendar-provider tests.
+The production vault was locked during the credential check. An earlier VM
+creation intent (`donbot-test-partiu`) has no domain and retains its incomplete
+prepared manifest for recovery.

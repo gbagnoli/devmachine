@@ -156,6 +156,15 @@ Homer includes both the private administration site and its public sharing site
 in the owner's dashboard group. The public root serves a static informational
 message; it does not proxy an additional application endpoint.
 
+## Partiu calendar subscription boundary
+
+Partiu generates subscription URLs from the browser origin. Its dual-access UI
+therefore has one same-origin public feed exception selected by version 18 Caddy
+credentials. Native bearer-token validation remains responsible for feed access
+and revocation, with the regular identity gate covering management and other
+routes. See the [Partiu design](partiu.md) for the exact route, methods and
+credential-handling policy.
+
 ## Parallel deployment and cutover
 
 Public services have both machine-specific temporary names and retained final

@@ -89,6 +89,15 @@ pub(super) fn install(
         system,
         files,
         profile,
+        "partiu",
+        "Partiu",
+        "partiu",
+        &[skillet_partiu::CREDENTIAL],
+    )?;
+    install_application(
+        system,
+        files,
+        profile,
         "gokapi",
         "Gokapi",
         "gokapi",

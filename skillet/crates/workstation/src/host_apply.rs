@@ -50,6 +50,9 @@ pub fn temporary_arguments(unit: &str) -> Option<&'static [&'static str]> {
         "skillet-gokapi-apply.service" => {
             Some(&["apply", "--host-file", HOST_FILE, "--phase", "gokapi"])
         }
+        "skillet-partiu-apply.service" => {
+            Some(&["apply", "--host-file", HOST_FILE, "--phase", "partiu"])
+        }
         skillet_homeassistant::zigbee::UNIT => {
             Some(&["homeassistant", "zigbee", "--host-file", HOST_FILE])
         }
@@ -94,6 +97,15 @@ pub fn temporary_dependency(unit: &str) -> Option<(&'static str, &'static [&'sta
         "skillet-caddy-apply.service" => {
             Some(("skillet-tailnet-ui.service", &["tailnet-ui", "serve"]))
         }
+        "skillet-partiu-apply.service" => Some((
+            "skillet-partiu-proxy.service",
+            &[
+                "partiu",
+                "prepare-proxy",
+                "--host-file",
+                "/etc/skillet/host",
+            ],
+        )),
         "skillet-gokapi-apply.service" => Some((
             "skillet-gokapi-initialize.service",
             &["gokapi", "initialize", "--host-file", "/etc/skillet/host"],
@@ -233,6 +245,7 @@ fn add_service_nodes(profile: &HostProfile, nodes: &mut Vec<Node>, has_caddy: bo
     for (service, unit, stages, uses_caddy, production_only) in [
         ("pihole", skillet_pihole::dns::UNIT, true, false, false),
         ("gokapi", "skillet-gokapi-apply.service", true, true, false),
+        ("partiu", "skillet-partiu-apply.service", true, true, false),
         ("dreeve", skillet_dreeve::APPLY_UNIT, false, true, false),
         ("plex", "skillet-plex-apply.service", false, true, false),
         ("joplin", "skillet-joplin-apply.service", true, true, false),

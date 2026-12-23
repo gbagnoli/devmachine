@@ -126,6 +126,7 @@ pub(super) fn deliver_with_vault(
             return deliver_homeassistant_from_vault(args, vault, transport, activation)
         }
         "joplin" => deliver_joplin_from_vault(args, vault, transport, activation)?,
+        "partiu" => deliver_partiu_from_vault(args, vault, transport, activation)?,
         "gokapi" => skillet_workstation::gokapi_provisioning::deliver(
             &args.hostname,
             args.environment.policy(),
@@ -283,7 +284,7 @@ fn validate_delivery_service(hostname: &str, service: &str) -> Result<skillet_ho
     }
     match service {
         "pihole" | "tailscale" | "ddns" | "datadog" | "smtp" | "network" | "syncthing"
-        | "homeassistant" | "joplin" | "airtrail" | "media" | "gokapi"
+        | "homeassistant" | "joplin" | "airtrail" | "media" | "gokapi" | "partiu"
             if !profile.supports_service(service) =>
         {
             Err(anyhow!(
@@ -294,9 +295,45 @@ fn validate_delivery_service(hostname: &str, service: &str) -> Result<skillet_ho
             Err(anyhow!("host {hostname} declares no UI services"))
         }
         "pihole" | "tailscale" | "caddy" | "ddns" | "datadog" | "smtp" | "network"
-        | "syncthing" | "homeassistant" | "joplin" | "airtrail" | "media" | "gokapi" => Ok(profile),
+        | "syncthing" | "homeassistant" | "joplin" | "airtrail" | "media" | "gokapi" | "partiu" => {
+            Ok(profile)
+        }
         unsupported => Err(anyhow!("unsupported secret service {unsupported}")),
     }
+}
+
+fn deliver_partiu_from_vault(
+    args: &SecretDeliverArgs,
+    vault: &mut Vault,
+    transport: &impl GuestTransport,
+    activation: skillet_vm::credential::ActivationPolicy,
+) -> Result<()> {
+    let policy = args.environment.policy();
+    let (google, _) = google_ui_inputs(&args.hostname, policy.vault_name(), vault)?;
+    let origin = if google.is_some() {
+        let zone_id = vault
+            .get(&policy.cloudflare_zone_entry())?
+            .ok_or_else(|| anyhow!("missing Cloudflare zone entry"))?;
+        let token = vault
+            .get("skillet/cloudflare/token-creator")?
+            .ok_or_else(|| anyhow!("missing Cloudflare token creator entry"))?;
+        let zone = skillet_workstation::cloudflare::Cloudflare::new().zone(&token, &zone_id)?;
+        let prefix = vault.get(&policy.ui_domain_entry())?;
+        let ui_domain = skillet_caddy::resolve_ui_domain(&zone.name, prefix.as_deref())?;
+        Some(format!("https://partiu.{}.{ui_domain}", args.hostname))
+    } else {
+        None
+    };
+    skillet_workstation::partiu_provisioning::deliver(
+        &args.hostname,
+        policy,
+        None,
+        &mut skillet_workstation::vault::VaultSecretStore::new(vault, args.key_file.as_deref()),
+        transport,
+        activation,
+        google.as_ref().zip(origin.as_deref()),
+    )?;
+    Ok(())
 }
 
 fn deliver_datadog_from_vault(
@@ -738,6 +775,26 @@ fn provision_vm_services(
     }
     if args.with_ui {
         let sites = provision_vm_ui(args, run_dir, transport, vault, &record)?;
+        if profile.supports_service("partiu") {
+            let origin = sites
+                .google_oauth
+                .as_ref()
+                .and_then(|_| sites.services.iter().find(|site| site.name == "partiu"))
+                .map(|site| format!("https://{}", site.hostname));
+            skillet_workstation::partiu_provisioning::deliver(
+                &args.hostname,
+                policy,
+                Some(&args.instance),
+                &mut skillet_workstation::vault::VaultSecretStore::new(
+                    vault,
+                    args.key_file.as_deref(),
+                ),
+                transport,
+                skillet_vm::credential::ActivationPolicy::DeferConsumer,
+                sites.google_oauth.as_ref().zip(origin.as_deref()),
+            )?;
+            skillet_workstation::host_apply::activate(transport, "skillet-partiu-apply.service")?;
+        }
         provision_vm_gokapi(args, profile, policy, transport, vault)?;
         if profile.supports_service("plex") {
             skillet_workstation::host_apply::activate(transport, "skillet-plex-apply.service")?;

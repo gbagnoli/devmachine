@@ -25,6 +25,7 @@ pub enum ApplyPhase {
     Media,
     Plex,
     Gokapi,
+    Partiu,
     Dreeve,
     IdracRecovery,
 }
@@ -51,6 +52,7 @@ pub fn apply_host_phase(
         ApplyPhase::Media => skillet_hosts::HostApplyPhase::Media,
         ApplyPhase::Dreeve => skillet_hosts::HostApplyPhase::Dreeve,
         ApplyPhase::Gokapi => skillet_hosts::HostApplyPhase::Gokapi,
+        ApplyPhase::Partiu => skillet_hosts::HostApplyPhase::Partiu,
         ApplyPhase::Plex => skillet_hosts::HostApplyPhase::Plex,
     };
     skillet_hosts::apply_host_phase(hostname, phase, system, files, credentials)

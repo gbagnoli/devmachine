@@ -4334,6 +4334,7 @@ dependencies = [
  "skillet_kexec",
  "skillet_media",
  "skillet_nut",
+ "skillet_partiu",
  "skillet_podman",
  "skillet_postgres",
  "skillet_smtp",
@@ -4515,6 +4516,7 @@ dependencies = [
  "skillet_media",
  "skillet_network",
  "skillet_nut",
+ "skillet_partiu",
  "skillet_pihole",
  "skillet_plex",
  "skillet_podman",
@@ -4599,6 +4601,23 @@ dependencies = [
  "thiserror 1.0.69",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "skillet_partiu"
+version = "0.7.0"
+dependencies = [
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skillet_core",
+ "skillet_datadog",
+ "skillet_podman",
+ "tar",
+ "tempfile",
+ "thiserror 1.0.69",
+ "url",
 ]
 
 [[package]]
@@ -4759,6 +4778,7 @@ dependencies = [
  "skillet_media",
  "skillet_network",
  "skillet_nut",
+ "skillet_partiu",
  "skillet_pihole",
  "skillet_smtp",
  "skillet_syncthing",

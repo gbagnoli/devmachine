@@ -12,6 +12,7 @@ skillet_unifi.workspace = true
 skillet_btrbk.workspace = true
 skillet_kexec.workspace = true
 skillet_gokapi.workspace = true
+skillet_partiu.workspace = true
 skillet_homeassistant.workspace = true
 skillet_joplin.workspace = true
 skillet_airtrail.workspace = true
