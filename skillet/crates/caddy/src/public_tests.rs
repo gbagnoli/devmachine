@@ -762,6 +762,34 @@ fn real_caddy_dreeve_configuration_adapts() {
 }
 
 #[test]
+fn partiu_identity_header_is_removed_before_auth_and_derived_after_auth() {
+    let mut service = public_service();
+    service.name = "partiu".into();
+    service.upstream = "partiu".into();
+    service.port = 8000;
+    service.public_names.clear();
+    service.tailnet_identity = true;
+    service.sharing = Some(sharing::Declaration {
+        names: vec![],
+        policy: sharing::Policy::PartiuCalendarV1,
+    });
+    let config = sites(&[service]).render_dual_access(&["partiu"]).unwrap();
+    let scrub = config
+        .find("request_header -X-Partiu-Verified-User")
+        .unwrap();
+    let calendar = config.find("handle @partiu_calendar").unwrap();
+    let tailnet_gate = config.find("forward_auth @dual_tailnet").unwrap();
+    let google_gate = config.find("reverse_proxy @dual_public").unwrap();
+    let identity_set = config
+        .find("request_header X-Partiu-Verified-User {http.request.header.X-Skillet-User}")
+        .unwrap();
+    assert!(scrub < calendar && calendar < tailnet_gate && tailnet_gate < identity_set);
+    assert!(google_gate < identity_set);
+    assert!(config.contains("@partiu_identity_missing"));
+    assert!(config.contains("header_up -X-Partiu-Verified-User"));
+}
+
+#[test]
 #[ignore = "requires Podman and the Caddy container image"]
 fn real_partiu_calendar_configuration_adapts() {
     let root = tempfile::tempdir().unwrap();

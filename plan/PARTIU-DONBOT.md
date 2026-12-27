@@ -1,8 +1,8 @@
 # Partiu on Donbot
 
-Status: implementation and disposable VM acceptance complete; production
-acceptance pending. Deploy the calendar-subscriptions feature branch from the operator's
-fork. See [design](../design/partiu.md).
+Status: shared administrator login passed isolated upgrade and proxy checks.
+Production activation and live client verification remain. See
+[design](../design/partiu.md).
 
 1. **Published.** The feature-branch channel and immutable commit tag were
    published by GitHub Actions run 51187808219. Anonymous registry inspection
@@ -30,5 +30,12 @@ fork. See [design](../design/partiu.md).
    passed a real reboot, preserving the subscription, private backend, proxy
    setup and backup timer. Partiu responded to native HTTP after boot.
    Record actual client/provider checks separately.
-6. Deliver production credentials, register the OIDC callback and apply
-   Donbot. Verify real browser account linking and hosted calendar refresh.
+6. **Installed.** The operator confirmed installation on Donbot. Retain the
+   existing account and its data when selecting the shared login.
+7. **Validated in isolation.** The published image passed account migration
+   and calendar checks. Caddy passed both simulated provider paths. The
+   disposable guest accepted both identities, rejected stale cookies and an
+   invalid account mapping, and retained its subscription on repeat apply.
+   See the [acceptance record](archive/ACCEPTANCE.md).
+8. Apply the declared shared-admin policy to Donbot and verify both people's
+   browser sessions and hosted calendar refresh.

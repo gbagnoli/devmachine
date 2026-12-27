@@ -5,7 +5,7 @@ use crate::{
     vault::SecretStore,
 };
 use skillet_caddy::dual_access::GoogleCredentials;
-use skillet_partiu::{AiSuggestions, OidcSettings, Settings, APPLY_UNIT, CREDENTIAL};
+use skillet_partiu::{AiSuggestions, OidcSettings, Settings, SharedAdmin, APPLY_UNIT, CREDENTIAL};
 use skillet_vm::{credential, transport::GuestTransport};
 
 const SECRET_KEY: &str = "skillet/partiu/secret-key";
@@ -15,6 +15,8 @@ const AI_PROVIDER: &str = "skillet/partiu/ai-suggestions-provider";
 const AI_MODEL: &str = "skillet/partiu/ai-suggestions-model";
 const AI_BASE_URL: &str = "skillet/partiu/ai-suggestions-base-url";
 const AI_API_KEY: &str = "skillet/partiu/ai-suggestions-api-key";
+const SHARED_ADMIN: &str = "skillet/partiu/shared-admin";
+const UI_USERS: &str = skillet_caddy::auth::USERS_ENTRY;
 
 pub fn deliver(
     host: &str,
@@ -28,6 +30,17 @@ pub fn deliver(
     let profile = skillet_hosts::profile_for_name(host)
         .filter(|profile| profile.supports_service("partiu"))
         .ok_or_else(|| invalid("host does not declare Partiu"))?;
+    if policy.environment() == Environment::Production
+        && profile
+            .ui_services()
+            .iter()
+            .find(|ui| ui.name == "partiu")
+            .is_none_or(|ui| !ui.tailnet_identity)
+    {
+        return Err(invalid(
+            "Partiu shared admin requires its declared Caddy Tailscale identity gate",
+        ));
+    }
     let key_path = if policy.environment() == Environment::Test {
         let instance = instance
             .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
@@ -60,45 +73,7 @@ pub fn deliver(
         value
     };
     let production = policy.environment() == Environment::Production;
-    let optional = |path: &str| {
-        if production {
-            store.get(path).map(|v| v.filter(|s| !s.trim().is_empty()))
-        } else {
-            Ok(None)
-        }
-    };
-    let ai_provider = optional(AI_PROVIDER)?;
-    let ai_model = optional(AI_MODEL)?;
-    let ai_base_url = optional(AI_BASE_URL)?;
-    let configured_key = optional(AI_API_KEY)?;
-    let ai_suggestions =
-        match (ai_provider, ai_model, ai_base_url, configured_key) {
-            (None, None, None, None) => None,
-            (Some(provider), model, base_url, api_key) => Some(AiSuggestions {
-                provider,
-                model,
-                base_url,
-                api_key,
-            }),
-            _ => return Err(invalid(
-                "AI suggestions require an explicit provider; model, API key and base URL depend on provider",
-            )),
-        };
-    let oidc = google.map(|(google, origin)| {
-        let (client_id, client_secret) = google.oidc_client();
-        OidcSettings {
-            client_id: client_id.into(),
-            client_secret: client_secret.into(),
-            redirect_uri: format!("{}/api/auth/oidc/callback", origin.trim_end_matches('/')),
-        }
-    });
-    let settings = Settings {
-        secret_key,
-        carto_api_key: optional(CARTO_KEY)?,
-        aviationstack_api_key: optional(AVIATIONSTACK_KEY)?,
-        ai_suggestions,
-        oidc,
-    };
+    let settings = resolve_settings(secret_key, production, store, google)?;
     settings
         .validate()
         .map_err(|_| invalid("invalid Partiu settings"))?;
@@ -113,6 +88,127 @@ pub fn deliver(
         &payload,
     )?;
     Ok(())
+}
+
+fn resolve_settings(
+    secret_key: String,
+    production: bool,
+    store: &impl SecretStore,
+    google: Option<(&GoogleCredentials, &str)>,
+) -> Result<Settings, CredentialDeliveryError> {
+    let shared_admin = resolve_shared_admin(production, store)?;
+    let ai_provider = optional_value(production, store, AI_PROVIDER)?;
+    let ai_model = optional_value(production, store, AI_MODEL)?;
+    let ai_base_url = optional_value(production, store, AI_BASE_URL)?;
+    let api_key = optional_value(production, store, AI_API_KEY)?;
+    let ai_suggestions = match (ai_provider, ai_model, ai_base_url, api_key) {
+        (None, None, None, None) => None,
+        (Some(provider), model, base_url, api_key) => Some(AiSuggestions {
+            provider,
+            model,
+            base_url,
+            api_key,
+        }),
+        _ => {
+            return Err(invalid(
+                "AI suggestions require an explicit provider; model, API key and base URL depend on provider",
+            ));
+        }
+    };
+    let oidc = shared_admin
+        .is_none()
+        .then_some(google)
+        .flatten()
+        .map(|(google, origin)| {
+            let (client_id, client_secret) = google.oidc_client();
+            OidcSettings {
+                client_id: client_id.into(),
+                client_secret: client_secret.into(),
+                redirect_uri: format!("{}/api/auth/oidc/callback", origin.trim_end_matches('/')),
+            }
+        });
+    Ok(Settings {
+        secret_key,
+        carto_api_key: optional_value(production, store, CARTO_KEY)?,
+        aviationstack_api_key: optional_value(production, store, AVIATIONSTACK_KEY)?,
+        ai_suggestions,
+        oidc,
+        shared_admin,
+    })
+}
+
+fn optional_value(
+    production: bool,
+    store: &impl SecretStore,
+    path: &str,
+) -> Result<Option<String>, CredentialDeliveryError> {
+    if production {
+        store
+            .get(path)
+            .map(|value| value.filter(|value| !value.trim().is_empty()))
+            .map_err(Into::into)
+    } else {
+        Ok(None)
+    }
+}
+
+fn resolve_shared_admin(
+    production: bool,
+    store: &impl SecretStore,
+) -> Result<Option<SharedAdmin>, CredentialDeliveryError> {
+    if !production || !store.entry_exists(SHARED_ADMIN)? {
+        return Ok(None);
+    }
+    let id = store
+        .get_field(SHARED_ADMIN, "Username")?
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| invalid("Partiu shared-admin Username is missing or empty"))?;
+    let id = id
+        .parse::<u64>()
+        .ok()
+        .filter(|id| *id > 0 && i64::try_from(*id).is_ok())
+        .ok_or_else(|| {
+            invalid("Partiu shared-admin Username must be a positive numeric account ID")
+        })?;
+    let raw_logins = store
+        .get_field(SHARED_ADMIN, "Password")?
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| invalid("Partiu shared-admin Password is missing"))?;
+    let logins = parse_shared_logins(&raw_logins)?;
+    let allowed = store.get(UI_USERS)?.ok_or_else(|| {
+        invalid("Partiu shared admin requires the existing UI identity allowlist")
+    })?;
+    let allowed = skillet_caddy::auth::Policy::parse_users(&allowed)
+        .map_err(|_| invalid("invalid existing UI identity allowlist"))?;
+    if logins
+        .iter()
+        .any(|login| !allowed.iter().any(|user| user == login))
+    {
+        return Err(invalid(
+            "Partiu shared-admin logins must exactly match the existing UI identity allowlist",
+        ));
+    }
+    Ok(Some(SharedAdmin {
+        user_id: id,
+        logins,
+    }))
+}
+
+fn parse_shared_logins(value: &str) -> Result<Vec<String>, CredentialDeliveryError> {
+    let logins: Vec<String> = value
+        .split([',', '\n'])
+        .map(str::trim)
+        .map(str::to_owned)
+        .collect();
+    if logins.len() != 2
+        || logins.iter().any(String::is_empty)
+        || logins[0].eq_ignore_ascii_case(&logins[1])
+        || skillet_caddy::auth::Policy::parse_users(&logins.join("\n"))
+            .map_or(true, |parsed| parsed.len() != 2)
+    {
+        return Err(invalid("Partiu shared-admin Password must contain exactly two distinct complete LoginName values"));
+    }
+    Ok(logins)
 }
 
 fn invalid(message: &str) -> CredentialDeliveryError {

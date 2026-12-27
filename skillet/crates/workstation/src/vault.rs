@@ -118,6 +118,10 @@ impl Vault {
         lookup(&self.database, path)
     }
 
+    pub fn entry_exists(&self, path: &str) -> Result<bool, VaultError> {
+        Ok(find_entry(&self.database, path)?.is_some())
+    }
+
     /// Read a standard or custom field from an exact entry without logging values.
     pub fn get_field(&self, path: &str, field: &str) -> Result<Option<String>, VaultError> {
         lookup_field(&self.database, path, field)
@@ -351,6 +355,12 @@ impl Vault {
 /// Minimal exact-entry persistence boundary shared by workstation provisioners.
 pub trait SecretStore {
     fn get(&self, path: &str) -> Result<Option<String>, VaultError>;
+    fn entry_exists(&self, path: &str) -> Result<bool, VaultError> {
+        Ok(self.get(path)?.is_some())
+    }
+    fn get_field(&self, _path: &str, _field: &str) -> Result<Option<String>, VaultError> {
+        Ok(None)
+    }
     fn ensure_unchanged(&self) -> Result<(), VaultError>;
     fn save_verified(&mut self, path: &str, secret: &str) -> Result<(), VaultError>;
 }
@@ -369,6 +379,14 @@ impl<'a> VaultSecretStore<'a> {
 impl SecretStore for VaultSecretStore<'_> {
     fn get(&self, path: &str) -> Result<Option<String>, VaultError> {
         self.vault.get(path)
+    }
+
+    fn entry_exists(&self, path: &str) -> Result<bool, VaultError> {
+        self.vault.entry_exists(path)
+    }
+
+    fn get_field(&self, path: &str, field: &str) -> Result<Option<String>, VaultError> {
+        self.vault.get_field(path, field)
     }
 
     fn ensure_unchanged(&self) -> Result<(), VaultError> {

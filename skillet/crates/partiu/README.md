@@ -18,6 +18,40 @@ a model and HTTPS base URL. Supply an API key if the endpoint requires one.
 Provider-specific credentials are omitted on test VMs. See the
 [vault checklist](../../../SECRETS.md#partiu) for exact entry paths and fields.
 
+## Shared account behind Google and Tailscale
+
+To map both approved proxy identities to one existing Partiu admin, create
+`skillet/partiu/shared-admin` in KeePassXC. Set **Username** to that account's
+positive numeric Partiu user ID. Set **Password** to exactly the two full
+Google/Tailscale LoginName values, separated by a comma or newline. Both values
+must be distinct and already present in `skillet/tailscale/ui-users`. This
+entry is optional and production-only. With it present, Skillet sends the
+`PARTIU_PROXY_ADMIN` Podman secret, disables native Google OIDC provisioning,
+and the Partiu shared-account mode disables native username/password login. The
+declared Caddy Tailscale identity gate remains required.
+
+To find the numeric ID, sign in to Partiu as the existing admin and open
+`/api/auth/me`; use the `id` value only after confirming `is_admin` is true.
+The numeric ID must belong to the shared admin account that already exists in
+Partiu. For recovery or to return to normal per-user accounts and Google account
+linking, remove the entry and reapply Donbot with Skillet so the proxy mapping
+is removed. Do not delete the Partiu admin account or its database to change
+this setting.
+
+Run a full Donbot apply when enabling or disabling this mode so the proxy
+and application settings converge together. Before reboot, verify the apply
+promoted a build with shared-admin support or that the booted image already
+includes it. An older image runner rejects the new settings at startup even
+when the previously rendered container starts successfully.
+
+Each person opens the same
+dashboard using their own verified login. Both can change all account data,
+including the mailbox, API keys, trips and calendar subscriptions. Removing
+someone from the two-login policy blocks their next private request after
+apply. Revoke any previously issued calendar URLs separately when needed.
+
+## Native login
+
 Google OIDC reuses the host's Google OAuth client. Register this callback in the
 Google application, using the canonical Partiu hostname and UI domain:
 
@@ -28,6 +62,8 @@ https://partiu.<host>.<ui-domain>/api/auth/oidc/callback
 Complete the native admin setup behind Skillet's identity gate. Users link
 their Google accounts from Partiu's account settings and enter their individual
 Gmail app passwords in the native mailbox settings.
+
+## Calendar subscriptions
 
 Calendar subscriptions expose only the exact feed URL returned by Partiu:
 
@@ -49,4 +85,4 @@ sudo skillet partiu restore --archive /var/lib/data/syncthing/data/backups/parti
 ```
 
 The feature image currently uses the immutable
-`ghcr.io/gbagnoli/partiu:sha-10af2aa609d1be17184af22e3c79dfea87c4f979` tag.
+`ghcr.io/gbagnoli/partiu:sha-bb757d89896c4ee005d9b1e93cf0ad15a1e65af4` tag.

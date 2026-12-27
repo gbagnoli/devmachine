@@ -4,10 +4,36 @@ Partiu is a single multi-user application with native SQLite, a background
 mail import scheduler and a web UI. The selected Donbot caller runs the fork's
 calendar-subscriptions image on a dedicated private bridge; Caddy is the only
 web ingress. Keep incoming SMTP disabled and use native per-user IMAP settings.
-Google login and the Tailscale identity policy protect browser access, and
-native Partiu accounts retain ownership and collaboration authorization. Native
-OIDC can link those accounts using the existing Google client. Preserve native
-password recovery during enrollment and do not automatically link by username.
+Google login and the Tailscale identity policy protect browser access. By
+default native Partiu accounts retain ownership and collaboration authorization.
+Native OIDC can link those accounts using the existing Google client. Preserve
+native password recovery during enrollment and never link by username alone.
+
+## Shared household account
+
+The opt-in shared login grants two explicitly selected people the same
+existing Partiu administrator account. This gives either person access to
+all bookings, settings, mailbox connections and integrations, including trips
+where only one of them travels. The account ID pins the existing data owner.
+The operator enrolls that account before enabling shared access. Both logins
+must already be authorized for the private UI. Adding another dashboard user
+does not grant that user access to this account.
+
+Caddy removes caller-supplied identity headers and checks the actual peer
+through the existing [dual-access gate](private-ui-access.md). Only the
+authenticated Partiu route asserts a verified login to the application. The
+application is on a dedicated, strictly isolated bridge shared with Caddy,
+without published ports. The bridge and the host are part of the trust
+boundary. Public calendar reads carry only their native bearer token.
+
+In shared mode Partiu resolves the verified login against the encrypted
+policy on each request. It requires the pinned admin account to exist and
+retain its privileges. Missing or ambiguous identity, denied logins and
+invalid configuration fail closed. Native login and OIDC cannot select a
+different account. Removing the shared policy returns to native sign-in and
+preserves the account, its mail settings and subscription tokens.
+
+## Calendar subscriptions
 
 Use the existing host UI namespace as the canonical browser origin, reachable
 through the dual-access configuration. The calendar feature builds subscription

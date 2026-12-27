@@ -151,9 +151,28 @@ fn partiu_feed_is_versioned_same_origin_and_precedes_identity_policy() {
     assert!(rendered.contains("method GET HEAD"));
     assert!(rendered.contains("partiu_cal_[A-Za-z0-9_-]{43}/travel[.]ics$"));
     assert!(rendered.contains("header_up -Cookie"));
+    assert!(rendered.contains("header_up -X-Forwarded-Email"));
+    for identity_header in [
+        "X-Partiu-Verified-User",
+        "X-Skillet-User",
+        "X-Skillet-Peer",
+        "X-Skillet-Tag-Scope",
+        "X-Webauth-User",
+        "Remote-User",
+        "Tailscale-User",
+        "X-Auth-Request-User",
+        "X-Auth-Request-Email",
+        "X-Forwarded-Email",
+    ] {
+        assert!(rendered.contains(&format!("header_up -{identity_header}")));
+    }
     assert!(
         rendered.find("handle @partiu_calendar").unwrap() < rendered.find("forward_auth").unwrap()
     );
+    assert!(rendered.contains("request_header -X-Partiu-Verified-User"));
+    assert!(rendered.contains("@partiu_identity_missing"));
+    assert!(rendered
+        .contains("request_header X-Partiu-Verified-User {http.request.header.X-Skillet-User}"));
     assert!(rendered.contains("request delete"));
     let mut old = parsed;
     old.version = 10;

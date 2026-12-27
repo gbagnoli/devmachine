@@ -26,6 +26,7 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
         aviationstack_api_key: None,
         ai_suggestions: None,
         oidc: None,
+        shared_admin: None,
     };
     apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
     let unit = files.files.lock().unwrap()["/etc/containers/systemd/partiu.container"].clone();
@@ -70,8 +71,125 @@ fn ai_keys_require_explicit_supported_provider() {
             api_key: Some("fixture".into()),
         }),
         oidc: None,
+        shared_admin: None,
     };
     assert!(settings.validate().is_err());
     settings.ai_suggestions.as_mut().unwrap().model = Some("gpt-model".into());
     assert!(settings.validate().is_ok());
+}
+
+fn fixture() -> (MockSystem, MockFiles, Config) {
+    let system = MockSystem::new();
+    system.ensure_group("data", Some(3001)).unwrap();
+    system.ensure_user("data", Some(2001), Some(3001)).unwrap();
+    let files = MockFiles::new();
+    files.record_btrfs_mount(Path::new("/var"), "/dev/test", "/", "btrfs");
+    files.record_btrfs_mount(Path::new("/var/lib/data"), "/dev/test", "/data", "btrfs");
+    files.record_btrfs_subvolume(Path::new("/var/lib/data/syncthing"));
+    let config = Config {
+        state_path: "/var/lib/data/partiu",
+        backup_path: "/var/lib/data/syncthing/data/backups/partiu",
+        backup_subvolume: "/var/lib/data/syncthing",
+        owner: "data",
+        group: "data",
+    };
+    (system, files, config)
+}
+
+#[test]
+fn shared_admin_is_secret_mapped_changed_repeatable_and_removed() {
+    use sha2::{Digest as _, Sha256};
+
+    let (system, files, config) = fixture();
+    let first = SharedAdmin {
+        user_id: 17,
+        logins: vec!["one@example.invalid".into(), "two@example.invalid".into()],
+    };
+    let mut settings = Settings {
+        secret_key: "ab".repeat(32),
+        carto_api_key: None,
+        aviationstack_api_key: None,
+        ai_suggestions: None,
+        oidc: None,
+        shared_admin: Some(first.clone()),
+    };
+    let proxy_json = serde_json::to_string(&first).unwrap();
+    assert_eq!(
+        proxy_json,
+        r#"{"user_id":17,"logins":["one@example.invalid","two@example.invalid"]}"#
+    );
+    let digest = format!("{:x}", Sha256::digest(proxy_json.as_bytes()));
+
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    assert_eq!(
+        system.podman_secret_id("partiu_proxy_admin").unwrap(),
+        digest
+    );
+    let unit_path = "/etc/containers/systemd/partiu.container";
+    let unit = String::from_utf8_lossy(&files.files.lock().unwrap()[unit_path]).into_owned();
+    assert!(unit.contains("target=PARTIU_PROXY_ADMIN"));
+    assert!(!unit.contains("one@example.invalid"));
+    assert!(!unit.contains("two@example.invalid"));
+    assert!(!unit.contains(&proxy_json));
+
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    assert_eq!(
+        system.podman_secret_id("partiu_proxy_admin").unwrap(),
+        digest
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&files.files.lock().unwrap()[unit_path]),
+        unit
+    );
+
+    settings.shared_admin.as_mut().unwrap().user_id = 18;
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    let changed_json = serde_json::to_string(settings.shared_admin.as_ref().unwrap()).unwrap();
+    assert_ne!(
+        system.podman_secret_id("partiu_proxy_admin").unwrap(),
+        digest
+    );
+    assert_eq!(
+        system.podman_secret_id("partiu_proxy_admin").unwrap(),
+        format!("{:x}", Sha256::digest(changed_json.as_bytes()))
+    );
+
+    settings.shared_admin = None;
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    assert!(
+        !String::from_utf8_lossy(&files.files.lock().unwrap()[unit_path])
+            .contains("PARTIU_PROXY_ADMIN")
+    );
+    assert!(system.podman_secret_id("partiu_proxy_admin").is_err());
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+}
+
+#[test]
+fn shared_admin_rejects_native_oidc_and_retained_old_settings_decode() {
+    let mut settings = Settings {
+        secret_key: "ab".repeat(32),
+        carto_api_key: None,
+        aviationstack_api_key: None,
+        ai_suggestions: None,
+        oidc: Some(OidcSettings {
+            client_id: "client".into(),
+            client_secret: "secret".into(),
+            redirect_uri: "https://partiu.example.invalid/api/auth/oidc/callback".into(),
+        }),
+        shared_admin: Some(SharedAdmin {
+            user_id: 1,
+            logins: vec!["one@example.invalid".into(), "two@example.invalid".into()],
+        }),
+    };
+    assert!(settings.validate().is_err());
+    settings.oidc = None;
+    assert!(settings.validate().is_ok());
+
+    let old_payload = format!(
+        r#"{{"secret_key":"{}","carto_api_key":null,"aviationstack_api_key":null,"ai_suggestions":null,"oidc":null}}"#,
+        "ab".repeat(32)
+    );
+    let retained: Settings = serde_json::from_str(&old_payload).unwrap();
+    assert!(retained.shared_admin.is_none());
+    assert!(retained.validate().is_ok());
 }

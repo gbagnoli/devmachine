@@ -159,6 +159,34 @@ pub fn render(policy: Policy, upstream: &str, private_hostname: Option<&str>) ->
 #[cfg(test)]
 mod tests;
 
+/// Strip client identities before routes, then install declared public feed routes.
+pub(super) fn render_pre_identity_routes(site: &CaddySite, hostname: &str) -> String {
+    let mut config = String::from(
+        "        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n",
+    );
+    config.push_str(render_partiu_identity_scrub(site));
+    config.push_str(&render_same_origin(site, hostname));
+    config
+}
+
+/// Remove client-supplied shared-account identity before either provider gate.
+pub(super) fn render_partiu_identity_scrub(site: &CaddySite) -> &'static str {
+    if site.name == "partiu" {
+        "        request_header -X-Partiu-Verified-User\n        request_header -X-Auth-Request-User\n        request_header -X-Auth-Request-Email\n        request_header -X-Forwarded-User\n        request_header -X-Forwarded-Email\n"
+    } else {
+        ""
+    }
+}
+
+/// Propagate only the identity returned by the completed Google or tailnet gate.
+pub(super) fn render_partiu_verified_identity(site: &CaddySite) -> &'static str {
+    if site.name == "partiu" && site.tailnet_identity {
+        "        @partiu_identity_missing expression `{http.request.header.X-Skillet-User} == \"\"`\n        respond @partiu_identity_missing 403\n        request_header X-Partiu-Verified-User {http.request.header.X-Skillet-User}\n"
+    } else {
+        ""
+    }
+}
+
 /// Partiu's bearer-token endpoint lives on its canonical dashboard origin.
 /// The raw URI excludes encoded paths, query strings and normalized variants.
 pub(super) fn render_same_origin(site: &CaddySite, hostname: &str) -> String {
@@ -179,6 +207,14 @@ pub(super) fn render_same_origin(site: &CaddySite, hostname: &str) -> String {
                 header_up -X-Auth-Request-User
                 header_up -X-Auth-Request-Email
                 header_up -X-Forwarded-User
+                header_up -X-Forwarded-Email
+                header_up -X-Skillet-User
+                header_up -X-Skillet-Peer
+                header_up -X-Skillet-Tag-Scope
+                header_up -X-Webauth-User
+                header_up -Remote-User
+                header_up -Tailscale-User
+                header_up -X-Partiu-Verified-User
             }}
         }}
 "

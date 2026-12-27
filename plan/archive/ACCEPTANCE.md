@@ -6814,3 +6814,34 @@ identity fields. Tests cover same-host recovery, mismatched and missing identity
 malformed process listings and another concurrent writer. Formatting, strict
 workspace Clippy, workspace all-target tests and Joey Fedora base repeat apply
 passed again. Production recovery remains pending operator retry.
+
+### 2026-12-27 — Partiu shared administrator
+
+Feature image workflow 51972088085 succeeded. Anonymous registry inspection
+resolved the branch and pinned revision to the same linux/amd64 manifest.
+Upgrading a synthetic native account with an existing calendar subscription
+preserved the administrator and feed. Both permitted identities selected that
+account. Missing, unknown and conflicting identities failed with a retained
+session. Real Caddy with simulated Google and Tailscale responses passed all
+three Partiu runtime checks, including forged headers, origin and feed scope.
+
+Skillet formatting, strict workspace Clippy, workspace all-target tests
+(813 passed, 36 ignored) and the Joey Fedora base repeat apply passed. The
+Donbot production secrets audit found the optional mapping and reported
+43 checked, zero invalid or missing. This audit checks the vault schema.
+The existing production admin and provider sessions still need live validation.
+
+The owned `donbot-test-partiu-shared` guest exhausted its initial disk during
+provisioning. After growing its disposable disk and filesystem, readiness
+passed. The systemd and Podman fixture passed failure injection, recovery,
+repeat apply, reboot and post-boot convergence.
+
+The first Partiu activation refused the missing Syncthing subvolume. Creating
+that storage prerequisite in the disposable guest allowed activation. With the
+temporary runner, the real Quadlet migrated a synthetic existing admin, accepted
+both logins, denied a retained cookie alone, an unknown identity and a missing
+admin, and preserved the subscription across repeat apply. After reboot both
+identities still reached that admin and calendar on the private container, but
+the image-owned apply unit rejected the new settings. This boot requires a
+compatible promoted runner or an updated image. Nine fixture snapshots were
+retained in `/tmp/skillet-partiu-shared-acceptance/snapshots.tar`.

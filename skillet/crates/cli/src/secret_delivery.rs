@@ -309,7 +309,18 @@ fn deliver_partiu_from_vault(
     activation: skillet_vm::credential::ActivationPolicy,
 ) -> Result<()> {
     let policy = args.environment.policy();
-    let (google, _) = google_ui_inputs(&args.hostname, policy.vault_name(), vault)?;
+    let shared_admin = if policy.environment()
+        == skillet_workstation::provisioning_policy::Environment::Production
+    {
+        vault.entry_exists("skillet/partiu/shared-admin")?
+    } else {
+        false
+    };
+    let google = if shared_admin {
+        None
+    } else {
+        google_ui_inputs(&args.hostname, policy.vault_name(), vault)?.0
+    };
     let origin = if google.is_some() {
         let zone_id = vault
             .get(&policy.cloudflare_zone_entry())?

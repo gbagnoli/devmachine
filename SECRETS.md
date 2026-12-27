@@ -201,6 +201,7 @@ Partiu settings use one persisted secret key and optional production provider in
 | Entry | Status | Fields / how to obtain them |
 | --- | --- | --- |
 | `skillet/partiu/secret-key` | Generated | Password = generated 32-byte Partiu signing key encoded as 64 hexadecimal characters. Skillet persists it before delivery and refuses replacement when the guest already has an encrypted Partiu credential. |
+| `skillet/partiu/shared-admin` | Optional | Opt-in shared-account proxy mapping. Username = positive numeric ID of the existing Partiu admin account. Password = exactly two distinct complete Google/Tailscale LoginName values separated by commas or newlines; both must be in the existing skillet/tailscale/ui-users allowlist. Enables proxy identity selection and disables native Google OIDC and native username/password login. Production only. |
 | `skillet/partiu/carto-api-key` | Optional | Password = production CARTO API key from the CARTO account. Omit to disable CARTO-backed map enrichment; test instances never receive this provider credential. |
 | `skillet/partiu/aviationstack-api-key` | Optional | Password = production Aviationstack API key from the provider account. Omit to disable flight lookup; test instances never receive this provider credential. |
 | `skillet/partiu/ai-suggestions-provider` | Optional | Password = explicit AI provider identifier for suggestions. Configure the matching API key when the provider requires one. |

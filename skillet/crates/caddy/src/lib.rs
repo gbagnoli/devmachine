@@ -57,6 +57,9 @@ mod tests;
 #[path = "public_tests.rs"]
 mod public_tests;
 
+#[cfg(test)]
+mod partiu_runtime_tests;
+
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct UiService {
     /// Redirect alias origins to the canonical hostname for strict-origin apps.
@@ -881,8 +884,7 @@ fn render_site(
         }
         config.push_str(&homeassistant_relay::render_receive(peer, &sites.ui_domain));
     }
-    config.push_str("        request_header -X-Skillet-Peer\n        request_header -X-Skillet-Tag-Scope\n        request_header -X-Skillet-User\n        request_header -X-Webauth-User\n        request_header -Remote-User\n        request_header -Tailscale-User\n");
-    config.push_str(&sharing::render_same_origin(service, hostname));
+    config.push_str(&sharing::render_pre_identity_routes(service, hostname));
     let dashboard_peer = match sites.pihole_dashboard {
         pihole_dashboard::Role::Dashboard => Some("home-members"),
         pihole_dashboard::Role::Receiver { dashboard } => Some(dashboard),
@@ -897,7 +899,7 @@ fn render_site(
         }
     }
     if service.tailnet_identity {
-        render_identity_policy(
+        render_site_identity_policy(
             &mut config,
             service,
             hostname,
@@ -905,11 +907,6 @@ fn render_site(
             dual_access,
             sites.arr_manager_services.contains(&service.name),
         );
-        if service.anonymous_token_refresh {
-            // No application identity/token is minted. NO_AUTH backends ignore
-            // this marker; Caddy must authorize every subsequent request too.
-            config.push_str("        @anonymous_refresh {\n            method GET\n            path /api/refresh\n        }\n        header @anonymous_refresh Content-Type application/json\n        header @anonymous_refresh Cache-Control no-store\n        respond @anonymous_refresh `{\"token\":\"skillet-tailnet-authenticated\"}` 200\n");
-        }
     }
     if service.setup_pending {
         config.push_str("        respond \"Service setup is incomplete\" 503\n    }\n}\n");
@@ -961,6 +958,28 @@ fn render_site(
     }
     let _ = writeln!(config, "        reverse_proxy {upstream}\n    }}\n}}");
     config
+}
+
+fn render_site_identity_policy(
+    config: &mut String,
+    service: &CaddySite,
+    hostname: &str,
+    homer_origins: &[String],
+    dual_access: Option<&dual_access::DnsInventory>,
+    arr_manager: bool,
+) {
+    render_identity_policy(
+        config,
+        service,
+        hostname,
+        homer_origins,
+        dual_access,
+        arr_manager,
+    );
+    config.push_str(sharing::render_partiu_verified_identity(service));
+    if service.anonymous_token_refresh {
+        config.push_str("        @anonymous_refresh {\n            method GET\n            path /api/refresh\n        }\n        header @anonymous_refresh Content-Type application/json\n        header @anonymous_refresh Cache-Control no-store\n        respond @anonymous_refresh `{\"token\":\"skillet-tailnet-authenticated\"}` 200\n");
+    }
 }
 
 fn render_identity_policy(

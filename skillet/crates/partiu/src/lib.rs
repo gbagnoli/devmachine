@@ -15,7 +15,7 @@ use thiserror::Error;
 pub mod backup;
 pub mod proxy;
 
-pub const IMAGE: &str = "ghcr.io/gbagnoli/partiu:sha-10af2aa609d1be17184af22e3c79dfea87c4f979";
+pub const IMAGE: &str = "ghcr.io/gbagnoli/partiu:sha-bb757d89896c4ee005d9b1e93cf0ad15a1e65af4";
 pub const PORT: u16 = 8000;
 pub const CREDENTIAL: &str = "partiu_settings";
 pub const APPLY_UNIT: &str = "skillet-partiu-apply.service";
@@ -47,12 +47,20 @@ pub struct OidcSettings {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct SharedAdmin {
+    pub user_id: u64,
+    pub logins: Vec<String>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Settings {
     pub secret_key: String,
     pub carto_api_key: Option<String>,
     pub aviationstack_api_key: Option<String>,
     pub ai_suggestions: Option<AiSuggestions>,
     pub oidc: Option<OidcSettings>,
+    #[serde(default)]
+    pub shared_admin: Option<SharedAdmin>,
 }
 
 impl Settings {
@@ -93,6 +101,24 @@ impl Settings {
                 || !oidc.redirect_uri.ends_with("/api/auth/oidc/callback")
             {
                 return Err(Error::Invalid("Google OIDC"));
+            }
+        }
+        if let Some(shared) = &self.shared_admin {
+            if shared.user_id == 0
+                || shared.user_id > i64::MAX as u64
+                || shared.logins.len() != 2
+                || shared.logins[0].eq_ignore_ascii_case(&shared.logins[1])
+                || shared.logins.iter().any(|login| {
+                    login.is_empty()
+                        || login.len() > 254
+                        || !login.contains('@')
+                        || login
+                            .bytes()
+                            .any(|b| b.is_ascii_whitespace() || !b.is_ascii_graphic())
+                })
+                || self.oidc.is_some()
+            {
+                return Err(Error::Invalid("shared admin"));
             }
         }
         Ok(())
@@ -211,6 +237,11 @@ fn runtime_options<S: PodmanSecretResource + ?Sized>(
         Ok(())
     };
     add_secret("partiu_secret_key", "SECRET_KEY", &settings.secret_key)?;
+    if let Some(shared_admin) = &settings.shared_admin {
+        let value =
+            serde_json::to_string(shared_admin).map_err(|_| Error::Invalid("shared admin"))?;
+        add_secret("partiu_proxy_admin", "PARTIU_PROXY_ADMIN", &value)?;
+    }
     for (name, env, value) in [
         (
             "partiu_carto_api_key",
@@ -369,6 +400,11 @@ where
             ]),
         },
     )?;
+    // Drop the detached Podman secret only after the Quadlet no longer binds
+    // it; this also makes retries safe after an interrupted removal apply.
+    if settings.shared_admin.is_none() {
+        system.delete_podman_secret("partiu_proxy_admin")?;
+    }
     system.service_enable(backup::TIMER)?;
     system.service_start(backup::TIMER)?;
     Ok(())

@@ -11,12 +11,20 @@ use std::{
 #[derive(Default)]
 struct Store {
     values: BTreeMap<String, String>,
+    fields: BTreeMap<(String, String), String>,
     reads: RefCell<Vec<String>>,
 }
 impl SecretStore for Store {
     fn get(&self, path: &str) -> Result<Option<String>, VaultError> {
         self.reads.borrow_mut().push(path.into());
         Ok(self.values.get(path).cloned())
+    }
+    fn get_field(&self, path: &str, field: &str) -> Result<Option<String>, VaultError> {
+        self.reads.borrow_mut().push(format!("{path}:{field}"));
+        Ok(self.fields.get(&(path.into(), field.into())).cloned())
+    }
+    fn entry_exists(&self, path: &str) -> Result<bool, VaultError> {
+        Ok(self.fields.keys().any(|(entry, _)| entry == path))
     }
     fn ensure_unchanged(&self) -> Result<(), VaultError> {
         Ok(())
@@ -97,6 +105,75 @@ fn production_optional_provider_values_are_included_and_missing_values_omitted()
     assert_eq!(ai.model.as_deref(), Some("gpt-test"));
     assert_eq!(ai.base_url, None);
     assert_eq!(ai.api_key.as_deref(), Some("fixture-api-key"));
+}
+#[test]
+fn shared_admin_is_production_only_and_matches_existing_ui_allowlist() {
+    let mut store = test_store(SECRET_KEY);
+    store
+        .fields
+        .insert((SHARED_ADMIN.into(), "Username".into()), "17".into());
+    store.fields.insert(
+        (SHARED_ADMIN.into(), "Password".into()),
+        "one@example.org, two@example.org".into(),
+    );
+    store.values.insert(
+        UI_USERS.into(),
+        "one@example.org\ntwo@example.org\nother@example.org".into(),
+    );
+    let guest = Guest::default();
+    deliver_with(&mut store, &guest, "donbot", Environment::Production, None).unwrap();
+    let settings: Settings = serde_json::from_slice(&guest.payloads.borrow()[0]).unwrap();
+    let shared = settings.shared_admin.unwrap();
+    assert_eq!(shared.user_id, 17);
+    assert_eq!(shared.logins, ["one@example.org", "two@example.org"]);
+    assert!(settings.oidc.is_none());
+}
+#[test]
+fn shared_admin_rejects_malformed_or_non_allowlisted_logins() {
+    for (id, logins) in [
+        ("0", "one@example.org,two@example.org"),
+        ("2", "one@example.org,"),
+        ("2", "one@example.org,ONE@example.org"),
+        ("2", "one@example.org,outsider@example.org"),
+    ] {
+        let mut store = test_store(SECRET_KEY);
+        store
+            .fields
+            .insert((SHARED_ADMIN.into(), "Username".into()), id.into());
+        store
+            .fields
+            .insert((SHARED_ADMIN.into(), "Password".into()), logins.into());
+        store
+            .values
+            .insert(UI_USERS.into(), "one@example.org\ntwo@example.org".into());
+        assert!(deliver_with(
+            &mut store,
+            &Guest::default(),
+            "donbot",
+            Environment::Production,
+            None
+        )
+        .is_err());
+    }
+}
+#[test]
+fn existing_shared_admin_entry_with_missing_field_fails_closed() {
+    let mut store = test_store(SECRET_KEY);
+    store.fields.insert(
+        (SHARED_ADMIN.into(), "Password".into()),
+        "one@example.org,two@example.org".into(),
+    );
+    store
+        .values
+        .insert(UI_USERS.into(), "one@example.org\ntwo@example.org".into());
+    assert!(deliver_with(
+        &mut store,
+        &Guest::default(),
+        "donbot",
+        Environment::Production,
+        None
+    )
+    .is_err());
 }
 #[test]
 fn test_instance_reads_only_its_generated_key_and_omits_production_providers() {
