@@ -6845,3 +6845,11 @@ identities still reached that admin and calendar on the private container, but
 the image-owned apply unit rejected the new settings. This boot requires a
 compatible promoted runner or an updated image. Nine fixture snapshots were
 retained in `/tmp/skillet-partiu-shared-acceptance/snapshots.tar`.
+
+The normal promotion selector published the clean generic and Donbot pair
+from `5d0eebfe` after Partiu activation. On a second guest reboot, the journal
+confirmed that revision ran the boot apply successfully. Partiu and its backup
+timer were active, Podman reported no published port, both synthetic logins
+selected the same existing administrator and subscription, and an anonymous
+account request was denied. The production mapping still requires a full
+apply with compatible boot binaries and live client checks.

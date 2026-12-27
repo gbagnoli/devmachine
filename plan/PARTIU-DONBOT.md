@@ -35,7 +35,8 @@ Production activation and live client verification remain. See
 7. **Validated in isolation.** The published image passed account migration
    and calendar checks. Caddy passed both simulated provider paths. The
    disposable guest accepted both identities, rejected stale cookies and an
-   invalid account mapping, and retained its subscription on repeat apply.
+   invalid account mapping, and retained its subscription on repeat apply
+   and reboot with the promoted build.
    See the [acceptance record](archive/ACCEPTANCE.md).
 8. Apply the declared shared-admin policy to Donbot and verify both people's
    browser sessions and hosted calendar refresh.
