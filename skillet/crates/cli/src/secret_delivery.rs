@@ -309,13 +309,9 @@ fn deliver_partiu_from_vault(
     activation: skillet_vm::credential::ActivationPolicy,
 ) -> Result<()> {
     let policy = args.environment.policy();
-    let shared_admin = if policy.environment()
+    let shared_admin = policy.environment()
         == skillet_workstation::provisioning_policy::Environment::Production
-    {
-        vault.entry_exists("skillet/partiu/shared-admin")?
-    } else {
-        false
-    };
+        && vault.entry_exists("skillet/partiu/shared-admin")?;
     let google = if shared_admin {
         None
     } else {

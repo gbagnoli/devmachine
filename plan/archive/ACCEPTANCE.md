@@ -6878,3 +6878,18 @@ the host nor the existing Ubuntu container supplied the documented musl compiler
 so this run does not establish musl delivery. Runtime smoke and physical recovery
 were not run: this checkout has no VM manifests and system libvirt lists no VMs.
 No host deployment, credential rotation or pending-transaction cleanup occurred.
+
+## 2026-12-29 — CI boolean lint compatibility
+
+CI job `52550914882/162592718770` uses Rust 1.101.0 and rejected the Partiu
+shared-admin environment check under `clippy::ifs_as_logical_ops`. Replaced its
+boolean `if/else` with short-circuit `&&`; nonproduction policies still skip the
+vault lookup and production lookup errors still propagate.
+
+With the same Rust 1.101.0 compiler, formatting, strict workspace all-target
+Clippy (`-D warnings`) and workspace all-target tests passed on native x86_64:
+816 passed, 36 ignored across 61 test targets. Logs are retained at
+`/tmp/skillet-ci-clippy.log` and `/tmp/skillet-ci-clippy-tests.log`. The dependency
+`proc-macro-error2` emitted an existing Cargo future-compatibility notice. Musl CI
+and physical Roberto recovery were not rerun here; no runtime behavior or container
+resources changed in this lint correction. No image was built or deployed.
