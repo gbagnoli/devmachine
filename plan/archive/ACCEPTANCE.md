@@ -6958,3 +6958,10 @@ The host had no upstream IPv6 default route. The recovery timer was disarmed
 after verification. The on-disk Quadlet was unchanged. No client IPv4 NAT
 traffic was observed during the check. Live client browsing and DNS, reboot
 persistence and rollout to other hosts still require verification.
+
+The operator then selected Roberto and confirmed the expected Italian public
+address from a client. The host counted 6,622 IPv4 packets entering the
+forwarding chain from Tailscale and 106 new masqueraded IPv4 flows. The daemon
+remained online with zero router health errors and no automatic restarts.
+This confirms live IPv4 exit traffic on the temporary override. IPv6 internet
+egress, reboot persistence and the other three hosts remain unverified.
