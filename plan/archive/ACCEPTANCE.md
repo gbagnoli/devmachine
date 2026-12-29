@@ -6946,3 +6946,15 @@ backend selection only. The Donbot `partiu` smoke invocation stopped at the
 readiness check because the owned domain was absent and its manifest was
 still preparing. Real Quadlet activation, live client egress and DNS remain
 unverified for this change.
+
+The approved Roberto-only canary subsequently loaded the generated environment
+setting through a temporary Quadlet override in `/run`. A six-minute systemd
+rollback timer protected the restart over Tailscale. The same image and node
+identity returned online, the daemon selected native nftables, both default
+routes remained advertised, and the router health error cleared. IPv4 and
+IPv6 forwarding and postrouting rules were present. Overlay SSH was reachable
+on both families. The host resolved names and returned HTTP 200 over IPv4.
+The host had no upstream IPv6 default route. The recovery timer was disarmed
+after verification. The on-disk Quadlet was unchanged. No client IPv4 NAT
+traffic was observed during the check. Live client browsing and DNS, reboot
+persistence and rollout to other hosts still require verification.
