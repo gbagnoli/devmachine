@@ -31,6 +31,9 @@ pub fn reconcile(api: &impl Api, credentials: &Credentials) -> Result<(), Error>
             sabnzbd_client(api, app, key)?;
         }
     }
+    if !credentials.putio_token.is_empty() {
+        download_client(api, App::Prowlarr, credentials)?;
+    }
     Ok(())
 }
 
@@ -84,30 +87,37 @@ fn download_client(api: &impl Api, app: App, credentials: &Credentials) -> Resul
     value["enable"] = json!(true);
     value["priority"] = json!(1);
     let category = match app {
+        App::Prowlarr => "category",
         App::Sonarr => "tvCategory",
         App::Radarr => "movieCategory",
         App::Lidarr => "musicCategory",
         _ => return Err(Error::Invalid("download client application")),
     };
-    for (name, desired) in [
+    let mut client_fields = vec![
         ("host", json!("putioarr")),
-        ("port", json!(9091)),
+        ("port", json!(App::Putioarr.port())),
         ("useSsl", json!(false)),
         ("urlBase", json!("/transmission/")),
         ("username", json!("skillet")),
         ("password", json!(credentials.putio_password)),
         (category, json!(app.name())),
-    ] {
-        field(&mut value, name, desired)?;
+    ];
+    if app == App::Prowlarr {
+        client_fields.extend([("directory", json!("")), ("addPaused", json!(false))]);
     }
+    for (name, desired) in &client_fields {
+        field(&mut value, name, desired.clone())?;
+    }
+    let fields = client_fields
+        .iter()
+        .map(|(name, _)| *name)
+        .collect::<Vec<_>>();
     upsert(
         api,
         app,
         "downloadclient",
         &value,
-        &[
-            "host", "port", "useSsl", "urlBase", "username", "password", category,
-        ],
+        &fields,
         &["enable", "priority"],
     )
 }

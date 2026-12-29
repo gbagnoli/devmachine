@@ -13,6 +13,11 @@ and `lidarr` categories and calls those container names directly.
 Worker IDs and secret-file permissions resolve from that host account, so shared
 Syncthing files retain the same owner even when a host uses a different UID/GID.
 
+When putioarr is selected, Prowlarr gets the `Skillet putioarr` Transmission
+client alongside the three library clients. Direct grabs are submitted to Put.io
+and may be downloaded locally by putioarr, without a Sonarr, Radarr or Lidarr
+library import. The library clients continue to download and import as usual.
+
 Provisioning generates each Arr API key and selected backend keys/passwords
 once. SABnzbd starts paused with no provider and requires no account yet.
 Keep the vault entries: missing keys alongside retained credentials require

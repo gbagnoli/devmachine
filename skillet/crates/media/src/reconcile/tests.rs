@@ -36,6 +36,8 @@ impl Api for Fixture {
                 "urlBase",
                 "username",
                 "password",
+                "directory",
+                "addPaused",
                 "tvCategory",
                 "movieCategory",
                 "musicCategory",
@@ -165,6 +167,19 @@ fn masked_credentials_are_verified_and_drifted_credentials_are_repaired_once() {
     let fixture = Fixture::default();
     let credentials = crate::fixtures::credentials();
     reconcile(&fixture, &credentials).unwrap();
+    let prowlarr = fixture.values.borrow();
+    let pclient = &prowlarr[&(App::Prowlarr, "downloadclient".into())][0];
+    assert_eq!(pclient["name"], "Skillet putioarr");
+    assert_eq!(pclient["enable"], true);
+    assert_eq!(pclient["priority"], 1);
+    assert_eq!(field_value(pclient, "host"), "putioarr");
+    assert_eq!(field_value(pclient, "port"), App::Putioarr.port());
+    assert_eq!(field_value(pclient, "useSsl"), false);
+    assert_eq!(field_value(pclient, "urlBase"), "/transmission/");
+    assert_eq!(field_value(pclient, "category"), "prowlarr");
+    assert_eq!(field_value(pclient, "directory"), "");
+    assert_eq!(field_value(pclient, "addPaused"), false);
+    drop(prowlarr);
     let before = fixture.writes.get();
     reconcile(&fixture, &credentials).unwrap();
     assert_eq!(fixture.writes.get(), before);
@@ -193,6 +208,10 @@ fn repeat_and_interrupted_reconciliation_preserve_unrelated_state_without_duplic
         (App::Sonarr, "downloadclient".into()),
         vec![json!({"name":"Operator client","implementation":"Other","id":41})],
     );
+    fixture.values.borrow_mut().insert(
+        (App::Prowlarr, "downloadclient".into()),
+        vec![json!({"name":"Operator Prowlarr client","implementation":"Other","id":42})],
+    );
     fixture.fail_after_create.set(true);
     assert!(reconcile(&fixture, &crate::fixtures::credentials()).is_err());
     reconcile(&fixture, &crate::fixtures::credentials()).unwrap();
@@ -202,6 +221,12 @@ fn repeat_and_interrupted_reconciliation_preserve_unrelated_state_without_duplic
     let values = fixture.values.borrow();
     assert_eq!(values[&(App::Prowlarr, "applications".into())].len(), 3);
     assert_eq!(values[&(App::Sonarr, "downloadclient".into())].len(), 2);
+    let prowlarr_links = &values[&(App::Prowlarr, "downloadclient".into())];
+    assert_eq!(prowlarr_links.len(), 2);
+    assert_eq!(prowlarr_links[0]["name"], "Operator Prowlarr client");
+    assert!(prowlarr_links
+        .iter()
+        .any(|link| link["name"] == "Skillet putioarr"));
     assert_eq!(
         values[&(App::Sonarr, "downloadclient".into())][0]["name"],
         "Operator client"
@@ -243,10 +268,19 @@ fn sabnzbd_links_are_independent_and_repeat_without_duplicates() {
         assert_eq!(links.len(), 2);
         assert!(links.iter().any(|link| link["name"] == "Skillet SABnzbd"));
     }
+    let prowlarr_links = api
+        .request(App::Prowlarr, Method::Get, "downloadclient", None)
+        .unwrap();
+    assert_eq!(prowlarr_links.as_array().unwrap().len(), 1);
+    assert_eq!(prowlarr_links[0]["implementation"], "Transmission");
     let api = Fixture::default();
     input.putio_token.clear();
     input.putio_password.clear();
     reconcile(&api, &input).unwrap();
+    assert!(!api
+        .values
+        .borrow()
+        .contains_key(&(App::Prowlarr, "downloadclient".into())));
     for app in App::LIBRARIES {
         let values = api
             .request(app, Method::Get, "downloadclient", None)
