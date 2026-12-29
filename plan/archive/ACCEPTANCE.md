@@ -6965,3 +6965,13 @@ forwarding chain from Tailscale and 106 new masqueraded IPv4 flows. The daemon
 remained online with zero router health errors and no automatic restarts.
 This confirms live IPv4 exit traffic on the temporary override. IPv6 internet
 egress, reboot persistence and the other three hosts remain unverified.
+
+After operator approval, Roberto moved the tested setting from the runtime
+override to `/etc/containers/systemd/tailscale.container.d/90-skillet-native-firewall.conf`.
+The first comparison of live systemd execution metadata triggered a rollback.
+Comparing the generated commands and settings directly passed after removal
+of the runtime copy and a daemon reload. The original managed Quadlet, node ID,
+container ID and service activation time were unchanged. A fresh SSH connection
+confirmed the service remained active with no router health errors. The test
+timer and temporary files were retired. Persistence was checked by regeneration
+without a host reboot. The remaining three hosts required interactive sudo.
