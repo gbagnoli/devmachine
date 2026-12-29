@@ -356,7 +356,7 @@ impl GuestTransport for LockGuest {
                 stdout = self
                     .owner
                     .as_ref()
-                    .map_or_default(|owner| serde_json::to_vec(owner).unwrap());
+                    .map_or_else(Vec::new, |owner| serde_json::to_vec(owner).unwrap());
                 i32::from(self.owner.is_none())
             }
             ["-n", "ps", "-ewwo", "pid=,args="] => {
