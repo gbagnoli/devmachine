@@ -6853,3 +6853,28 @@ timer were active, Podman reported no published port, both synthetic logins
 selected the same existing administrator and subscription, and an anonymous
 account request was denied. The production mapping still requires a full
 apply with compatible boot binaries and live client checks.
+
+
+## 2026-12-29 — Release-update credential list resets
+
+Corrected retained-credential preflight to apply ordered empty
+`LoadCredentialEncrypted=` assignments before validating and observing the final
+list. Regression tests cover cleared/replaced declarations, accumulated inputs,
+absent files, invalid effective paths and failed file observations. No credential
+files are modified by preflight. Replaced an existing deployment test mock's
+unstable `Option::map_or_default` call with its stable equivalent to enable tests.
+
+Rust 1.96.0 native x86_64 validation passed `cargo fmt --all -- --check` and
+`cargo test --workspace --all-targets --target x86_64-unknown-linux-gnu`: 816 passed,
+36 ignored across 61 test targets. Workspace all-target Clippy with configured
+pedantic lints completed with existing warnings; `-D warnings` fails on existing
+style findings, including duration units and PostgreSQL documentation. No new
+warnings point to the changed credential check or regression tests. Logs are
+`/tmp/skillet-credential-preflight-{tests,clippy,clippy-normal}.log`.
+
+The installed Rust 1.93 could not build the locked dependencies; Rust 1.96 was
+installed alongside it without changing the default toolchain or lockfile. Neither
+the host nor the existing Ubuntu container supplied the documented musl compiler,
+so this run does not establish musl delivery. Runtime smoke and physical recovery
+were not run: this checkout has no VM manifests and system libvirt lists no VMs.
+No host deployment, credential rotation or pending-transaction cleanup occurred.

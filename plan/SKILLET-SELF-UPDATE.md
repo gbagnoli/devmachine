@@ -28,6 +28,9 @@ timers, retained-credential orchestration, pre-staging ownership receipts, durab
 writer refusal, hash-checked recovery, image rollback and image-ancestry handover.
 A bootstrap image provides protocol v1 and the packaged GitHub CLI verifier.
 No vault access or secret delivery is performed by update commands.
+Credential preflight now applies ordered systemd list resets and observes only
+the final retained inputs. Regression coverage passes; this correction still
+requires deployment and recovery acceptance on the affected physical host.
 
 The native metrics collector reports persistent success/failure/rollback totals,
 timestamps and an outstanding-recovery gauge through the existing Agent socket.

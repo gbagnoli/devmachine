@@ -361,3 +361,7 @@ skillet/
   executable arguments. Exempt the current same-host apply process only after
   verifying its PID, boot ID, PID and network namespaces, and process start
   time through the guest. Unknown temporary runners remain active writers.
+
+- Preflight systemd list directives after applying ordered empty-assignment
+  resets. Validate and observe only effective credential declarations; a reset
+  clears inherited declarations without deleting retained credential files.

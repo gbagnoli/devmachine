@@ -67,7 +67,9 @@ A bootstrap image provides protocol v1 and the GitHub CLI verifier. Explicit hos
 policy selects stable patch updates within the running minor channel. The native
 hourly timer uses randomized delay. Checks and activation never unlock the vault
 or deliver secrets. Canonical apply ordering reuses retained encrypted inputs;
-optional units without inputs remain inactive. OS package installation stays in
+optional units without inputs remain inactive. Credential preflight applies ordered
+`LoadCredentialEncrypted=` list resets before validating and checking the retained
+files, matching the generated application drop-ins. OS package installation stays in
 the image lifecycle, and incompatible activation stops for recovery.
 
 The shared deployment lock excludes workstation apply. A root-owned, synced

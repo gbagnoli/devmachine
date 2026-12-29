@@ -102,35 +102,47 @@ fn guest(transport: &impl GuestTransport, program: &str, arguments: &[&str]) -> 
 pub(crate) fn credential_ready(transport: &impl GuestTransport, unit: &str) -> Result<bool> {
     let contents = guest(transport, "systemctl", &["cat", unit])?;
     let text = std::str::from_utf8(&contents).map_err(|_| Error::Invalid("invalid unit text"))?;
+    // systemctl cat includes the base unit followed by its drop-ins. An empty
+    // assignment clears inherited declarations, not the credential files.
+    let mut credentials = Vec::new();
     for line in text.lines() {
-        if let Some(value) = line.strip_prefix("LoadCredentialEncrypted=") {
+        if let Some(value) = line.trim().strip_prefix("LoadCredentialEncrypted=") {
+            let value = value.trim();
             if value.is_empty() {
-                return Err(Error::Invalid(
-                    "credential reset requires reviewed update preflight",
-                ));
+                credentials.clear();
+            } else {
+                credentials.extend(value.split_whitespace());
             }
-            for field in value.split_whitespace() {
-                let (_, path) = field
-                    .split_once(':')
-                    .ok_or(Error::Invalid("unsupported credential declaration"))?;
-                if !path.starts_with("/etc/credstore.encrypted/skillet/") {
-                    return Err(Error::Invalid("unexpected credential path"));
-                }
-                let output = transport
-                    .execute(
-                        &GuestCommand {
-                            program: "test",
-                            arguments: &["-f", path],
-                        },
-                        None,
-                    )
-                    .map_err(deployment::DeploymentError::from)?;
-                match output.status.code() {
-                    Some(0) => {}
-                    Some(1) => return Ok(false),
-                    _ => return Err(Error::Invalid("credential observation failed")),
-                }
+        }
+    }
+    // Validate the effective list before observing any files. Superseded inputs
+    // must not disable a service or reject a valid replacement declaration.
+    let paths = credentials
+        .into_iter()
+        .map(|field| {
+            let (_, path) = field
+                .split_once(':')
+                .ok_or(Error::Invalid("unsupported credential declaration"))?;
+            if !path.starts_with("/etc/credstore.encrypted/skillet/") {
+                return Err(Error::Invalid("unexpected credential path"));
             }
+            Ok(path)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    for path in paths {
+        let output = transport
+            .execute(
+                &GuestCommand {
+                    program: "test",
+                    arguments: &["-f", path],
+                },
+                None,
+            )
+            .map_err(deployment::DeploymentError::from)?;
+        match output.status.code() {
+            Some(0) => {}
+            Some(1) => return Ok(false),
+            _ => return Err(Error::Invalid("credential observation failed")),
         }
     }
     Ok(true)
