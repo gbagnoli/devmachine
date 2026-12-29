@@ -51,6 +51,19 @@ must allow intended users `autogroup:internet`. Smoke provisioning disables
 advertisement. Inspect `tailscale.service` and the container's status/preferences.
 `TS_ACCEPT_DNS=false` preserves host resolver configuration.
 
+Skillet sets `TS_DEBUG_FIREWALL_MODE=nftables` in the host-network container.
+After a full apply, check the router separately from the advertised routes:
+
+```sh
+sudo podman exec tailscale tailscale status --json | jq '{Health, exit: .Self.ExitNodeOption}'
+sudo nft list ruleset 2>/dev/null | grep -E 'ts-forward|ts-postrouting|tailscale0.*(mark|accept)'
+```
+
+An `iptables (legacy)` error creating `ts-input` means the daemon could not
+program the firewall. Check the running container's backend and restart via
+Skillet from an independent management connection. On a client, select the
+exit node, confirm its public egress address, then check DNS separately.
+
 Hosted enrollment/cleanup uses the Tailscale provider API. Do not assume Headscale
 is a drop-in accepted backend. Existing LAN subnet routes are a separate caller
 capability; exit-node advertisement does not configure them.

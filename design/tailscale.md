@@ -6,6 +6,12 @@ is separate from environment/instance identity. Versioned encrypted enrollment
 carries the resolved policy; only the decoded one-use key becomes a Podman secret.
 Workstation OAuth never reaches the host.
 
+Use the native nftables backend for the host-network daemon. The stable
+container can otherwise select legacy iptables on hosts that lack the kernel
+tables it needs. In that state the daemon can advertise default routes while
+failing to install forwarding and source NAT rules. Keep Tailscale responsible
+for those rules. The same backend also handles traffic on non-exit nodes.
+
 Production resolves advertise_exit_node from the caller; disposable policy
 always disables it. TS_AUTH_ONCE preserves one-use enrollment. Startup auth-only
 modes can skip later preferences, so supported tailscale set commands converge

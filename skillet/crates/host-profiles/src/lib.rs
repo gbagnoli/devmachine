@@ -304,6 +304,7 @@ fn tailscale_config(
                 "AutoUpdate=registry".to_string(),
                 "Environment=TS_ACCEPT_DNS=false".to_string(),
                 "Environment=TS_AUTH_ONCE=true".to_string(),
+                "Environment=TS_DEBUG_FIREWALL_MODE=nftables".to_string(),
                 format!("Environment=TS_EXTRA_ARGS=--advertise-exit-node={advertise_exit_node}"),
                 "Notify=healthy".to_string(),
                 "HealthCmd=tailscale status --peers=false".to_string(),

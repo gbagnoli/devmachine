@@ -972,6 +972,7 @@ fn tailscale_exit_node_is_caller_selected_and_preferences_follow_readiness() {
             "Environment=TS_EXTRA_ARGS=--advertise-exit-node={enabled}"
         )));
         assert!(container.contains(&"Environment=TS_AUTH_ONCE=true".into()));
+        assert!(container.contains(&"Environment=TS_DEBUG_FIREWALL_MODE=nftables".into()));
         assert!(container.contains(&"Notify=healthy".into()));
         assert!(container.contains(&"HealthCmd=tailscale status --peers=false".into()));
         assert!(config.extra_config["Service"].contains(&format!("ExecStartPost=/usr/bin/podman exec tailscale tailscale set --advertise-exit-node={enabled}")));

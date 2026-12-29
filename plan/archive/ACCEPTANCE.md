@@ -6928,3 +6928,21 @@ and boot diagnostics were captured in `/tmp/partiu-openai.yIPCvPO5`.
 The owned test VM was destroyed after validation.
 
 Production mail, paid inference and the Donbot rollout remain unverified.
+
+## 2026-12-29 — Tailscale exit node firewall selection
+
+All four production exit hosts enabled IPv4 and IPv6 forwarding but logged a
+legacy iptables error creating `ts-input`. On Roberto the daemon advertised
+both default routes with SNAT enabled, yet the host nftables ruleset contained
+no Tailscale forwarding or postrouting chain. Firewalld allowed forwarding
+toward the default uplink. No live service was restarted.
+
+Formatting, strict workspace Clippy, workspace all-target tests (817 passed)
+and both Joey base applies passed. The rootless container could not open TUN.
+The stable image's daemon (1.104.7) started in two isolated network namespaces
+with separate memory-only state and no control connection. The default chose
+iptables and the generated environment selected native nftables. This checks
+backend selection only. The Donbot `partiu` smoke invocation stopped at the
+readiness check because the owned domain was absent and its manifest was
+still preparing. Real Quadlet activation, live client egress and DNS remain
+unverified for this change.
