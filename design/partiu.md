@@ -2,12 +2,24 @@
 
 Partiu is a single multi-user application with native SQLite, a background
 mail import scheduler and a web UI. The selected Donbot caller runs the fork's
-calendar-subscriptions image on a dedicated private bridge; Caddy is the only
+latest image on a dedicated private bridge; Caddy is the only
 web ingress. Keep incoming SMTP disabled and use native per-user IMAP settings.
 Google login and the Tailscale identity policy protect browser access. By
 default native Partiu accounts retain ownership and collaboration authorization.
 Native OIDC can link those accounts using the existing Google client. Preserve
 native password recovery during enrollment and never link by username alone.
+
+## Hosted email parsing
+
+Donbot opts into an OpenAI fallback for flight extraction. The host declaration
+selects this behavior separately from planner credentials. Other hosts keep
+email local by default. The runtime exposes the opt-in only for a native OpenAI
+profile using its official endpoint. The app checks that boundary again before
+using the planner’s existing model and injected key. This avoids a second secret
+or any changes to the encrypted settings format. The policy applies to all
+mailboxes on this instance. Extracted booking text may leave the host for
+incremental fallback, deliberately uploaded mail and user-requested drafts.
+No planner key on its own enables this behavior in the Partiu fork.
 
 ## Shared household account
 

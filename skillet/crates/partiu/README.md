@@ -18,6 +18,24 @@ a model and HTTPS base URL. Supply an API key if the endpoint requires one.
 Provider-specific credentials are omitted on test VMs. See the
 [vault checklist](../../../SECRETS.md#partiu) for exact entry paths and fields.
 
+## OpenAI flight extraction on Donbot
+
+Set the **Password** fields of `skillet/partiu/ai-suggestions-provider`,
+`skillet/partiu/ai-suggestions-model` and `skillet/partiu/ai-suggestions-api-key`
+to `openai`, the model ID (for example `gpt-4.1-mini`) and the OpenAI API key.
+Leave `ai-suggestions-base-url` unset. Apply Donbot, then check **Settings →
+Optional integrations** for the OpenAI email parser. The existing model and
+key also power planner suggestions. No second key or mailbox setting is needed.
+
+This applies to the whole instance. Automatic extraction sends flight-like
+messages that local parsers miss during incremental sync to OpenAI. Manual
+email uploads and **Fill with AI** can also send booking details, including
+the sender, subject, body and extracted PDF and calendar text. Full mailbox
+rescans skip the fallback. Check older emails in the review list individually.
+Mailbox authentication must succeed before the parser can see new messages.
+Set `openai_email_fallback` to `false` in the host profile and reapply to keep
+planner suggestions while stopping hosted email extraction.
+
 ## Shared account behind Google and Tailscale
 
 To map both approved proxy identities to one existing Partiu admin, create
@@ -84,5 +102,14 @@ sudo skillet partiu backup
 sudo skillet partiu restore --archive /var/lib/data/syncthing/data/backups/partiu/partiu-TIMESTAMP.tar
 ```
 
-The feature image currently uses the immutable
-`ghcr.io/gbagnoli/partiu:sha-bb757d89896c4ee005d9b1e93cf0ad15a1e65af4` tag.
+## Refresh the image
+
+The fork’s calendar feature branch publishes `latest` on successful builds.
+Skillet uses this tag on Donbot. To refresh a cached copy, run these commands
+on Donbot after the build completes. A full apply also installs any new
+Skillet settings.
+
+```sh
+sudo podman pull ghcr.io/gbagnoli/partiu:latest
+sudo systemctl restart partiu.service
+```

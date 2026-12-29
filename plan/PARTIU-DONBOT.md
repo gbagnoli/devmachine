@@ -1,7 +1,7 @@
 # Partiu on Donbot
 
 Status: shared administrator login passed isolated upgrade and proxy checks.
-Production activation and live client verification remain. See
+Hosted flight parsing and the rolling image need production verification. See
 [design](../design/partiu.md).
 
 1. **Published.** The feature-branch channel and immutable commit tag were
@@ -40,3 +40,7 @@ Production activation and live client verification remain. See
    See the [acceptance record](archive/ACCEPTANCE.md).
 8. Apply the declared shared-admin policy to Donbot and verify both people's
    browser sessions and hosted calendar refresh.
+9. After applying the fork’s `latest` image and the existing OpenAI planner
+   credentials, check **Settings → Optional integrations** and confirm one
+   incremental mailbox import with a flight that needs the fallback. See the
+   [mail settings and data sent](../skillet/crates/partiu/README.md#openai-flight-extraction-on-donbot).

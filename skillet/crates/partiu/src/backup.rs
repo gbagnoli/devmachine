@@ -321,6 +321,7 @@ mod tests {
             backup_subvolume: "/var/lib/data/syncthing",
             owner: "data",
             group: "data",
+            openai_email_fallback: false,
         };
         let metadata = fs::metadata(temp.path()).unwrap();
         let archive = create_stopped(config, metadata.uid(), metadata.gid()).unwrap();

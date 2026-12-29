@@ -1405,6 +1405,7 @@ fn donbot_application_services() -> Vec<HostService> {
                 backup_subvolume: "/var/lib/data/syncthing",
                 owner: "giacomo",
                 group: "giacomo",
+                openai_email_fallback: true,
             }),
             ui: Some(UiServiceDeclaration {
                 origin_policy: skillet_caddy::OriginPolicy::Equivalent,

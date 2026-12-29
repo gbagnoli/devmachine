@@ -19,6 +19,7 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
         backup_subvolume: "/var/lib/data/syncthing",
         owner: "data",
         group: "data",
+        openai_email_fallback: false,
     };
     let mut settings = Settings {
         secret_key: "ab".repeat(32),
@@ -59,6 +60,66 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
 }
 
 #[test]
+fn openai_email_fallback_is_host_opt_in_and_reuses_the_existing_key() {
+    fn rendered(
+        openai_email_fallback: bool,
+        provider: &str,
+        base_url: Option<&str>,
+    ) -> (String, Vec<u8>) {
+        let (system, files, mut config) = fixture();
+        config.openai_email_fallback = openai_email_fallback;
+        let settings = Settings {
+            secret_key: "ab".repeat(32),
+            carto_api_key: None,
+            aviationstack_api_key: None,
+            ai_suggestions: Some(AiSuggestions {
+                provider: provider.into(),
+                model: Some("fixture-model".into()),
+                base_url: base_url.map(str::to_owned),
+                api_key: Some("ab".repeat(32)),
+            }),
+            oidc: None,
+            shared_admin: None,
+        };
+        apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+        let stored = files.files.lock().unwrap();
+        let unit = String::from_utf8_lossy(&stored["/etc/containers/systemd/partiu.container"])
+            .into_owned();
+        let all_files = stored
+            .values()
+            .flat_map(|bytes| bytes.iter().copied())
+            .collect();
+        (unit, all_files)
+    }
+
+    let (enabled, files) = rendered(true, "openai", None);
+    assert!(enabled.contains("Environment=AI_EMAIL_PROVIDER=openai"));
+    assert!(enabled.contains("AI_SUGGESTIONS_API_KEY"));
+    assert!(!String::from_utf8_lossy(&files)
+        .contains("abababababababababababababababababababababababababababababababab"));
+
+    for (enabled, provider, url) in [
+        (false, "openai", None),
+        (
+            true,
+            "openai-compatible",
+            Some("https://example.invalid/v1"),
+        ),
+        (true, "openai", Some("https://example.invalid/v1")),
+    ] {
+        let (unit, files) = rendered(enabled, provider, url);
+        assert!(!unit.contains("Environment=AI_EMAIL_PROVIDER=openai"));
+        assert!(!String::from_utf8_lossy(&files)
+            .contains("abababababababababababababababababababababababababababababababab"));
+    }
+
+    for url in ["https://api.openai.com/v1", "https://api.openai.com/v1/"] {
+        let (unit, _) = rendered(true, "openai", Some(url));
+        assert!(unit.contains("Environment=AI_EMAIL_PROVIDER=openai"));
+    }
+}
+
+#[test]
 fn ai_keys_require_explicit_supported_provider() {
     let mut settings = Settings {
         secret_key: "ab".repeat(32),
@@ -92,6 +153,7 @@ fn fixture() -> (MockSystem, MockFiles, Config) {
         backup_subvolume: "/var/lib/data/syncthing",
         owner: "data",
         group: "data",
+        openai_email_fallback: false,
     };
     (system, files, config)
 }

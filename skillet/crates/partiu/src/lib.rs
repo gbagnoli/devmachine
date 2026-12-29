@@ -15,7 +15,7 @@ use thiserror::Error;
 pub mod backup;
 pub mod proxy;
 
-pub const IMAGE: &str = "ghcr.io/gbagnoli/partiu:sha-bb757d89896c4ee005d9b1e93cf0ad15a1e65af4";
+pub const IMAGE: &str = "ghcr.io/gbagnoli/partiu:latest";
 pub const PORT: u16 = 8000;
 pub const CREDENTIAL: &str = "partiu_settings";
 pub const APPLY_UNIT: &str = "skillet-partiu-apply.service";
@@ -28,6 +28,11 @@ pub struct Config {
     pub backup_subvolume: &'static str,
     pub owner: &'static str,
     pub group: &'static str,
+    pub openai_email_fallback: bool,
+}
+
+fn is_native_openai_base_url(url: &str) -> bool {
+    url.trim_end_matches('/') == "https://api.openai.com/v1"
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -228,6 +233,7 @@ fn bind_key<F: FileMutationResource + FileReadResource + ?Sized>(
 
 fn runtime_options<S: PodmanSecretResource + ?Sized>(
     system: &S,
+    config: Config,
     settings: &Settings,
 ) -> Result<(Vec<QuadletSecret>, Vec<String>), Error> {
     let mut secrets = Vec::new();
@@ -274,6 +280,12 @@ fn runtime_options<S: PodmanSecretResource + ?Sized>(
             "Environment=AI_SUGGESTIONS_PROVIDER={}",
             ai.provider
         ));
+        if config.openai_email_fallback
+            && ai.provider == "openai"
+            && ai.base_url.as_deref().is_none_or(is_native_openai_base_url)
+        {
+            options.push("Environment=AI_EMAIL_PROVIDER=openai".into());
+        }
         if let Some(model) = &ai.model {
             options.push(format!("Environment=AI_SUGGESTIONS_MODEL={model}"));
         }
@@ -341,7 +353,7 @@ where
     let state = root.join("data");
     files.ensure_directory(&state, Some(0o700), &owner)?;
     files.ensure_directory(Path::new(config.backup_path), Some(0o700), &owner)?;
-    let (secrets, options) = runtime_options(system, settings)?;
+    let (secrets, options) = runtime_options(system, config, settings)?;
     let serialized = serde_json::to_vec(settings)?;
     let revision = format!("{:x}", Sha256::digest(&serialized));
     let root_owner = Ownership::named(Some("root"), Some("root"));

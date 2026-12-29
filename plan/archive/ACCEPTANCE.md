@@ -6893,3 +6893,38 @@ Clippy (`-D warnings`) and workspace all-target tests passed on native x86_64:
 `proc-macro-error2` emitted an existing Cargo future-compatibility notice. Musl CI
 and physical Roberto recovery were not rerun here; no runtime behavior or container
 resources changed in this lint correction. No image was built or deployed.
+
+## 2026-12-29 — Partiu rolling image and flight email extraction
+
+The fork's GitHub Actions run 52549519513 published `latest` for `b851ecb`.
+Anonymous registry inspection and the pulled image's revision label matched
+the pushed commit. An unprivileged, network-isolated container initialized
+SQLite, served the public configuration endpoint and frontend, and reused
+synthetic planner settings for an opt-in flight extraction. With the HTTP
+transport mocked, a full scan made no model request, an incremental sync
+inserted one flight and a repeated sync made no further request. Upgrade
+tests preserved calendar feeds across both historical database layouts.
+
+The fork passed Ruff, ty, 3,270 backend tests with 94.24% coverage, frontend
+lint, the production build and 874 frontend tests. The browser suite passed
+166 cases with one skip and a touch-drag failure. The six touch and integration
+cases passed together on the serial retry. Skillet passed workspace formatting,
+strict Clippy, workspace all-target tests and both Joey base applies.
+
+The disposable Donbot guest `partiu-openai` hit the bootstrap timeout while
+downloading the OS. Restarting bootstrap reattached to the existing rebase.
+After signed boot and an ownership-checked disk and Btrfs expansion, Skillet
+passed readiness, the systemd/Podman fixture, reboot and readiness again.
+The image-owned runner selected the previous Partiu build. Applying with the
+current temporary runner upgraded the existing database to the verified
+`latest` image. The native service and backup timer ran without publishing
+a host port. The guest reused the synthetic planner secret via Podman and
+reported hosted parsing. Its isolated SQLite import passed incremental
+extraction and duplicate checks with the model request mocked. A repeat apply
+retained the container, then a systemd restart passed HTTP and provider checks.
+This tests the current runner. Boot persistence of the new Partiu declaration
+needs a promoted runner or a host image containing it. Thirteen fixture records
+and boot diagnostics were captured in `/tmp/partiu-openai.yIPCvPO5`.
+The owned test VM was destroyed after validation.
+
+Production mail, paid inference and the Donbot rollout remain unverified.
