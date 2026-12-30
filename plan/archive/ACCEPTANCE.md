@@ -7055,3 +7055,35 @@ Formatting, strict workspace Clippy, workspace all-target tests (824 passed,
 37 ignored), Joey Fedora base repeat apply, Butane bootstrap checks and
 ShellCheck 0.10 passed. Local ShellCheck 0.12 flags an existing SC2337 warning
 in butane/bin/install-hardware. The changed smoke script passed both versions.
+
+## 2026-12-30 — Donbot and Joey independent reboot checks
+
+Disposable runs `donbot-test-native-boot` and `joey-test-native-boot` exercised
+the host-specific binaries from 9ece24c4 with real systemd, Podman, and the
+namespaced smoke fixture. Joey was saved and powered off while Donbot finished.
+Donbot was removed before Joey resumed. Each guest used a 36 GiB disk.
+Slow OS image downloads required transient bootstrap timeout overrides.
+The first Homebrew bundle attempt failed on each guest and the retry succeeded.
+
+Both runs passed startup failure injection, interruption recovery, configuration
+and secret rotation, repeat apply and a real reboot. Each guest reported the
+fixture active and wanted by multi-user.target. Full apply had no boot link
+or start timestamp. The persistent marker survived reboot. Post-reboot and
+repeat-apply snapshots were byte-identical on each guest. This validates the
+shared container boot behavior. Credentialed application startup and physical
+host reboots remain separate checks.
+
+| Guest | SHA-256 before reboot | SHA-256 after reboot and repeat apply |
+| --- | --- | --- |
+| donbot | c835477999374b65d29355fcc7e536c542b1808ade0a760b136f917d1f59649d | c6734851c9e11a752a3d6e18b30daf8cf5e86680384ea71eba83ee19435f871d |
+| joey | 4ae0d89e70cb5fdb00cea8fdb76cd98eef1ce7de2f296afe8cbb00b4ea692074 | e5e0413d006c7365eba2c171075092885678cd19177a86e3791196437f56d2a9 |
+
+Both injected failures recorded ActiveState=failed and Result=exit-code.
+
+- donbot `interrupted.journal` SHA-256 `caf31b078f07564d7f224ab07f535370d7955b6168c9757758bc77f6d62fdbaf`
+- donbot `startup-failure.journal` SHA-256 `88ee5c02c2501c1b542ba6f2d6f697ac5fa7b0c7521dc9cb229170ff110416ce`
+- joey `interrupted.journal` SHA-256 `188572f33fa24058bb948978ec3b10a4ec4e3caf374453792fd9b998a24c31dd`
+- joey `startup-failure.journal` SHA-256 `d47d8766d4082e7c05e210e3d2f0a72a8b7ce8ab10ecbe8991d894ca0a31257d`
+
+Both named guests were destroyed after evidence collection. The final session
+libvirt inventory and Skillet test instance list were empty.
