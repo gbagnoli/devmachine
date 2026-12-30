@@ -109,7 +109,8 @@ impl GuestTransport for FakeGuest {
                 .collect(),
             input.map(<[u8]>::to_vec),
         ));
-        let status = if command.arguments.contains(&"test") || command.arguments.contains(&"state")
+        let probe = command.arguments.contains(&"skillet-path-test");
+        let status = if command.arguments.contains(&"state") || (probe && self.state_exit_code > 1)
         {
             ExitStatus::from_raw(self.state_exit_code << 8)
         } else {
@@ -117,7 +118,13 @@ impl GuestTransport for FakeGuest {
         };
         Ok(Output {
             status,
-            stdout: if command.arguments.contains(&"state") {
+            stdout: if probe {
+                if self.state_exit_code == 0 {
+                    b"yes".to_vec()
+                } else {
+                    b"no".to_vec()
+                }
+            } else if command.arguments.contains(&"state") {
                 self.state.clone()
             } else {
                 Vec::new()
@@ -283,7 +290,10 @@ fn disposable_pihole_credential_is_created_when_missing_and_rotation_is_requeste
 
     let calls = guest.calls.lock().unwrap();
     assert_eq!(calls.len(), 2);
-    assert!(calls[0].0.iter().any(|argument| argument == "test"));
+    assert!(calls[0]
+        .0
+        .iter()
+        .any(|argument| argument == "skillet-path-test"));
     assert_eq!(calls[1].1.as_ref().map(Vec::len), Some(64));
 }
 

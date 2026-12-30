@@ -148,37 +148,23 @@ fn process_start_time(stat: &str) -> Option<u64> {
 }
 
 fn acquire_apply_lock(guest: &impl GuestTransport, force: bool) -> Result<()> {
-    let pending = privileged_output(
-        guest,
-        &["test", "-e", skillet_cli_common::update_guard::JOURNAL],
-    )?;
-    match pending.status.code() {
-        Some(1) => {
-            let link = privileged_output(
-                guest,
-                &["test", "-L", skillet_cli_common::update_guard::JOURNAL],
-            )?;
-            if link.status.code() != Some(1) {
-                return Err(VmError::Invalid("unsafe release update journal path".into()).into());
-            }
-            acquire_apply_lock_inner(guest, force)
-        }
-        Some(0) => {
-            Err(VmError::Invalid("release activation needs explicit update recovery".into()).into())
-        }
-        _ => Err(VmError::Invalid("cannot inspect release update state".into()).into()),
+    let journal = skillet_cli_common::update_guard::JOURNAL;
+    if crate::sudo::path_test(guest, "-e", journal)? {
+        return Err(
+            VmError::Invalid("release activation needs explicit update recovery".into()).into(),
+        );
     }
+    if crate::sudo::path_test(guest, "-L", journal)? {
+        return Err(VmError::Invalid("unsafe release update journal path".into()).into());
+    }
+    acquire_apply_lock_inner(guest, force)
 }
 
 fn acquire_apply_lock_inner(guest: &impl GuestTransport, force: bool) -> Result<()> {
     let owner = LockOwner::current().map_err(VmError::from)?;
     let claim = || run_sudo(guest, &["mkdir", "-m", "0700", APPLY_LOCK], None);
     if let Err(error) = claim() {
-        if privileged_output(guest, &["test", "-d", APPLY_LOCK])?
-            .status
-            .code()
-            != Some(0)
-        {
+        if !crate::sudo::path_test(guest, "-d", APPLY_LOCK)? {
             return Err(error);
         }
         if !force {
@@ -787,28 +773,15 @@ fn discard_promotion(guest: &impl GuestTransport, host: &str, generation: &str) 
         ],
         None,
     )?;
-    let exists = privileged_output(guest, &["test", "-e", &directory])?;
-    match exists.status.code() {
-        Some(0) => {
-            run_sudo(guest, &["rmdir", "--", &directory], None)?;
-        }
-        Some(1) => {}
-        _ => {
-            return Err(
-                VmError::Invalid("cannot inspect promotion cleanup directory".into()).into(),
-            )
-        }
+    if crate::sudo::path_test(guest, "-e", &directory)? {
+        run_sudo(guest, &["rmdir", "--", &directory], None)?;
     }
     Ok(())
 }
 
 pub fn selected_generation(guest: &impl GuestTransport) -> Result<Option<String>> {
-    let exists = privileged_output(guest, &["test", "-f", SELECTION])?;
-    if exists.status.code() == Some(1) {
+    if !crate::sudo::path_test(guest, "-f", SELECTION)? {
         return Ok(None);
-    }
-    if !exists.status.success() {
-        return Err(VmError::Invalid("could not inspect the current promotion".into()).into());
     }
     let bytes = run_sudo(guest, &["cat", SELECTION], None)?;
     let selection = std::str::from_utf8(&bytes)
@@ -1140,11 +1113,8 @@ pub fn recover_release_staging(
         );
     }
     let directory = format!("{BIN_DIR}/.skillet-promotion-{}", runner.token());
-    let exists = privileged_output(guest, &["test", "-e", &directory])?;
-    match exists.status.code() {
-        Some(0) => discard_promotion(guest, runner.host(), runner.token())?,
-        Some(1) => {}
-        _ => return Err(VmError::Invalid("cannot inspect interrupted staging".into()).into()),
+    if crate::sudo::path_test(guest, "-e", &directory)? {
+        discard_promotion(guest, runner.host(), runner.token())?;
     }
     cleanup_temporary_runner(runner, guest)
 }

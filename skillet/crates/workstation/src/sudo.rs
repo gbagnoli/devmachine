@@ -32,6 +32,40 @@ pub const SUDO_CACHE_NAMESPACE: &str = "sudo";
 
 pub type PasswordPrompt = Arc<dyn Fn() -> std::io::Result<Zeroizing<String>> + Send + Sync>;
 
+// A false predicate and a sudo failure both exit 1. Report the predicate as
+// data so that only a successful privileged command can verify an answer.
+const PATH_TEST: &str =
+    r#"test "$1" "$2"; case $? in 0) printf yes;; 1) printf no;; *) exit 2;; esac"#;
+
+pub(crate) fn path_test(guest: &impl GuestTransport, flag: &str, path: &str) -> Result<bool> {
+    let output = guest.execute(
+        &GuestCommand {
+            program: "/usr/bin/sudo",
+            arguments: &[
+                "-n",
+                "/bin/sh",
+                "-c",
+                PATH_TEST,
+                "skillet-path-test",
+                flag,
+                path,
+            ],
+        },
+        None,
+    )?;
+    if !output.status.success() {
+        return Err(Error::Guest {
+            operation: "inspecting privileged path".into(),
+            code: output.status.code(),
+        });
+    }
+    match output.stdout.as_slice() {
+        b"yes" => Ok(true),
+        b"no" => Ok(false),
+        _ => Err(Error::Invalid("unexpected privileged path result".into())),
+    }
+}
+
 /// Workstation auth policy; VM automation continues to use its recorded transport.
 pub struct SudoTransport<
     T: GuestTransport + ReverseUnixForward + CredentialIdentity + Clone = SshTransport,

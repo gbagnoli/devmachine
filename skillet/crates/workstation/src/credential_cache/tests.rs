@@ -59,6 +59,29 @@ impl Drop for Cleanup<'_> {
 
 #[test]
 #[ignore = "requires a Linux kernel allowing user keyrings and expiry"]
+fn broker_lookup_then_caller_verification_uses_the_same_expiring_ring() {
+    let cache = KernelCache::new(format!(
+        "worker-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let _cleanup = Cleanup(&cache);
+    let first = std::thread::scope(|scope| scope.spawn(|| cache.read(b"probe")).join().unwrap());
+    assert!(first.unwrap().is_none());
+    cache
+        .remember_verified(b"probe", "synthetic", Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(
+        cache.read(b"probe").unwrap().as_deref().map(String::as_str),
+        Some("synthetic")
+    );
+}
+
+#[test]
+#[ignore = "requires a Linux kernel allowing user keyrings and expiry"]
 fn real_kernel_cache_cross_process_fixed_expiry_and_namespace_isolation() {
     let namespace = format!(
         "probe-{}-{}",

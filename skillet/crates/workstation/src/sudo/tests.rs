@@ -1,6 +1,53 @@
 use super::*;
 use std::{os::unix::net::UnixStream, sync::atomic::AtomicUsize};
 
+#[derive(Default)]
+struct ProbeGuest {
+    denied: bool,
+}
+impl GuestTransport for ProbeGuest {
+    fn execute(&self, command: &GuestCommand<'_>, input: Option<&[u8]>) -> Result<Output> {
+        assert_eq!(command.program, "/usr/bin/sudo");
+        assert_eq!(command.arguments[0], "-n");
+        assert!(input.is_none());
+        if self.denied {
+            return Ok(std::process::Command::new("false").output()?);
+        }
+        // Run the actual predicate with only the permissions of this test.
+        let output = std::process::Command::new(command.arguments[1])
+            .args(&command.arguments[2..])
+            .output()?;
+        assert!(output.status.success());
+        Ok(output)
+    }
+
+    fn upload(&self, _: &Path, _: &str) -> Result<()> {
+        panic!("path check must not upload anything")
+    }
+}
+
+#[test]
+fn absent_apply_paths_are_successful_queries_and_dangling_links_are_detected() {
+    let temp = tempfile::tempdir().unwrap();
+    let guest = ProbeGuest::default();
+    let path = temp.path().join("journal ' with spaces; $(false)");
+    let name = path.to_str().unwrap();
+    assert!(!path_test(&guest, "-e", name).unwrap());
+    std::os::unix::fs::symlink("missing", &path).unwrap();
+    assert!(!path_test(&guest, "-e", name).unwrap());
+    assert!(path_test(&guest, "-L", name).unwrap());
+    assert!(path_test(&guest, "-d", temp.path().to_str().unwrap()).unwrap());
+}
+
+#[test]
+fn sudo_exit_one_cannot_establish_path_absence() {
+    let denied = ProbeGuest { denied: true };
+    assert!(matches!(
+        path_test(&denied, "-e", "/missing"),
+        Err(Error::Guest { code: Some(1), .. })
+    ));
+}
+
 fn request(broker: &Broker) -> Vec<u8> {
     let mut stream = UnixStream::connect(&broker.socket).unwrap();
     stream.write_all(b"skillet-sudo-askpass-v1\n").unwrap();

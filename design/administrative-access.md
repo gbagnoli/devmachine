@@ -87,6 +87,18 @@ memory. `skillet auth lock` clears sudo credentials, independently of vault unlo
 and ssh-agent. Other workstation sudo consumers reuse this transport and generic
 purpose-separated kernel cache rather than adding another password mechanism.
 
+The askpass broker reads credentials on its worker thread and the SSH caller
+confirms command completion. A cached keyring serial alone does not confer
+possession on the writer. Link the purpose-specific ring to the writing
+thread before adding a key so the kernel can enforce its fixed timeout.
+Keep removal and revocation on expiry failure and bounded memory fallback.
+
+Remote apply returns privileged path predicates as explicit yes/no data.
+Missing files are normal during staging. A nonzero sudo exit or malformed
+reply fails the probe and cannot establish that a path is absent. This keeps
+password verification independent of the result of a successful path check
+without retrying privileged operations or changing sudo policy.
+
 ## SSH key exchange during the fleet migration
 
 Modern Chef and uCore configurations prefer hybrid ML-KEM and also offer

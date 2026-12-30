@@ -149,9 +149,22 @@ impl GuestTransport for ActivationGuest {
         ) {
             stdout = self.effective.borrow().as_bytes().to_vec();
         }
-        let failed = (self.fail_start
-            && matches!(command.arguments, ["-n", "systemctl", "start", _]))
-            || matches!(command.arguments, ["-n", "test", "-f", SELECTION]);
+        if matches!(
+            command.arguments,
+            [
+                "-n",
+                "/bin/sh",
+                "-c",
+                _,
+                "skillet-path-test",
+                "-f",
+                SELECTION
+            ]
+        ) {
+            stdout = b"no".to_vec();
+        }
+        let failed =
+            self.fail_start && matches!(command.arguments, ["-n", "systemctl", "start", _]);
         Ok(Output {
             status: std::process::ExitStatus::from_raw(i32::from(failed) << 8),
             stdout,
@@ -349,9 +362,20 @@ impl GuestTransport for LockGuest {
     fn execute(&self, command: &GuestCommand<'_>, _: Option<&[u8]>) -> skillet_vm::Result<Output> {
         let mut stdout = Vec::new();
         let code = match command.arguments {
-            ["-n", "test", "-e" | "-L", skillet_cli_common::update_guard::JOURNAL] => 1,
+            ["-n", "/bin/sh", "-c", _, "skillet-path-test", "-e" | "-L", skillet_cli_common::update_guard::JOURNAL] =>
+            {
+                stdout = b"no".to_vec();
+                0
+            }
             ["-n", "mkdir", "-m", "0700", APPLY_LOCK] => i32::from(self.locked.replace(true)),
-            ["-n", "test", "-d", APPLY_LOCK] => i32::from(!self.locked.get()),
+            ["-n", "/bin/sh", "-c", _, "skillet-path-test", "-d", APPLY_LOCK] => {
+                stdout = if self.locked.get() {
+                    b"yes".to_vec()
+                } else {
+                    b"no".to_vec()
+                };
+                0
+            }
             ["-n", "cat", OWNER] => {
                 stdout = self
                     .owner

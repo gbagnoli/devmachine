@@ -6975,3 +6975,19 @@ container ID and service activation time were unchanged. A fresh SSH connection
 confirmed the service remained active with no router health errors. The test
 timer and temporary files were retired. Persistence was checked by regeneration
 without a host reboot. The remaining three hosts required interactive sudo.
+
+## 2026-12-30 — Workstation sudo reuse during remote apply
+
+The worker lookup followed by caller verification reproduced the kernel expiry
+failure before the fix. All three live kernel cache tests passed afterward,
+including cross-process reuse, fixed expiry and namespace isolation.
+
+The sudo acceptance flow used a disposable Fedora SSH container with a local
+endpoint adapter. A rejected password prompted again. The corrected answer
+survived an absent promotion selector and a fresh noninteractive transport.
+Explicit eviction prevented reuse. Binary stdin, passwordless sudo and account
+cleanup passed. Donbot was not applied during this check.
+
+Workspace formatting, strict Clippy and all-target tests passed (819 passed,
+37 ignored). The Joey Fedora base check passed both applies with no repeat
+service starts or restarts.

@@ -130,6 +130,10 @@ impl CredentialCache for KernelCache {
             return Ok(());
         }
         let mut ring = self.ring()?;
+        // Askpass can open the named session ring on a different thread. A
+        // cached serial alone does not give the writer kernel key possession.
+        // Acquire it before adding any payload so setting its timeout can work.
+        Keyring::attach_or_create(SpecialKeyring::Thread)?.link_keyring(&ring)?;
         let mut key = ring.add_key::<User, _, _>(self.description(scope), value.as_bytes())?;
         if key
             .set_permissions(Permission::POSSESSOR_ALL | Permission::USER_ALL)

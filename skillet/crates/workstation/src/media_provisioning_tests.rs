@@ -1,5 +1,6 @@
 use super::*;
 use crate::vault::VaultError;
+use skillet_vm::transport::GuestCommand;
 use std::{
     cell::{Cell, RefCell},
     os::unix::process::ExitStatusExt,
@@ -53,10 +54,15 @@ impl GuestTransport for Guest {
                 self.payloads.borrow_mut().push(input.to_vec());
             }
         }
-        let code = i32::from(command.arguments.contains(&"test") && !self.app_state);
         Ok(Output {
-            status: ExitStatus::from_raw(code << 8),
-            stdout: if command.arguments.contains(&"state") {
+            status: ExitStatus::from_raw(0),
+            stdout: if command.arguments.contains(&"skillet-path-test") {
+                if self.app_state {
+                    b"yes".to_vec()
+                } else {
+                    b"no".to_vec()
+                }
+            } else if command.arguments.contains(&"state") {
                 if self.present.get() {
                     b"present\n".to_vec()
                 } else {

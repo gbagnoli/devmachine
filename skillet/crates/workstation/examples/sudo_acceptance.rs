@@ -353,6 +353,8 @@ where
     println!("Acceptance: password-required sudo with rejected first password");
     let first = guest(&authenticated, "sudo", &["-n", "-k", "cat"], Some(payload))?;
     assert_eq!(first.stdout, payload);
+    println!("Acceptance: missing promotion selector is a successful privileged lookup");
+    skillet_workstation::deployment::selected_generation(&authenticated)?;
     println!("Acceptance: repeat sudo with cached corrected password");
     let uid = guest(&authenticated, "sudo", &["-n", "-k", "id", "-u"], None)?;
     assert_eq!(uid.stdout, b"0\n");

@@ -7,7 +7,7 @@ use crate::{
 use skillet_media::{App, Credentials, APPLY_UNIT, CREDENTIAL};
 use skillet_vm::{
     credential::{self, ActivationPolicy},
-    transport::{GuestCommand, GuestTransport},
+    transport::GuestTransport,
 };
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
@@ -191,21 +191,10 @@ fn use_or_create(
         let state = state_path
             .to_str()
             .ok_or_else(|| invalid("invalid media state path"))?;
-        let output = guest.execute(
-            &GuestCommand {
-                program: "/usr/bin/sudo",
-                arguments: &["-n", "test", "-e", state],
-            },
-            None,
-        )?;
-        match output.status.code() {
-            Some(1) => {}
-            Some(0) => {
-                return Err(invalid(
-                    "retained application configuration requires recovering its original key",
-                ))
-            }
-            _ => return Err(invalid("media state inspection failed")),
+        if crate::sudo::path_test(guest, "-e", state)? {
+            return Err(invalid(
+                "retained application configuration requires recovering its original key",
+            ));
         }
     }
     store.ensure_unchanged()?;

@@ -205,27 +205,11 @@ fn ensure_disposable_pihole_for_profile(
         return Ok(());
     }
     let host = profile.id.as_str();
-    let output = guest.execute(
-        &skillet_vm::transport::GuestCommand {
-            program: "/usr/bin/sudo",
-            arguments: &[
-                "-n",
-                "test",
-                "-s",
-                "/etc/credstore.encrypted/skillet/pihole_web_password.cred",
-            ],
-        },
-        None,
+    let present = crate::sudo::path_test(
+        guest,
+        "-s",
+        "/etc/credstore.encrypted/skillet/pihole_web_password.cred",
     )?;
-    let present = match output.status.code() {
-        Some(0) => true,
-        Some(1) => false,
-        _ => {
-            return Err(CredentialDeliveryError::Invalid(
-                "could not inspect disposable VM credential state".into(),
-            ));
-        }
-    };
     if rotate || !present {
         credential::install(
             guest,
