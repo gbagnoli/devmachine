@@ -149,11 +149,19 @@ case "$phase" in
     running
     observed secret
     snapshot > "$root/pre-reboot.snapshot"
+    # Older retained VMs still have the provisioning boot link. Exercise
+    # independent container startup even when no application secrets were staged.
+    if systemctl is-enabled --quiet skillet-full-apply.service; then
+      systemctl disable skillet-full-apply.service || fail "disable fixture guest full apply"
+    fi
     echo "pre-reboot smoke cases passed; evidence: $root/*.snapshot, $root/*.systemd and $root/*.journal"
     ;;
   after-reboot)
     [[ $(cat "$root/data/sentinel") == persistent-test-data ]] || fail "persistent volume lost data"
     wait_running
+    boot_wants=$(systemctl show multi-user.target --property=Wants --value)
+    [[ " $boot_wants " == *" $service "* ]] || fail "fixture is absent from the boot target"
+    [[ " $boot_wants " != *" skillet-full-apply.service "* ]] || fail "full apply enabled at boot"
     observed secret
     snapshot > "$root/post-reboot.snapshot"
     apply

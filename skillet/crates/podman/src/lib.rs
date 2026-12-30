@@ -432,6 +432,16 @@ where
         container_section.push(secret.to_directive());
     }
 
+    let one_shot = extra_config
+        .get("Service")
+        .is_some_and(|lines| lines.iter().any(|line| line == "Type=oneshot"));
+    if !one_shot && !extra_config.contains_key("Install") {
+        extra_config.insert(
+            "Install".to_string(),
+            vec!["WantedBy=multi-user.target".to_string()],
+        );
+    }
+
     // Sort lines in each section for deterministic output
     for lines in extra_config.values_mut() {
         lines.sort();

@@ -203,6 +203,12 @@ fn startup_order_follows_caller_units_without_enabling_them() {
         "After=podman.socket network-online.target example-app.service example-optional.service"
     ));
     assert!(quadlet.lines().any(|line| line == "Requires=podman.socket"));
+    assert!(quadlet
+        .lines()
+        .any(|line| line == "RuntimeDirectory=skillet-dogstatsd"));
+    assert!(quadlet
+        .lines()
+        .any(|line| line == "RuntimeDirectoryMode=0700"));
     assert!(!quadlet.contains("Wants="));
     assert!(!quadlet.contains("Requires=example"));
 }

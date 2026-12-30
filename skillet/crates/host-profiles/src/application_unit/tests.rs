@@ -1,4 +1,5 @@
 use super::*;
+use skillet_core::system::ServiceResource as _;
 use skillet_core::test_utils::{MockFiles, MockSystem};
 
 #[test]
@@ -44,6 +45,36 @@ fn interrupted_unit_reload_is_retried_and_native_callers_keep_their_credential()
         .lock()
         .unwrap()
         .contains_key("daemon-reload"));
+}
+
+#[test]
+fn full_apply_remains_explicitly_startable_and_retires_its_boot_link_after_convergence() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    let profile = crate::profile_for_name("joey").expect("Joey profile");
+
+    install(&system, &files, &profile).unwrap();
+    let unit_path = "/etc/systemd/system/skillet-full-apply.service";
+    let contents = String::from_utf8(files.files.lock().unwrap()[unit_path].clone()).unwrap();
+    assert!(contents
+        .contains("ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase full"));
+    assert!(!contents.contains("WantedBy=multi-user.target"));
+    assert!(!system
+        .services
+        .lock()
+        .unwrap()
+        .contains_key("skillet-full-apply.service"));
+
+    system.service_enable("skillet-full-apply.service").unwrap();
+    crate::apply_units::retire_full_boot(&system).unwrap();
+    assert_eq!(
+        system
+            .services
+            .lock()
+            .unwrap()
+            .get("skillet-full-apply.service"),
+        Some(&"disabled".to_string())
+    );
 }
 
 #[test]

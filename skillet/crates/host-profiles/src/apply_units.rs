@@ -29,7 +29,12 @@ const UNITS: [(&str, &str); 4] = [
     ),
 ];
 
-const FULL_APPLY_UNIT: &str = "[Unit]\nDescription=Apply declared Skillet application configuration\nRequires=skillet-apply.service skillet-data-prepare.service\nAfter=skillet-apply.service skillet-data-prepare.service\nAssertPathIsMountPoint=/var/lib/data\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase full\n\n[Install]\nWantedBy=multi-user.target\n";
+const FULL_APPLY_UNIT: &str = "[Unit]\nDescription=Apply declared Skillet application configuration\nRequires=skillet-apply.service skillet-data-prepare.service\nAfter=skillet-apply.service skillet-data-prepare.service\nAssertPathIsMountPoint=/var/lib/data\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase full\n";
+
+pub(super) fn retire_full_boot(system: &dyn SystemResource) -> Result<(), ApplyError> {
+    system.service_disable("skillet-full-apply.service")?;
+    Ok(())
+}
 
 pub(super) fn install(
     system: &dyn SystemResource,

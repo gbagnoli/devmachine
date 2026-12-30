@@ -7020,3 +7020,38 @@ passed inactive-Agent activation and withheld the collector when Agent startup
 failed. Unit tests cover reload retry and repeat convergence. Clamps reported
 a successful sample after the Agent became active. Physical timer activation of the new
 dependency remains pending.
+
+## 2026-12-30 — Independent container startup
+
+On physical Clamps, Caddy, Homer, Mosquitto, Tailscale and Zigbee2MQTT
+reported an empty WantedBy. Zigbee2MQTT already required its broker, networks
+and data preparation. The operator recovered the boot prerequisites and the
+live host subsequently reported no failed units. NUT returned online power
+and the metrics job succeeded after reconnection of the UPS USB device.
+
+The owned Clamps VM `recovery-boot` used the retained boot link from its
+original ignition. The smoke removed the link before reboot. The synthetic
+Podman fixture used the default installation rule. After reboot, systemd showed
+the fixture active and wanted by multi-user.target, with full apply inactive,
+no reverse boot target and no start timestamp. Repeat apply preserved container
+identity and data. The real systemd and Podman smoke passed, including injected
+startup failure, retry and interrupted activation. The guest required a 36 GiB
+test disk for first-boot Homebrew installation.
+
+SHA-256 evidence from /var/lib/skillet-smoke in that guest
+
+| Evidence | Digest |
+| --- | --- |
+| pre-reboot.snapshot | b345aa3bc376b69d185da0ff4491e0b5ebe9bb9750641f70b0aed55dd746496a |
+| post-reboot.snapshot and post-apply.snapshot | dbff1d2dadb19aee63c914798ae53d3f89446f7cf1bb98d076dda73014cf90b0 |
+| interrupted.systemd and startup-failure.systemd | 9159e3a78fe7b6391c3d30392b92ad8a568c38007a240981f7bfbdac3c7c87df |
+
+A rootless Fedora systemd container created the private Tailscale runtime
+directory as root with mode 0700 before a mock listener started and recreated
+it on restart. The signed VM exercised a synthetic workload. Credentialed
+application and physical reboot acceptance remain pending.
+
+Formatting, strict workspace Clippy, workspace all-target tests (824 passed,
+37 ignored), Joey Fedora base repeat apply, Butane bootstrap checks and
+ShellCheck 0.10 passed. Local ShellCheck 0.12 flags an existing SC2337 warning
+in butane/bin/install-hardware. The changed smoke script passed both versions.

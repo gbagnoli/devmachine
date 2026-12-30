@@ -6,6 +6,21 @@ services; credentials never implicitly enable optional workloads. Local guest
 `apply` retains its phase-based interface, and disposable provisioning retains
 its owned VM lifecycle and test policy.
 
+## Boot and configuration
+
+Systemd owns startup after provisioning. Persistent Quadlets default to
+`WantedBy=multi-user.target` unless the module supplies an installation policy.
+One-shot tasks keep their own activation rules. Consumers declare their storage,
+network, initialization and service dependencies in systemd. The Tailscale and
+Datadog units create their private socket directories before Podman starts.
+The tailnet UI helper requests Tailscale and waits for its start job while
+retaining access to other configured identity providers during an outage.
+
+Full apply remains an explicit deployment and recovery operation. Fresh installs
+leave it disabled at boot. Successful full convergence retires the old boot
+link after writing the selected services. Independent boot preparation such as
+network profile generation and credential loading still runs on demand.
+
 The uCore boot unit waits up to 60 seconds for firewalld to own its system
 D-Bus name before starting base apply. Systemd can report firewalld started
 before it can handle firewall calls. If the name never appears, base apply
@@ -33,10 +48,15 @@ The active signed image owns persistent guest binaries at `/usr/bin`. Remote
 `apply` verifies the selected host and image versions, stages the workstation's
 generic CLI at a unique temporary path, then replaces each one-shot unit's
 `ExecStart` through `/run/systemd/system` for that activation. This works with
-older persistent `/etc` unit definitions too. Every persistent apply unit invokes
-the generic image-owned `/usr/bin/skillet` with `/etc/skillet/host`; each unit's
-`ExecStopPost` removes its override, and the workstation removes the temporary
-CLI after the full sequence. `/usr/bin` is never replaced. `--no-deploy` skips
+older persistent `/etc` unit definitions too. For full apply, selected
+Syncthing initializer dependencies receive the same temporary executable override
+as the parent transaction. Systemd can start those initializers once in the
+ordered apply graph and again through a consumer's `Requires=`. Each invocation
+must use the transaction executable while its durable update receipt is active.
+Every persistent apply unit invokes the generic image-owned `/usr/bin/skillet`
+with `/etc/skillet/host`; each unit's `ExecStopPost` removes its override, and
+the workstation removes the temporary CLI after the full sequence. `/usr/bin`
+is never replaced. `--no-deploy` skips
 the temporary runner and uses the image-owned binary for apply too. New
 long-running helpers still require a ucore-images build containing the change and an
 activated image. VM provisioning retains its separate run-owned binaries and

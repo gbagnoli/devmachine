@@ -603,10 +603,18 @@ fn container_config(
                     ),
                 ],
             ),
-            ("Service".into(), vec!["Restart=always".into()]),
+            ("Service".into(), agent_service_options()),
             ("Install".into(), vec!["WantedBy=multi-user.target".into()]),
         ]),
     }
+}
+
+fn agent_service_options() -> Vec<String> {
+    vec![
+        "Restart=always".into(),
+        "RuntimeDirectory=skillet-dogstatsd".into(),
+        "RuntimeDirectoryMode=0700".into(),
+    ]
 }
 
 fn apply_switches<S, F>(

@@ -53,6 +53,14 @@ After signed bootstrap, data/identity migration preparation and the vault audit:
 cargo run --release -p skillet -- apply HOST
 ```
 
+Run this once on each existing host to install the systemd boot dependencies.
+After a successful full apply, Skillet disables the old boot link for
+`skillet-full-apply.service`. Persistent Quadlets start through their systemd
+targets. To inspect a service after reboot, use `systemctl list-dependencies
+--reverse UNIT` and `journalctl -b -u UNIT`. For example, on Clamps
+`systemctl show zigbee2mqtt.service -p Requires -p After -p WantedBy` shows
+the broker dependency and boot target.
+
 Add `--follow-journal` to stream each applying unit's current-boot journal to
 stderr while it runs. The stream starts at a fresh cursor and uses the same
 verified SSH target. The SSH account needs journal read access. Credential

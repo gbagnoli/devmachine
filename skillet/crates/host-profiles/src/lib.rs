@@ -320,6 +320,8 @@ fn tailscale_config(
             "Service".to_string(),
             vec![
                 "TimeoutStartSec=180".to_string(),
+                "RuntimeDirectory=skillet-tailscale".to_string(),
+                "RuntimeDirectoryMode=0700".to_string(),
                 format!("ExecStartPost=/usr/bin/podman exec tailscale tailscale set --advertise-exit-node={advertise_exit_node}"),
             ],
         ),
@@ -628,6 +630,9 @@ fn apply_profile(
                 skillet_btrbk::apply_for_host(system, files, &config, &format!("/usr/bin/skillet-{}", profile.id.as_str()))?;
             }
         }
+    }
+    if profile.requires_full_apply_credentials() {
+        apply_units::retire_full_boot(system)?;
     }
     Ok(())
 }

@@ -369,6 +369,9 @@ fn clamps_tailscale_uses_host_network_and_persistent_state() {
     assert_eq!(config.volumes.len(), 2);
     assert_eq!(config.volumes[0].host_path, "/var/lib/data/tailscale");
     assert_eq!(config.volumes[0].container_path, "/var/lib/tailscale");
+    let service = &config.extra_config["Service"];
+    assert!(service.contains(&"RuntimeDirectory=skillet-tailscale".into()));
+    assert!(service.contains(&"RuntimeDirectoryMode=0700".into()));
     let container = &config.extra_config["Container"];
     assert!(container.contains(&"ContainerName=tailscale".to_string()));
     assert_eq!(

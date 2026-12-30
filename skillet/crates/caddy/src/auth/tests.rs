@@ -226,6 +226,7 @@ fn socket_policy_precedes_broker_and_repeat_apply_does_not_reload_it() {
     let managed = files.files.lock().unwrap();
     let unit = String::from_utf8_lossy(&managed["/etc/systemd/system/skillet-tailnet-ui.service"]);
     assert!(unit.contains("Requires=skillet-tailnet-ui-policy.service"));
+    assert!(unit.contains("Wants=tailscale.service"));
     assert!(unit.contains("After=skillet-tailnet-ui-policy.service tailscale.service"));
     assert!(unit.contains("SELinuxContext=system_u:system_r:skillet_tailnet_ui_t:s0"));
     assert!(unit.contains("RuntimeDirectoryMode=0700"));

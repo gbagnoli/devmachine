@@ -32,6 +32,35 @@ fn fixture() -> PodmanConfig {
     }
 }
 
+#[test]
+fn persistent_container_defaults_to_boot_install_and_oneshot_does_not() {
+    let system = MockSystem::new();
+    system.ensure_podman_secret("dummy", "first").unwrap();
+    for (name, service_type, expected_install) in [
+        ("persistent", None, true),
+        ("one-shot", Some("Type=oneshot"), false),
+    ] {
+        let files = MockFiles::new();
+        let mut config = fixture();
+        config.name = name.into();
+        config.extra_config.remove("Install");
+        if let Some(service_type) = service_type {
+            config
+                .extra_config
+                .insert("Service".into(), vec![service_type.into()]);
+        }
+        container(&system, &files, config).unwrap();
+        let files = files.files.lock().unwrap();
+        let quadlet =
+            String::from_utf8(files[&format!("/etc/containers/systemd/{name}.container")].clone())
+                .unwrap();
+        assert_eq!(
+            quadlet.contains("WantedBy=multi-user.target"),
+            expected_install
+        );
+    }
+}
+
 fn clamps_network() -> PodmanNetwork {
     PodmanNetwork {
         unit_name: "clamps".to_string(),

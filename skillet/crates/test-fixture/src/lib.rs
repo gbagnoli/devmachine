@@ -75,10 +75,6 @@ pub fn apply(system: &dyn SystemResource, files: &dyn FileResource) -> Result<()
             "Restart=no".to_string(),
         ],
     );
-    extra_config.insert(
-        "Install".to_string(),
-        vec!["WantedBy=multi-user.target".to_string()],
-    );
 
     skillet_podman::container(
         system,
