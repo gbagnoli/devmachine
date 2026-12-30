@@ -323,6 +323,7 @@ fn current_runner_wraps_native_dependencies_and_cleans_up() {
                 runner.path(),
                 runner.token(),
                 crate::host_apply::temporary_arguments(consumer).unwrap(),
+                "joey",
             );
             assert_eq!(result.is_err(), fail_start);
             let calls = guest.calls.borrow();
@@ -347,6 +348,62 @@ fn current_runner_wraps_native_dependencies_and_cleans_up() {
                 .position(|(args, _)| args[1..] == ["-n", "systemctl", "start", consumer])
                 .unwrap();
             assert!(initializer < start);
+        }
+    }
+}
+
+#[test]
+fn full_apply_wraps_only_profile_selected_syncthing_initializers() {
+    for host in ["clamps", "joey", "donbot"] {
+        for fail_start in [false, true] {
+            let guest = ActivationGuest {
+                fail_start,
+                ..ActivationGuest::default()
+            };
+            let runner = runner();
+            let result = activate_with_runner(
+                &guest,
+                "skillet-full-apply.service",
+                runner.path(),
+                runner.token(),
+                crate::host_apply::temporary_arguments("skillet-full-apply.service").unwrap(),
+                host,
+            );
+            assert_eq!(result.is_err(), fail_start);
+            let profile = skillet_hosts::profile_for_name(host).unwrap();
+            let expected = crate::host_apply::syncthing_initializers(&profile);
+            let calls = guest.calls.borrow();
+            let start = calls
+                .iter()
+                .position(|(args, _)| {
+                    args[1..] == ["-n", "systemctl", "start", "skillet-full-apply.service"]
+                })
+                .unwrap();
+            for unit in [
+                "skillet-syncthing-initialize.service",
+                "skillet-syncthing-personal-initialize.service",
+                "skillet-syncthing-magiusstaff-initialize.service",
+            ] {
+                let path = format!(
+                    "/run/systemd/system/{unit}.d/zzzz-skillet-remote-apply-{}.conf",
+                    runner.token()
+                );
+                let setup = calls
+                    .iter()
+                    .position(|(args, _)| args[1..] == ["-n", "tee", path.as_str()]);
+                let cleanup = calls
+                    .iter()
+                    .position(|(args, _)| args[1..] == ["-n", "rm", "-f", path.as_str()]);
+                if expected.contains(&unit) {
+                    assert!(setup.unwrap() < start);
+                    assert!(cleanup.unwrap() > start);
+                } else {
+                    assert!(
+                        setup.is_none(),
+                        "unexpected initializer override for {host}: {unit}"
+                    );
+                }
+            }
         }
     }
 }

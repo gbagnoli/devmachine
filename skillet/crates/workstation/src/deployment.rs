@@ -940,6 +940,7 @@ pub fn activate_with_runner(
     binary: &str,
     token: &str,
     arguments: &[&str],
+    host: &str,
 ) -> Result<()> {
     let expected_binary = format!("/var/usrlocal/bin/.skillet-remote-apply-{token}");
     if binary != expected_binary
@@ -959,20 +960,21 @@ pub fn activate_with_runner(
         )
     };
     let activate_dependencies = || {
-        if let Some((dependency, dependency_arguments)) =
-            crate::host_apply::temporary_dependency(unit)
-        {
-            skillet_vm::temporary_override::with_deferred_exec_start(
-                guest,
-                dependency,
-                token,
-                binary,
-                dependency_arguments,
-                activate,
-            )
-        } else {
-            activate()
+        let mut dependencies = Vec::new();
+        if unit == "skillet-full-apply.service" {
+            let profile = skillet_hosts::profile_for_name(host).ok_or_else(|| {
+                VmError::Invalid("temporary apply host profile disappeared".into())
+            })?;
+            for dependency in crate::host_apply::syncthing_initializers(&profile) {
+                let args = crate::host_apply::temporary_arguments(dependency)
+                    .ok_or_else(|| VmError::Invalid("missing initializer command".into()))?;
+                dependencies.push((dependency, args));
+            }
         }
+        if let Some(dependency) = crate::host_apply::temporary_dependency(unit) {
+            dependencies.push(dependency);
+        }
+        with_dependency_overrides(guest, &dependencies, token, binary, activate)
     };
     if unit == "skillet-apply.service" {
         activate_dependencies()
@@ -995,6 +997,26 @@ pub fn activate_with_runner(
         )
     }
     .map_err(Into::into)
+}
+
+fn with_dependency_overrides<T>(
+    guest: &impl GuestTransport,
+    dependencies: &[(&str, &[&str])],
+    token: &str,
+    binary: &str,
+    operation: impl FnOnce() -> skillet_vm::Result<T>,
+) -> skillet_vm::Result<T> {
+    let Some(((unit, arguments), rest)) = dependencies.split_first() else {
+        return operation();
+    };
+    skillet_vm::temporary_override::with_deferred_exec_start(
+        guest,
+        unit,
+        token,
+        binary,
+        arguments,
+        || with_dependency_overrides(guest, rest, token, binary, operation),
+    )
 }
 
 fn run_sudo(

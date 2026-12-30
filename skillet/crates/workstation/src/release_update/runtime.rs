@@ -216,6 +216,7 @@ fn apply(transaction: &Transaction, transport: &impl GuestTransport) -> Result<(
                     transaction.runner.path(),
                     transaction.runner.token(),
                     arguments,
+                    &transaction.host,
                 )?;
             }
         }

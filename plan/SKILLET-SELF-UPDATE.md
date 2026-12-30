@@ -18,7 +18,10 @@
 5. Named disposable VM acceptance covers invalid provenance, corrupted archive,
    failed preflight, absent credentials/packages, activation failure, interrupted
    staging/activation/selection, concurrent workstation apply, reboot recovery,
-   rollback, repeat polling and signed image takeover.
+   rollback, repeat polling and signed image takeover. Full apply recovery also
+   exercises a declared systemd dependency that runs its one-shot initializer
+   twice, including a failed activation and retry while the update receipt blocks
+   image-owned writers.
 
 ## Status
 
@@ -28,6 +31,10 @@ timers, retained-credential orchestration, pre-staging ownership receipts, durab
 writer refusal, hash-checked recovery, image rollback and image-ancestry handover.
 A bootstrap image provides protocol v1 and the packaged GitHub CLI verifier.
 No vault access or secret delivery is performed by update commands.
+Full apply now reuses the temporary executable when a selected Syncthing
+consumer requests its initializer again. Physical recovery on Joey and Clamps
+used a temporary systemd override. Verify a subsequent release with the corrected
+coordinator installed and the workaround removed.
 Credential preflight now applies ordered systemd list resets and observes only
 the final retained inputs. Regression coverage passes; this correction still
 requires deployment and recovery acceptance on the affected physical host.

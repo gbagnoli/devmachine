@@ -120,6 +120,21 @@ pub fn temporary_dependency(unit: &str) -> Option<(&'static str, &'static [&'sta
     }
 }
 
+/// Initializer units that may be started transitively by a selected full apply.
+pub fn syncthing_initializers(profile: &HostProfile) -> Vec<&'static str> {
+    profile
+        .services
+        .iter()
+        .filter_map(|service| {
+            if let skillet_hosts::ServiceConfig::Syncthing { instance, .. } = service.config {
+                Some(instance.initial_unit())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
 /// Service preparation and activation are distinct effects. Preparation must
 /// defer consumer activation; each related set is complete before its start.
 pub trait Actions {
@@ -185,15 +200,13 @@ pub fn steps(profile: &HostProfile) -> Result<Vec<Step>, PlanError> {
             step: stage,
             requires: vec![BASE],
         });
-        for service in &profile.services {
-            if let skillet_hosts::ServiceConfig::Syncthing { instance, .. } = service.config {
-                let step = Step::Activate(instance.initial_unit());
-                nodes.push(Node {
-                    step,
-                    requires: vec![stage],
-                });
-                full_requires.push(step);
-            }
+        for unit in syncthing_initializers(profile) {
+            let step = Step::Activate(unit);
+            nodes.push(Node {
+                step,
+                requires: vec![stage],
+            });
+            full_requires.push(step);
         }
     }
     nodes.push(Node {

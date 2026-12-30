@@ -86,6 +86,13 @@ Explicit image rollback follows the same recovery path and is bound to the
 recorded image ancestry. Both require an update-capable booted image. Application
 data and configuration schemas are not restored by selecting an older executable.
 
+The temporary executable scope covers every selected one-shot dependency that
+systemd can start during the transaction, including dependencies started again by
+a consumer's `Requires=`. Each invocation uses the coordinator-authorized
+candidate until its transaction completes. The override is token-bound and
+removed on success or failure. Recovery must not depend on a persistent
+image-owned helper passing the pending-update guard.
+
 The updater owns persistent success/failure/rollback totals and timestamps plus a
 recovery-required gauge. Its minute collector uses the existing local Agent socket
 and no provider credentials. Live coordinator identity prevents an active update

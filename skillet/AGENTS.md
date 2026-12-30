@@ -356,6 +356,11 @@ skillet/
   owner as workstation apply. Persist recovery ownership before staging mutations.
   VM acceptance must identify the exercised candidate binaries; retained image
   binaries alone cannot verify a new source change.
+- A temporary executable scope for a systemd parent must also cover declared
+  one-shot dependencies that systemd may start again through `Requires=`.
+  Derive the dependency set from the canonical caller declaration, retain the
+  same update coordinator guard, and remove token-bound overrides on failure
+  and recovery. Test repeated dependency execution during recovery.
 - Stale apply-lock recovery checks process executables and argument boundaries.
   Exempt only explicitly declared long-running read-only helpers by exact
   executable arguments. Exempt the current same-host apply process only after

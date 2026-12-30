@@ -97,6 +97,20 @@ fn related_credentials_stage_before_full_apply_and_monitoring_is_last() {
 }
 
 #[test]
+fn full_apply_initializer_selection_matches_each_canonical_profile() {
+    let clamps = skillet_hosts::profile_for_name("clamps").unwrap();
+    assert_eq!(
+        syncthing_initializers(&clamps),
+        ["skillet-syncthing-initialize.service"]
+    );
+    let joey = skillet_hosts::profile_for_name("joey").unwrap();
+    assert_eq!(syncthing_initializers(&joey).len(), 1);
+    for unit in syncthing_initializers(&joey) {
+        assert!(temporary_arguments(unit).is_some());
+    }
+}
+
+#[test]
 fn optional_phases_follow_only_canonical_host_capabilities() {
     let mut profile = skillet_hosts::profile_for_name("clamps").unwrap();
     profile.pihole_dashboard = skillet_caddy::pihole_dashboard::Role::Disabled;

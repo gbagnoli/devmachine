@@ -66,6 +66,7 @@ sudo skillet update recover
 sudo skillet update rollback
 systemctl status skillet-release-update.timer
 journalctl -u skillet-release-update.service
+sudo journalctl -b -u skillet-full-apply.service -u skillet-syncthing-initialize.service
 ```
 
 Checks verify the newest compatible release without activation. Activation uses
@@ -79,6 +80,8 @@ retried with the verified staged pair. The durable transaction blocks unrelated
 apply until recovery finishes. If a newer booted image includes the pending
 revision, recovery converges with that image instead. A completed promotion is
 retired by the existing signed-image ancestry mechanism when the image catches up.
+If recovery reports a failed apply unit, inspect that unit and its declared
+dependencies in the current boot journal before retrying recovery.
 To stop future polling, run `sudo systemctl disable --now skillet-release-update.timer`.
 Canonical base apply enables it again while the host selects stable patch updates.
 

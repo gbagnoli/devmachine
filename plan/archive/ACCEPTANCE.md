@@ -6991,3 +6991,22 @@ cleanup passed. Donbot was not applied during this check.
 Workspace formatting, strict Clippy and all-target tests passed (819 passed,
 37 ignored). The Joey Fedora base check passed both applies with no repeat
 service starts or restarts.
+
+## 2026-12-30 — Syncthing dependencies during release recovery
+
+Joey's journal showed a successful explicit initializer followed by refusal
+when Syncthing pulled it in again during full apply. The operator recovered
+Joey and Clamps with a volatile systemd override. Both hosts later reported
+successful initialization without that override. Joey returned to its static
+wired address and its next scheduled release check succeeded.
+
+The host-aware runner uses the manifest or canonical profile supplied by each
+caller. Tests cover override ordering, selected instances, success and failed
+start cleanup on Clamps, Joey and Donbot. An isolated Fedora systemd container
+passed explicit initialization and full activation with a failing persistent
+initializer command and no leftover temporary overrides. The container used
+synthetic units. Physical update and recovery with the corrected coordinator
+remain pending.
+
+Formatting, strict workspace Clippy, all-target tests (821 passed, 37 ignored)
+and both Joey Fedora base applies passed.

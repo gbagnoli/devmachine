@@ -11,7 +11,8 @@ type Result<T> = std::result::Result<T, Box<dyn Error>>;
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
     if args.get(1).is_some_and(|arg| arg == "--guest") {
-        return guest(args.get(2).ok_or("expected disposable hostname")?);
+        verify_guest(args.get(2).ok_or("expected disposable hostname")?)?;
+        return run_guest(args.get(3).ok_or("expected host profile")?);
     }
     if args.len() != 4 {
         return Err("usage: release_update_acceptance BUTANE HOST INSTANCE".into());
@@ -44,7 +45,13 @@ fn main() -> Result<()> {
     let result = checked.execute(
         &GuestCommand {
             program: "sudo",
-            arguments: &["-n", destination, "--guest", &run.guest_hostname],
+            arguments: &[
+                "-n",
+                destination,
+                "--guest",
+                &run.guest_hostname,
+                run.identity.host(),
+            ],
         },
         None,
     )?;
@@ -57,11 +64,6 @@ fn main() -> Result<()> {
         .into());
     }
     Ok(())
-}
-
-fn guest(expected: &str) -> Result<()> {
-    verify_guest(expected)?;
-    run_guest()
 }
 
 fn verify_guest(expected: &str) -> Result<()> {
@@ -89,7 +91,7 @@ impl GuestTransport for Local {
         Err(skillet_vm::Error::Invalid("fixture does not upload".into()))
     }
 }
-fn run_guest() -> Result<()> {
+fn run_guest(host: &str) -> Result<()> {
     use skillet_workstation::deployment;
     use std::os::unix::fs::PermissionsExt as _;
     let local = Local;
@@ -125,7 +127,7 @@ fn run_guest() -> Result<()> {
         {
             return Err("reload failed".into());
         }
-        if deployment::activate_with_runner(&local, unit, &binary, &token, &[]).is_ok() {
+        if deployment::activate_with_runner(&local, unit, &binary, &token, &[], host).is_ok() {
             return Err("failed activation accepted".into());
         }
         if fs::read(skillet_cli_common::promotion::SELECTION).ok() != previous {

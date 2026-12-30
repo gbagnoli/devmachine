@@ -418,6 +418,7 @@ impl<T: GuestTransport> host_apply::Actions for Runner<'_, T> {
                 binary,
                 token,
                 arguments,
+                &self.delivery.hostname,
             )
             .with_context(|| format!("applying {unit} with the temporary runner"))?;
         } else {

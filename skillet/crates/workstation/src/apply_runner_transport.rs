@@ -31,6 +31,7 @@ impl<'a, T: GuestTransport> ApplyRunnerTransport<'a, T> {
             self.runner.path(),
             self.runner.token(),
             arguments,
+            self.runner.host(),
         )
         .map_err(|error| Error::Invalid(error.to_string()))
     }
