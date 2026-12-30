@@ -8,6 +8,9 @@ use skillet_core::{
 use std::path::Path;
 pub const TIMER: &str = "skillet-homeassistant-metrics.timer";
 pub const STATE: &str = "/var/lib/skillet/homeassistant/backup-state.json";
+const DEPENDENCY_DROPIN: &str =
+    "/etc/systemd/system/skillet-homeassistant-metrics.service.d/10-datadog-agent.conf";
+const DEPENDENCY_DROPIN_CONTENT: &[u8] = b"[Unit]\nRequires=datadog-agent.service\n";
 #[derive(Serialize, Deserialize)]
 pub struct State {
     pub completed: u64,
@@ -83,14 +86,32 @@ where
         .ok_or(Error::Invalid)?;
     let definitions = units("/var/usrlocal/bin/skillet", socket);
     let vendor = image_units();
-    if skillet_core::vendor_units::reconcile(
+    let has_vendor = skillet_core::vendor_units::reconcile(
         system,
         files,
         "homeassistant-metrics",
         &vendor,
         &definitions,
         None,
-    )? {
+    )?;
+    let dropin_path = Path::new(DEPENDENCY_DROPIN);
+    let dropin_directory = dropin_path.parent().ok_or(Error::Invalid)?;
+    files.ensure_directory(dropin_directory, Some(0o755), &root)?;
+    let applied = Path::new("/var/lib/skillet/homeassistant/metrics-dependency.applied");
+    files.ensure_directory(applied.parent().ok_or(Error::Invalid)?, Some(0o700), &root)?;
+    let dropin_current =
+        files.read_regular_file(dropin_path)?.as_deref() == Some(DEPENDENCY_DROPIN_CONTENT);
+    if !dropin_current {
+        files.delete_file(applied)?;
+    }
+    files.ensure_file(dropin_path, DEPENDENCY_DROPIN_CONTENT, Some(0o644), &root)?;
+    let applied_current =
+        files.read_regular_file(applied)?.as_deref() == Some(DEPENDENCY_DROPIN_CONTENT);
+    if !dropin_current || !applied_current {
+        system.daemon_reload()?;
+        files.ensure_file(applied, DEPENDENCY_DROPIN_CONTENT, Some(0o644), &root)?;
+    }
+    if has_vendor {
         files.ensure_directory(Path::new("/etc/skillet"), Some(0o755), &root)?;
         files.ensure_file(
             Path::new("/etc/skillet/homeassistant-metrics.env"),

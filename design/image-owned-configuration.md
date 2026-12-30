@@ -82,6 +82,9 @@ fail closed, so image and delivered runtime definitions must agree. Known genera
 validated for kexec/NUT. Old HA installers had no receipt; exact known generated
 bytes identify their overrides. Unknown edits require explicit inspection.
 NUT's UPS selection/socket remain in a root-only runtime environment file.
+Home Assistant monitoring adds its Agent requirement through a runtime
+service drop-in. This preserves the exact unit definitions used to validate
+older images and retire generated overrides.
 Runtime apply/credential delivery and unrelated application units keep their owners.
 
 ## Normal reboot selection

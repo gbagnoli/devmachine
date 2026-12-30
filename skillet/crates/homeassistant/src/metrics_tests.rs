@@ -57,4 +57,34 @@ fn image_metrics_keep_socket_selection_in_runtime_input() {
         .lock()
         .unwrap()
         .contains_key("/etc/systemd/system/skillet-homeassistant-metrics.service"));
+    let files = files.files.lock().unwrap();
+    let dropin = std::str::from_utf8(
+        &files["/etc/systemd/system/skillet-homeassistant-metrics.service.d/10-datadog-agent.conf"],
+    )
+    .unwrap();
+    assert!(dropin.contains("Requires=datadog-agent.service"));
+    assert!(!dropin.contains("After="));
+    assert!(image_units()[0]
+        .content
+        .contains("After=datadog-agent.service"));
+    assert!(!image_units()[0]
+        .content
+        .contains("Requires=datadog-agent.service"));
+}
+
+#[test]
+fn dependency_reload_retries_after_failure_and_is_skipped_after_receipt() {
+    use skillet_core::test_utils::{MockFiles, MockSystem};
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    system
+        .fail_reload_once
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let socket = Path::new("/run/test/dsd.socket");
+    assert!(apply(&system, &files, socket).is_err());
+    apply(&system, &files, socket).unwrap();
+    system
+        .fail_reload_once
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    apply(&system, &files, socket).unwrap();
 }

@@ -49,8 +49,11 @@ retention remain separate from telemetry activation.
 Native modules may use the existing static guest binary to submit bounded
 DogStatsD metrics. The unchanged official Agent owns a Unix datagram socket in a
 root-only volatile directory; UDP collection is disabled. Collectors have no
-API key/vault access and do not activate the Agent or optional application.
-Successful Agent apply configures selected module timers.
+API key or vault access. Successful Agent apply configures selected module timers.
+For hosts with Home Assistant monitoring, apply adds a systemd dependency
+on the Datadog Agent to the backup freshness collector. The timer can then
+start an inactive Agent before attempting local submission. The application
+itself can be offline while the collector checks backup freshness.
 
 NUT exports a finite numeric/status inventory using bounded read-only queries.
 Failed observations emit communication failure, not invented zero readings.

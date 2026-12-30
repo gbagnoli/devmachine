@@ -7010,3 +7010,13 @@ remain pending.
 
 Formatting, strict workspace Clippy, all-target tests (821 passed, 37 ignored)
 and both Joey Fedora base applies passed.
+
+## 2026-12-30 — Home Assistant collector startup
+
+The existing service orders startup after the Datadog Agent. A managed
+drop-in pulls the Agent into the collector's startup transaction on both legacy
+and image-owned installations. A Fedora systemd container with a mock Agent
+passed inactive-Agent activation and withheld the collector when Agent startup
+failed. Unit tests cover reload retry and repeat convergence. Clamps reported
+a successful sample after the Agent became active. Physical timer activation of the new
+dependency remains pending.
