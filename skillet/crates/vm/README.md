@@ -150,6 +150,24 @@ journals for retry. An inaccessible libvirt runtime is an error, not absence.
 Design: [VM lifecycle](../../../design/smoke-vms.md).
 Deferred acceptance: [refactor tracker](../../../plan/SKILLET-REFACTOR.md).
 
+## Reusing a prepared VM
+
+Reuse the existing instance for a host profile when possible. Keep it
+powered off between runs and reserve it only while repeat testing is planned.
+Take one offline disk snapshot after readiness and before smoke or provider
+enrollment.
+Each additional test machine needs its own prepared snapshot because the disk
+contains the instance's SSH trust, machine identity and bootstrap state.
+Use a fresh creation when testing first boot.
+
+Before retaining another baseline, review `skillet test vm list`, check
+`du -sh ../butane/runs/*` and `df -h ../butane/runs` from the Skillet workspace.
+An internal qcow2 snapshot shares the guest disk and consumes more space as
+blocks change. Replace a stale baseline instead of accumulating dated copies.
+Retire obsolete instances with `skillet test vm destroy HOST INSTANCE` when
+their snapshots are no longer needed. Destroy removes the disk and its
+internal snapshots together.
+
 ## Owned guest assertions
 
 For a guest-side acceptance executable/script, the `guest_command` example holds
