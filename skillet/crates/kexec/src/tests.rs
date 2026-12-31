@@ -95,6 +95,38 @@ fn first_sunday_normal_reboot_follows_staging_even_without_an_update() {
     );
 }
 
+#[test]
+fn update_only_mode_never_selects_firmware_reboot_and_requires_eligible_update() {
+    let no_update = serde_json::json!({"transaction": null, "deployments": [
+        {"checksum": "current", "staged": false, "booted": true, "timestamp": 20}
+    ]});
+    let staged_update = serde_json::json!({"transaction": null, "deployments": [
+        {"checksum": "next", "staged": true, "booted": false, "timestamp": 30},
+        {"checksum": "current", "staged": false, "booted": true, "timestamp": 20}
+    ]});
+    let finalized_update = serde_json::json!({"transaction": null, "deployments": [
+        {"checksum": "next", "staged": false, "booted": false, "timestamp": 30},
+        {"checksum": "current", "staged": false, "booted": true, "timestamp": 20}
+    ]});
+    let active_transaction = serde_json::json!({"transaction": ["update"], "deployments": [
+        {"checksum": "next", "staged": true, "booted": false, "timestamp": 30},
+        {"checksum": "current", "staged": false, "booted": true, "timestamp": 20}
+    ]});
+    assert_eq!(
+        update_only_action(&no_update).unwrap(),
+        ActivationAction::Noop
+    );
+    assert_eq!(
+        update_only_action(&staged_update).unwrap(),
+        ActivationAction::Kexec
+    );
+    assert_eq!(
+        update_only_action(&finalized_update).unwrap(),
+        ActivationAction::Kexec
+    );
+    assert!(update_only_action(&active_transaction).is_err());
+}
+
 #[derive(Default)]
 struct FakeActivation {
     armed: bool,

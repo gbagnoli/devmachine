@@ -7159,3 +7159,39 @@ synthetic subject. A repeat apply preserved the Quadlet and container ID.
 Restart retained the user, review settings and diagnostics. The app fetched
 its public airport dataset on startup. Live mail, paid extraction, personal
 provider settings and interactive photo selection remain deployment checks.
+
+## 2026-12-31 — Rolling dashboard images and Donbot kexec policy
+
+The Dreeve application, daemon and Garmin connector and the private OAuth2
+Proxy renderer passed tag regressions. Registry inspection found amd64
+manifests for all three upstream `:latest` tags. OAuth2 Proxy's tag resolved
+to the previously configured release. Both major-only aliases were absent.
+
+Workspace formatting and strict Clippy passed. Workspace all-target tests
+passed (837 passed, 37 ignored). The Joey Fedora base container passed both
+applies without repeat activation. Cleanup forced container exit at the stop
+timeout.
+
+Read-only inspection of physical Donbot confirmed kexec-tools, the signed
+file-loader kernel configuration, loading enabled, no armed kernel and one
+staged update. The previous firmware service had a local manual reboot hold
+and interactive users were logged in. All four vendor kexec definitions matched
+the image templates. The physical machine was neither reconfigured nor
+rebooted. Keep hardware handoff and recovery as a supervised deployment gate.
+
+The retained Donbot instance `partiureview` pulled all three rolling images in
+rootful Podman. Named release smoke passed the synthetic fixtures before and
+after its ordinary reboot and returned Ready. The post-smoke update restored
+the current generic and host test builds. Two base applies passed without
+rewriting the kexec policy on the second. The weekly timer targeted the kexec
+worker and remained disabled and inactive with neither marker present. The
+firmware timer stayed disabled, daily staging had no success trigger and
+`kexec_loaded` stayed zero. The effective weekly timer and kexec service passed
+systemd verification. The wider staging-unit verification lacked vendor manual
+pages. Provider authentication and sync remain untested.
+
+The updated test runners deferred the read-only check with no eligible update.
+The older image-owned generic runner rejected the check subcommand, leaving
+the service gate closed. Verify the default runner after promotion. No kernel
+was loaded or handed off. The guest was shut off with one retained internal
+snapshot and a clean offline disk check.

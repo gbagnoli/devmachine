@@ -52,3 +52,73 @@ fn normal_reboot_explicitly_disables_kexec_and_soft_reboot_fallbacks() {
         );
     }
 }
+
+#[test]
+fn update_only_mode_accepts_only_boolean_values_and_defaults_off() {
+    assert!(!super::update_only_value(None).unwrap());
+    assert!(!super::update_only_value(Some("0")).unwrap());
+    assert!(super::update_only_value(Some("1")).unwrap());
+    for malformed in ["", "true", "yes", "2", " 1"] {
+        assert!(
+            super::update_only_value(Some(malformed)).is_err(),
+            "{malformed}"
+        );
+    }
+}
+
+#[test]
+fn file_load_policy_requires_kernel_value_zero() {
+    assert!(super::file_load_enabled("0\n"));
+    for disabled in ["1", "", "unknown", "0 1"] {
+        assert!(!super::file_load_enabled(disabled), "{disabled}");
+    }
+}
+
+#[test]
+fn shutdown_inhibitor_check_blocks_only_explicit_block_modes() {
+    assert!(super::inhibitor_blocks_shutdown(&serde_json::json!([
+        {"what": "shutdown:sleep", "mode": "block"}
+    ]))
+    .unwrap());
+    assert!(super::inhibitor_blocks_shutdown(&serde_json::json!([
+        {"what": "shutdown", "mode": "block-weak"}
+    ]))
+    .unwrap());
+    assert!(!super::inhibitor_blocks_shutdown(&serde_json::json!([
+        {"what": "shutdown", "mode": "delay"},
+        {"what": "sleep", "mode": "block"},
+        {"what": "shutdown-extra", "mode": "block"}
+    ]))
+    .unwrap());
+    assert!(super::inhibitor_blocks_shutdown(&serde_json::json!([
+        {"what": "shutdown"}
+    ]))
+    .is_err());
+}
+
+#[test]
+fn backup_idle_gate_covers_donbot_backup_services() {
+    for service in [
+        "skillet-btrbk.service",
+        "skillet-homeassistant-backup.service",
+        "skillet-homeassistant-companion-backup.service",
+        "dreeve-primary-backup.service",
+        "dreeve-secondary-backup.service",
+        "skillet-partiu-backup.service",
+        "skillet-airtrail-backup.service",
+        "skillet-gokapi-backup.service",
+        "skillet-postgres-joplin-backup.service",
+        "skillet-unifi-backup.service",
+    ] {
+        assert!(super::BACKUP_UNITS.contains(&service));
+    }
+}
+
+#[test]
+fn loaded_kernel_state_fails_closed_for_malformed_values() {
+    assert!(!super::parse_armed("0\n").unwrap());
+    assert!(super::parse_armed("1\n").unwrap());
+    for malformed in ["", "2", "false"] {
+        assert!(super::parse_armed(malformed).is_err(), "{malformed}");
+    }
+}

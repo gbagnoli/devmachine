@@ -97,3 +97,21 @@ retain maintenance exclusion, login/inhibitor and backup checks. Normal reboot
 explicitly disables systemd automatic kexec/soft-reboot selection. Apply installs
 the activation hook without requesting a reboot. The historical `ucore-kexec`
 monitoring tag remains stable across mode changes.
+
+## Donbot weekly kexec
+
+Donbot keeps staging at 05:30 Europe/Madrid every day and separates activation
+from the staging result. The weekly Tuesday 06:30 timer selects the supervised
+kexec worker. Deployment selects the worker without enabling unattended
+handoff. A timer start requires the operator's persistent automatic reboot
+marker. The service rechecks permission on every invocation, accepting that
+marker or a one-use marker in `/run` for a supervised trial. Preserve local
+firmware holds. The other hosts keep their existing reboot schedules.
+
+The weekly service requests update-only mode. Even a first-Sunday manual
+trial must have an eligible deployment and cannot select a firmware reboot.
+A read-only readiness check gates the service before activation. A runner
+predating that command cannot satisfy the gate. The worker repeats checks at
+handoff, retaining the maintenance lock, deployment selection, kernel ownership
+and inhibitor checks. Only a physical trial with a recovery console can establish
+whether this avoids the observed Donbot hang.

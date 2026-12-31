@@ -222,8 +222,8 @@ fn weekly_reboot_runs_only_on_its_timer_and_requires_a_staged_deployment() {
     let system = MockSystem::new();
     let stage = "*-*-* 05:30:00 Europe/Madrid";
     let reboot = "Tue *-*-* 06:30:00 Europe/Madrid";
-    apply_weekly(&system, &files, stage, reboot).unwrap();
-    apply_weekly(&system, &files, stage, reboot).unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Firmware).unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Firmware).unwrap();
     let read =
         |path| String::from_utf8(files.read_file(Path::new(path)).unwrap().unwrap()).unwrap();
     assert!(read(UPDATE_TIMER_DROPIN).contains(&format!("OnCalendar={stage}")));
@@ -238,4 +238,235 @@ fn weekly_reboot_runs_only_on_its_timer_and_requires_a_staged_deployment() {
     assert!(files.read_file(Path::new(UPDATE_DROPIN)).unwrap().is_none());
     assert!(system.service_is_active(WEEKLY_TIMER).unwrap());
     assert!(!system.service_is_active(NORMAL_UNIT).unwrap());
+}
+
+#[test]
+fn weekly_kexec_uses_shared_checked_unit_and_keeps_staging_separate() {
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    let stage = "*-*-* 05:30:00 Europe/Madrid";
+    let reboot = "Tue *-*-* 06:30:00 Europe/Madrid";
+    files
+        .ensure_file(
+            Path::new(AUTO_REBOOT_MARKER),
+            b"operator approved automatic reboot",
+            Some(0o600),
+            &Ownership::named(Some("root"), Some("root")),
+        )
+        .unwrap();
+
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+
+    let read =
+        |path| String::from_utf8(files.read_file(Path::new(path)).unwrap().unwrap()).unwrap();
+    let timer = read("/etc/systemd/system/skillet-weekly-update-reboot.timer");
+    assert!(timer.contains(&format!("OnCalendar={reboot}")));
+    assert!(timer.contains(&format!("ConditionPathExists={AUTO_REBOOT_MARKER}")));
+    assert!(timer.contains(&format!("Unit={UNIT}")));
+    assert!(timer.contains("Persistent=false"));
+    assert!(!timer.contains(NORMAL_UNIT));
+    let update_timer = read(UPDATE_TIMER_DROPIN);
+    assert!(update_timer.contains(&format!("OnCalendar={stage}")));
+    assert!(!update_timer.contains("OnSuccess=skillet-kexec-activate.service"));
+    assert_eq!(read(UPDATE_DROPIN), WEEKLY_TRIGGER_CONTENT);
+    let kexec = read(PATH);
+    assert!(kexec.contains("/usr/bin/skillet kexec run"));
+    assert!(kexec.contains("/usr/bin/skillet kexec cleanup"));
+    let dropin = read(WEEKLY_KEXEC_DROPIN);
+    for directive in [
+        "ConditionPathExists=|/etc/skillet/allow-automatic-reboot",
+        "ConditionPathExists=|/run/skillet-kexec-once",
+        "Environment=SKILLET_KEXEC_UPDATE_ONLY=1",
+        "ExecCondition=/usr/bin/skillet kexec check",
+        "ExecStartPre=/usr/bin/rm -f /run/skillet-kexec-once",
+    ] {
+        assert!(dropin.contains(directive), "missing {directive}");
+    }
+    assert_eq!(
+        system
+            .services
+            .lock()
+            .unwrap()
+            .get(WEEKLY_TIMER)
+            .map(String::as_str),
+        Some("started")
+    );
+    assert!(!system.service_is_active(UNIT).unwrap());
+    assert!(!system.service_is_active(NORMAL_UNIT).unwrap());
+    assert!(!system.service_is_active(TIMER).unwrap());
+    assert!(!system.service_is_active(REBOOT_TIMER).unwrap());
+    assert!(!system
+        .services
+        .lock()
+        .unwrap()
+        .contains_key("skillet-boot-trial-complete.service"));
+}
+
+#[test]
+fn weekly_kexec_honors_manual_hold_and_reconciles_disabled_timer_on_reapply() {
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    let stage = "*-*-* 05:30:00 Europe/Madrid";
+    let reboot = "Tue *-*-* 06:30:00 Europe/Madrid";
+
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+    assert!(!system.service_is_active(WEEKLY_TIMER).unwrap());
+    assert_eq!(system.start_count.load(Ordering::SeqCst), 0);
+    let held = String::from_utf8(
+        files
+            .read_file(Path::new(
+                "/etc/systemd/system/skillet-weekly-update-reboot.timer",
+            ))
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(held.contains(&format!("ConditionPathExists={AUTO_REBOOT_MARKER}")));
+
+    files
+        .ensure_file(
+            Path::new(AUTO_REBOOT_MARKER),
+            b"operator approved automatic reboot",
+            Some(0o600),
+            &Ownership::named(Some("root"), Some("root")),
+        )
+        .unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+    assert!(system.service_is_active(WEEKLY_TIMER).unwrap());
+    let starts = system.start_count.load(Ordering::SeqCst);
+
+    system.service_disable(WEEKLY_TIMER).unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+    assert!(system.service_is_active(WEEKLY_TIMER).unwrap());
+    assert_eq!(system.start_count.load(Ordering::SeqCst), starts + 1);
+    assert!(!system.service_is_active(UNIT).unwrap());
+
+    files.delete_file(Path::new(AUTO_REBOOT_MARKER)).unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+    assert!(!system.service_is_active(WEEKLY_TIMER).unwrap());
+    assert_eq!(
+        system
+            .services
+            .lock()
+            .unwrap()
+            .get(WEEKLY_TIMER)
+            .map(String::as_str),
+        Some("disabled")
+    );
+}
+
+#[test]
+fn weekly_kexec_transitions_from_firmware_and_clears_its_policy_for_daily_mode() {
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    let stage = "*-*-* 05:30:00 Europe/Madrid";
+    let reboot = "Tue *-*-* 06:30:00 Europe/Madrid";
+    files
+        .ensure_file(
+            Path::new(AUTO_REBOOT_MARKER),
+            b"operator approved automatic reboot",
+            Some(0o600),
+            &Ownership::named(Some("root"), Some("root")),
+        )
+        .unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Firmware).unwrap();
+    assert!(!system.service_is_active(NORMAL_UNIT).unwrap());
+
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+    let timer = String::from_utf8(
+        files
+            .read_file(Path::new(
+                "/etc/systemd/system/skillet-weekly-update-reboot.timer",
+            ))
+            .unwrap()
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(timer.contains(&format!("Unit={UNIT}")));
+    assert!(!timer.contains(NORMAL_UNIT));
+
+    apply_with_mode(&system, &files, "/usr/bin/skillet", RebootMode::Kexec).unwrap();
+    assert!(files
+        .read_file(Path::new(WEEKLY_KEXEC_DROPIN))
+        .unwrap()
+        .is_none());
+    assert!(files
+        .read_file(Path::new(
+            "/etc/systemd/system/skillet-kexec-activate.service.d/50-skillet-weekly-kexec.conf.skillet-legacy"
+        ))
+        .unwrap()
+        .is_some());
+    assert!(files
+        .read_file(Path::new(
+            "/etc/systemd/system/skillet-weekly-update-reboot.timer"
+        ))
+        .unwrap()
+        .is_none());
+    assert!(files
+        .read_file(Path::new(
+            "/etc/systemd/system/skillet-weekly-update-reboot.timer.skillet-legacy"
+        ))
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        system
+            .services
+            .lock()
+            .unwrap()
+            .get(WEEKLY_TIMER)
+            .map(String::as_str),
+        Some("disabled")
+    );
+    assert_eq!(
+        String::from_utf8(files.read_file(Path::new(UPDATE_DROPIN)).unwrap().unwrap()).unwrap(),
+        UPDATE_DROPIN_CONTENT
+    );
+    assert!(!system.service_is_active(UNIT).unwrap());
+}
+
+#[test]
+fn weekly_kexec_refuses_to_remove_guard_when_timer_changes_without_its_receipt() {
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    let stage = "*-*-* 05:30:00 Europe/Madrid";
+    let reboot = "Tue *-*-* 06:30:00 Europe/Madrid";
+    files
+        .ensure_file(
+            Path::new(AUTO_REBOOT_MARKER),
+            b"operator approved automatic reboot",
+            Some(0o600),
+            &Ownership::named(Some("root"), Some("root")),
+        )
+        .unwrap();
+    apply_weekly(&system, &files, stage, reboot, WeeklyHandoff::Kexec).unwrap();
+
+    let timer_path = Path::new("/etc/systemd/system/skillet-weekly-update-reboot.timer");
+    let current = String::from_utf8(files.read_file(timer_path).unwrap().unwrap()).unwrap();
+    let changed = current.replace(&format!("ConditionPathExists={AUTO_REBOOT_MARKER}\n"), "");
+    files
+        .ensure_file(
+            timer_path,
+            changed.as_bytes(),
+            Some(0o644),
+            &Ownership::named(Some("root"), Some("root")),
+        )
+        .unwrap();
+
+    assert!(matches!(
+        apply_with_mode(&system, &files, "/usr/bin/skillet", RebootMode::Kexec),
+        Err(Error::UnownedConfiguration(WEEKLY_TIMER))
+    ));
+    assert!(files
+        .read_file(Path::new(WEEKLY_KEXEC_DROPIN))
+        .unwrap()
+        .is_some());
+    assert_eq!(
+        system
+            .services
+            .lock()
+            .unwrap()
+            .get(WEEKLY_TIMER)
+            .map(String::as_str),
+        Some("started")
+    );
 }

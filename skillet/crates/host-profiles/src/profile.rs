@@ -66,6 +66,7 @@ pub enum ServiceConfig {
     WeeklyReboot {
         staging_calendar: &'static str,
         reboot_calendar: &'static str,
+        handoff: skillet_kexec::service::WeeklyHandoff,
     },
     Pihole(skillet_pihole::DnsExposure),
     Syncthing {
@@ -1081,6 +1082,17 @@ const fn normal_reboot(staging_calendar: &'static str) -> HostService {
     }
 }
 
+const fn donbot_weekly_reboot() -> HostService {
+    HostService {
+        config: ServiceConfig::WeeklyReboot {
+            staging_calendar: "*-*-* 05:30:00 Europe/Madrid",
+            reboot_calendar: "Tue *-*-* 06:30:00 Europe/Madrid",
+            handoff: skillet_kexec::service::WeeklyHandoff::Kexec,
+        },
+        ui: None,
+    }
+}
+
 fn clamps() -> HostProfile {
     HostProfile {
         release_updates: ReleaseUpdatePolicy::StablePatches,
@@ -1330,13 +1342,7 @@ fn donbot() -> HostProfile {
         },
         requires_data_mount: true,
         services: vec![
-            HostService {
-                config: ServiceConfig::WeeklyReboot {
-                    staging_calendar: "*-*-* 05:30:00 Europe/Madrid",
-                    reboot_calendar: "Tue *-*-* 06:30:00 Europe/Madrid",
-                },
-                ui: None,
-            },
+            donbot_weekly_reboot(),
             HostService {
                 config: ServiceConfig::Pihole(skillet_pihole::DnsExposure::TailnetOnly),
                 ui: Some(PIHOLE_UI),

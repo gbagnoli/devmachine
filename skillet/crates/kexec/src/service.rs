@@ -9,6 +9,12 @@ pub const NORMAL_UNIT: &str = "skillet-reboot-activate.service";
 pub const WEEKLY_TIMER: &str = "skillet-weekly-update-reboot.timer";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WeeklyHandoff {
+    Firmware,
+    Kexec,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RebootMode {
     Kexec,
     Normal { staging_calendar: &'static str },
@@ -20,6 +26,11 @@ pub const TIMER: &str = "skillet-kexec-activate.timer";
 pub const REBOOT_TIMER: &str = "skillet-firmware-reboot.timer";
 pub const UPDATE_DROPIN: &str =
     "/etc/systemd/system/rpm-ostreed-automatic.service.d/50-skillet-kexec.conf";
+pub const WEEKLY_KEXEC_DROPIN: &str =
+    "/etc/systemd/system/skillet-kexec-activate.service.d/50-skillet-weekly-kexec.conf";
+const WEEKLY_KEXEC_RECEIPT: &str = "/var/lib/skillet/kexec/weekly-kexec-activation.applied";
+const WEEKLY_TIMER_RECEIPT: &str = "/var/lib/skillet/kexec/weekly-timer.applied";
+const AUTO_REBOOT_MARKER: &str = "/etc/skillet/allow-automatic-reboot";
 
 const DAILY: &str = "[Unit]\nDescription=Daily Skillet kexec activation except first Sunday\n[Timer]\nOnCalendar=Mon..Sat *-*-01..07 05:30:00 Europe/Paris\nOnCalendar=*-*-08..31 05:30:00 Europe/Paris\nRandomizedDelaySec=0\nPersistent=false\n[Install]\nWantedBy=timers.target\n";
 const MONTHLY: &str = "[Unit]\nDescription=Monthly normal firmware reboot\n[Timer]\nOnCalendar=Sun *-*-01..07 05:30:00 Europe/Paris\nRandomizedDelaySec=0\nPersistent=false\n[Install]\nWantedBy=timers.target\n";
@@ -31,6 +42,8 @@ const STAGED_REBOOT_GUARD: &str =
     "[Unit]\nAfter=rpm-ostreed-automatic.service\nConditionPathExists=/run/ostree/staged-deployment\n";
 
 const UPDATE_DROPIN_CONTENT: &str = "[Unit]\nOnSuccess=skillet-kexec-activate.service\n";
+const WEEKLY_TRIGGER_CONTENT: &str = "[Unit]\nOnSuccess=\n";
+const WEEKLY_KEXEC_DROPIN_CONTENT: &str = "[Unit]\nConditionPathExists=|/etc/skillet/allow-automatic-reboot\nConditionPathExists=|/run/skillet-kexec-once\n[Service]\nEnvironment=SKILLET_KEXEC_UPDATE_ONLY=1\nExecCondition=/usr/bin/skillet kexec check\nExecStartPre=/usr/bin/rm -f /run/skillet-kexec-once\n";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -42,6 +55,8 @@ pub enum Error {
     System(#[from] SystemError),
     #[error("activation executable must be an absolute path with safe unit characters")]
     InvalidExecutable,
+    #[error("refusing to overwrite an unowned systemd file: {0}")]
+    UnownedConfiguration(&'static str),
 }
 
 pub fn render(binary: &str) -> Result<String, Error> {
@@ -88,6 +103,7 @@ where
     F: FileMutationResource + FileReadResource + ?Sized,
 {
     render(binary)?;
+    retire_weekly_kexec_configuration(system, files)?;
     if matches!(mode, RebootMode::Normal { .. }) {
         install_normal_unit(system, files, binary)?;
         install_trial_completion(system, files, binary)?;
@@ -96,25 +112,28 @@ where
         RebootMode::Kexec => UPDATE_CALENDAR,
         RebootMode::Normal { staging_calendar } => staging_calendar,
     };
-    converge_update_timer(system, files, staging_calendar)?;
-    let owner = Ownership::named(Some("root"), Some("root"));
-    files.ensure_directory(
-        Path::new("/etc/systemd/system/rpm-ostreed-automatic.service.d"),
-        Some(0o755),
-        &owner,
-    )?;
     let trigger = match mode {
         RebootMode::Kexec => UPDATE_DROPIN_CONTENT.to_owned(),
         RebootMode::Normal { .. } => format!("[Unit]\nConditionPathExists=!/boot/grub2/skillet-trial.env\nConditionPathExists=!{}\nOnSuccess=\nOnSuccess={NORMAL_UNIT}\n", super::boot_trial::QUARANTINE),
     };
-    let trigger_changed = files.ensure_file(
-        Path::new(UPDATE_DROPIN),
-        trigger.as_bytes(),
-        Some(0o644),
-        &owner,
-    )?;
-    let trigger_state = Path::new("/var/lib/skillet/kexec/trigger.applied");
-    let trigger_pending = files.read_file(trigger_state)?.as_deref() != Some(trigger.as_bytes());
+    converge_kexec(system, files, binary, staging_calendar, &trigger)?;
+    Ok(())
+}
+
+fn converge_kexec<S, F>(
+    system: &S,
+    files: &F,
+    binary: &str,
+    staging_calendar: &str,
+    trigger: &str,
+) -> Result<(), Error>
+where
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    render(binary)?;
+    let owner = Ownership::named(Some("root"), Some("root"));
+    converge_update_timer(system, files, staging_calendar)?;
     let vendor = image_units()?;
     let legacy = units(binary)?;
     let receipt = skillet_core::vendor_units::LegacyReceipt {
@@ -136,10 +155,7 @@ where
         &legacy,
         Some(&receipt),
     )? {
-        if trigger_changed || trigger_pending {
-            system.daemon_reload()?;
-            files.ensure_file(trigger_state, trigger.as_bytes(), Some(0o600), &owner)?;
-        }
+        converge_update_trigger(system, files, trigger)?;
         converge_timers(system)?;
         return Ok(());
     }
@@ -159,14 +175,57 @@ where
         .map(|unit| unit.content.as_str())
         .collect::<String>();
     let state_changed = files.read_file(state)?.as_deref() != Some(receipt.as_bytes());
-    if changed || trigger_changed || trigger_pending || state_changed {
+    if changed || state_changed {
         system.daemon_reload()?;
         files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &owner)?;
         files.ensure_file(state, receipt.as_bytes(), Some(0o644), &owner)?;
-        files.ensure_file(trigger_state, trigger.as_bytes(), Some(0o600), &owner)?;
     }
+    converge_update_trigger(system, files, trigger)?;
     converge_timers(system)?;
     Ok(())
+}
+
+fn converge_update_trigger<S, F>(system: &S, files: &F, trigger: &str) -> Result<(), Error>
+where
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    let owner = Ownership::named(Some("root"), Some("root"));
+    let path = Path::new(UPDATE_DROPIN);
+    let receipt = Path::new("/var/lib/skillet/kexec/trigger.applied");
+    let current = files.read_regular_file(path)?;
+    let previous = files.read_regular_file(receipt)?;
+    if let Some(bytes) = &current {
+        if bytes != trigger.as_bytes()
+            && previous.as_deref() != Some(bytes.as_slice())
+            && !known_update_trigger(bytes)
+        {
+            return Err(Error::UnownedConfiguration(UPDATE_DROPIN));
+        }
+    }
+    files.ensure_directory(
+        path.parent().ok_or(Error::InvalidExecutable)?,
+        Some(0o755),
+        &owner,
+    )?;
+    files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &owner)?;
+    let changed = files.ensure_file(path, trigger.as_bytes(), Some(0o644), &owner)?;
+    if changed || previous.as_deref() != Some(trigger.as_bytes()) {
+        system.daemon_reload()?;
+        files.ensure_file(receipt, trigger.as_bytes(), Some(0o600), &owner)?;
+    }
+    Ok(())
+}
+
+fn known_update_trigger(bytes: &[u8]) -> bool {
+    bytes == UPDATE_DROPIN_CONTENT.as_bytes()
+        || bytes == WEEKLY_TRIGGER_CONTENT.as_bytes()
+        || bytes
+            == format!(
+                "[Unit]\nConditionPathExists=!/boot/grub2/skillet-trial.env\nConditionPathExists=!{}\nOnSuccess=\nOnSuccess={NORMAL_UNIT}\n",
+                super::boot_trial::QUARANTINE
+            )
+            .as_bytes()
 }
 
 /// A normal reboot window independent of daily staging.
@@ -175,31 +234,248 @@ pub fn apply_weekly(
     files: &(impl FileMutationResource + FileReadResource + ?Sized),
     staging_calendar: &str,
     reboot_calendar: &str,
+    handoff: WeeklyHandoff,
+) -> Result<(), Error> {
+    match handoff {
+        WeeklyHandoff::Firmware => {
+            retire_weekly_kexec_configuration(system, files)?;
+            retire_update_trigger(files)?;
+            apply_weekly_firmware(system, files, staging_calendar, reboot_calendar)
+        }
+        WeeklyHandoff::Kexec => {
+            converge_kexec(
+                system,
+                files,
+                "/usr/bin/skillet",
+                staging_calendar,
+                WEEKLY_TRIGGER_CONTENT,
+            )?;
+            converge_weekly_kexec_dropin(system, files)?;
+            apply_weekly_kexec(system, files, reboot_calendar)
+        }
+    }
+}
+
+fn apply_weekly_firmware(
+    system: &(impl ServiceResource + ?Sized),
+    files: &(impl FileMutationResource + FileReadResource + ?Sized),
+    staging_calendar: &str,
+    reboot_calendar: &str,
 ) -> Result<(), Error> {
     const BINARY: &str = "/usr/bin/skillet";
     install_normal_unit(system, files, BINARY)?;
     install_trial_completion(system, files, BINARY)?;
+    let timer = format!("[Unit]\nDescription=Weekly activation of a staged OS update\n[Timer]\nOnCalendar={reboot_calendar}\nAccuracySec=1s\nRandomizedDelaySec=0\nPersistent=false\nUnit={NORMAL_UNIT}\n[Install]\nWantedBy=timers.target\n");
+    let revision = format!("{STAGED_REBOOT_GUARD}{timer}");
+    converge_weekly_timer(system, files, &timer, &revision, None)?;
+    converge_update_timer(system, files, staging_calendar)?;
+    Ok(())
+}
+
+fn apply_weekly_kexec(
+    system: &(impl ServiceResource + ?Sized),
+    files: &(impl FileMutationResource + FileReadResource + ?Sized),
+    reboot_calendar: &str,
+) -> Result<(), Error> {
+    let timer = format!(
+        "[Unit]\nDescription=Weekly Kexec handoff for a staged OS update\nConditionPathExists={AUTO_REBOOT_MARKER}\n[Timer]\nOnCalendar={reboot_calendar}\nAccuracySec=1s\nRandomizedDelaySec=0\nPersistent=false\nUnit={UNIT}\n[Install]\nWantedBy=timers.target\n"
+    );
+    converge_weekly_timer(
+        system,
+        files,
+        &timer,
+        &timer,
+        Some(Path::new(AUTO_REBOOT_MARKER)),
+    )?;
+    Ok(())
+}
+
+fn converge_weekly_timer<S, F>(
+    system: &S,
+    files: &F,
+    timer: &str,
+    revision: &str,
+    hold_marker: Option<&Path>,
+) -> Result<(), Error>
+where
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
     let root = Ownership::named(Some("root"), Some("root"));
     let directory = Path::new("/etc/systemd/system");
-    let timer = format!("[Unit]\nDescription=Weekly activation of a staged OS update\n[Timer]\nOnCalendar={reboot_calendar}\nAccuracySec=1s\nRandomizedDelaySec=0\nPersistent=false\nUnit={NORMAL_UNIT}\n[Install]\nWantedBy=timers.target\n");
-    let changed_timer = files.ensure_file(
-        &directory.join(WEEKLY_TIMER),
-        timer.as_bytes(),
-        Some(0o644),
-        &root,
-    )?;
-    let receipt = Path::new("/var/lib/skillet/kexec/weekly-timer.applied");
-    let revision = format!("{STAGED_REBOOT_GUARD}{timer}");
-    if changed_timer || files.read_file(receipt)?.as_deref() != Some(revision.as_bytes()) {
-        system.daemon_reload()?;
-        system.service_enable(WEEKLY_TIMER)?;
-        system.service_restart(WEEKLY_TIMER)?;
-        files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &root)?;
-        files.ensure_file(receipt, revision.as_bytes(), Some(0o600), &root)?;
-    } else if !system.service_is_active(WEEKLY_TIMER)? {
-        system.service_start(WEEKLY_TIMER)?;
+    let path = directory.join(WEEKLY_TIMER);
+    let receipt = Path::new(WEEKLY_TIMER_RECEIPT);
+    let current = files.read_regular_file(&path)?;
+    let previous = files.read_regular_file(receipt)?;
+    let prior_weekly_receipt_matches = previous.as_deref().is_some_and(|bytes| {
+        bytes
+            .strip_prefix(STAGED_REBOOT_GUARD.as_bytes())
+            .is_some_and(|old_timer| current.as_deref() == Some(old_timer))
+    });
+    if let Some(bytes) = &current {
+        if bytes != timer.as_bytes()
+            && previous.as_deref() != Some(bytes.as_slice())
+            && !prior_weekly_receipt_matches
+        {
+            return Err(Error::UnownedConfiguration(WEEKLY_TIMER));
+        }
     }
-    converge_update_timer(system, files, staging_calendar)?;
+    files.ensure_directory(directory, Some(0o755), &root)?;
+    files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &root)?;
+    let changed = files.ensure_file(&path, timer.as_bytes(), Some(0o644), &root)?;
+    let pending = previous.as_deref() != Some(revision.as_bytes());
+    if changed || pending {
+        system.daemon_reload()?;
+    }
+
+    let automatic_reboot_allowed = match hold_marker {
+        Some(marker) => files.read_regular_file(marker)?.is_some(),
+        None => true,
+    };
+    if automatic_reboot_allowed {
+        system.service_enable(WEEKLY_TIMER)?;
+        if changed || pending {
+            if system.service_is_active(WEEKLY_TIMER)? {
+                system.service_restart(WEEKLY_TIMER)?;
+            } else {
+                system.service_start(WEEKLY_TIMER)?;
+            }
+        } else if !system.service_is_active(WEEKLY_TIMER)? {
+            system.service_start(WEEKLY_TIMER)?;
+        }
+    } else if system.service_is_active(WEEKLY_TIMER)? {
+        system.service_stop(WEEKLY_TIMER)?;
+        system.service_disable(WEEKLY_TIMER)?;
+    } else {
+        system.service_disable(WEEKLY_TIMER)?;
+    }
+    if changed || pending {
+        files.ensure_file(receipt, revision.as_bytes(), Some(0o600), &root)?;
+    }
+    Ok(())
+}
+
+fn converge_weekly_kexec_dropin<S, F>(system: &S, files: &F) -> Result<(), Error>
+where
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    let owner = Ownership::named(Some("root"), Some("root"));
+    let path = Path::new(WEEKLY_KEXEC_DROPIN);
+    let receipt = Path::new(WEEKLY_KEXEC_RECEIPT);
+    let current = files.read_regular_file(path)?;
+    let previous = files.read_regular_file(receipt)?;
+    if let Some(bytes) = &current {
+        if bytes != WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes()
+            && previous.as_deref() != Some(bytes.as_slice())
+        {
+            return Err(Error::UnownedConfiguration(WEEKLY_KEXEC_DROPIN));
+        }
+    }
+    files.ensure_directory(
+        path.parent().ok_or(Error::InvalidExecutable)?,
+        Some(0o755),
+        &owner,
+    )?;
+    files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &owner)?;
+    let changed = files.ensure_file(
+        path,
+        WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes(),
+        Some(0o644),
+        &owner,
+    )?;
+    if changed || previous.as_deref() != Some(WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes()) {
+        system.daemon_reload()?;
+        files.ensure_file(
+            receipt,
+            WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes(),
+            Some(0o600),
+            &owner,
+        )?;
+    }
+    Ok(())
+}
+
+fn retire_weekly_kexec_dropin(
+    files: &(impl FileMutationResource + FileReadResource + ?Sized),
+) -> Result<(), Error> {
+    let path = Path::new(WEEKLY_KEXEC_DROPIN);
+    let receipt = Path::new(WEEKLY_KEXEC_RECEIPT);
+    let Some(current) = files.read_regular_file(path)? else {
+        return Ok(());
+    };
+    let previous = files.read_regular_file(receipt)?;
+    if current != WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes()
+        && previous.as_deref() != Some(current.as_slice())
+    {
+        return Err(Error::UnownedConfiguration(WEEKLY_KEXEC_DROPIN));
+    }
+    let archive = Path::new(
+        "/etc/systemd/system/skillet-kexec-activate.service.d/50-skillet-weekly-kexec.conf.skillet-legacy",
+    );
+    files.retire_file(path, &current, archive)?;
+    Ok(())
+}
+
+fn retire_update_trigger(
+    files: &(impl FileMutationResource + FileReadResource + ?Sized),
+) -> Result<(), Error> {
+    let path = Path::new(UPDATE_DROPIN);
+    let Some(current) = files.read_regular_file(path)? else {
+        return Ok(());
+    };
+    let previous = files.read_regular_file(Path::new("/var/lib/skillet/kexec/trigger.applied"))?;
+    if previous.as_deref() != Some(current.as_slice()) && !known_update_trigger(&current) {
+        return Err(Error::UnownedConfiguration(UPDATE_DROPIN));
+    }
+    files.retire_file(
+        path,
+        &current,
+        Path::new("/etc/systemd/system/rpm-ostreed-automatic.service.d/50-skillet-kexec.conf.skillet-legacy"),
+    )?;
+    Ok(())
+}
+
+fn retire_weekly_kexec_configuration<S, F>(system: &S, files: &F) -> Result<(), Error>
+where
+    S: ServiceResource + ?Sized,
+    F: FileMutationResource + FileReadResource + ?Sized,
+{
+    let timer_path = Path::new("/etc/systemd/system").join(WEEKLY_TIMER);
+    if let Some(current) = files.read_regular_file(&timer_path)? {
+        let receipt = files.read_regular_file(Path::new(WEEKLY_TIMER_RECEIPT))?;
+        let has_dropin = files
+            .read_regular_file(Path::new(WEEKLY_KEXEC_DROPIN))?
+            .is_some();
+        let has_kexec_unit = current
+            .split(|byte| *byte == b'\n')
+            .any(|line| line == format!("Unit={UNIT}").as_bytes());
+        let has_auto_reboot_condition = current
+            .split(|byte| *byte == b'\n')
+            .any(|line| line == format!("ConditionPathExists={AUTO_REBOOT_MARKER}").as_bytes());
+        let owned = receipt.as_deref() == Some(current.as_slice())
+            && has_kexec_unit
+            && has_auto_reboot_condition;
+        if owned {
+            system.service_stop(WEEKLY_TIMER)?;
+            system.service_disable(WEEKLY_TIMER)?;
+            files.retire_file(
+                &timer_path,
+                &current,
+                Path::new("/etc/systemd/system/skillet-weekly-update-reboot.timer.skillet-legacy"),
+            )?;
+            system.daemon_reload()?;
+        } else if has_dropin || has_kexec_unit || has_auto_reboot_condition {
+            return Err(Error::UnownedConfiguration(WEEKLY_TIMER));
+        }
+    }
+    let had_dropin = files
+        .read_regular_file(Path::new(WEEKLY_KEXEC_DROPIN))?
+        .is_some();
+    retire_weekly_kexec_dropin(files)?;
+    if had_dropin {
+        system.daemon_reload()?;
+    }
     Ok(())
 }
 

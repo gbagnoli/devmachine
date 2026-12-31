@@ -1696,12 +1696,11 @@ fn normal_reboot_is_opt_in_and_installed_without_activation() {
         ("clamps", true, "*-*-* 06:30:00 Europe/Paris"),
         ("joey", true, "*-*-* 01:30:00 Europe/Madrid"),
         ("roberto", true, "*-*-* 03:00:00 Europe/Madrid"),
-        ("donbot", false, "*-*-* 05:30:00 Europe/Madrid"),
     ] {
         let profile = super::profile_for_name(host).unwrap();
         assert_eq!(profile.supports_service("reboot"), enabled);
         assert!(!profile.supports_service("kexec"));
-        assert_eq!(profile.supports_service("weekly-reboot"), host == "donbot");
+        assert!(!profile.supports_service("weekly-reboot"));
         let system = MockSystem::new();
         let files = skillet_core::test_utils::MockFiles::new();
         super::install_kexec(&system, &files, &profile).unwrap();
@@ -1714,7 +1713,7 @@ fn normal_reboot_is_opt_in_and_installed_without_activation() {
         let content = files
             .read_file(&Path::new("/etc/systemd/system").join(skillet_kexec::service::NORMAL_UNIT))
             .unwrap();
-        assert_eq!(content.is_some(), enabled || host == "donbot");
+        assert_eq!(content.is_some(), enabled);
         assert_eq!(
             system
                 .service_is_active(skillet_kexec::service::WEEKLY_TIMER)
@@ -1735,6 +1734,100 @@ fn normal_reboot_is_opt_in_and_installed_without_activation() {
             .unwrap()
             .contains_key(skillet_kexec::service::NORMAL_UNIT));
     }
+}
+
+#[test]
+fn donbot_weekly_reboot_hands_off_to_kexec_only_at_its_weekly_time() {
+    use skillet_core::files::FileReadResource;
+    use skillet_core::system::ServiceResource;
+    use std::sync::atomic::Ordering;
+
+    let profile = super::profile_for_name("donbot").unwrap();
+    let weekly = profile
+        .services
+        .iter()
+        .find_map(|service| match service.config {
+            ServiceConfig::WeeklyReboot {
+                staging_calendar,
+                reboot_calendar,
+                handoff,
+            } => Some((staging_calendar, reboot_calendar, handoff)),
+            _ => None,
+        })
+        .expect("Donbot weekly reboot declaration");
+    assert_eq!(
+        weekly,
+        (
+            "*-*-* 05:30:00 Europe/Madrid",
+            "Tue *-*-* 06:30:00 Europe/Madrid",
+            skillet_kexec::service::WeeklyHandoff::Kexec,
+        )
+    );
+    assert!(profile.supports_service("weekly-reboot"));
+    assert!(!profile.supports_service("kexec"));
+    assert!(!profile.supports_service("reboot"));
+
+    let system = MockSystem::new();
+    let files = skillet_core::test_utils::MockFiles::new();
+    super::install_kexec(&system, &files, &profile).unwrap();
+
+    let timer_path = Path::new("/etc/systemd/system").join(skillet_kexec::service::WEEKLY_TIMER);
+    let timer =
+        String::from_utf8(files.read_file(&timer_path).unwrap().expect("weekly timer")).unwrap();
+    assert!(timer.contains("OnCalendar=Tue *-*-* 06:30:00 Europe/Madrid"));
+    assert!(timer.contains(&format!("Unit={}", skillet_kexec::service::UNIT)));
+
+    let staging_timer = files
+        .read_file(Path::new(skillet_kexec::service::UPDATE_TIMER_DROPIN))
+        .unwrap()
+        .expect("daily staging timer drop-in");
+    assert!(
+        String::from_utf8_lossy(&staging_timer).contains("OnCalendar=*-*-* 05:30:00 Europe/Madrid")
+    );
+    let update_service_dropin = files
+        .read_file(Path::new(skillet_kexec::service::UPDATE_DROPIN))
+        .unwrap()
+        .expect("empty automatic activation hook drop-in");
+    assert_eq!(
+        String::from_utf8_lossy(&update_service_dropin),
+        "[Unit]\nOnSuccess=\n"
+    );
+    assert!(!system
+        .service_is_active(skillet_kexec::service::UNIT)
+        .unwrap());
+    assert!(!system
+        .service_is_active(skillet_kexec::service::TIMER)
+        .unwrap());
+    assert!(!system
+        .service_is_active(skillet_kexec::service::REBOOT_TIMER)
+        .unwrap());
+    // Installing the weekly policy leaves the operator's reboot hold in force.
+    assert!(!system
+        .service_is_active(skillet_kexec::service::WEEKLY_TIMER)
+        .unwrap());
+
+    let starts = system.start_count.load(Ordering::SeqCst);
+    let restarts = system.restart_count.load(Ordering::SeqCst);
+    super::install_kexec(&system, &files, &profile).unwrap();
+    assert_eq!(system.start_count.load(Ordering::SeqCst), starts);
+    assert_eq!(system.restart_count.load(Ordering::SeqCst), restarts);
+    assert!(!system
+        .service_is_active(skillet_kexec::service::UNIT)
+        .unwrap());
+}
+
+#[test]
+fn weekly_reboot_rejects_a_second_reboot_mode() {
+    let mut profile = super::profile_for_name("donbot").unwrap();
+    profile.services.push(HostService {
+        config: ServiceConfig::NormalReboot {
+            staging_calendar: "*-*-* 04:00:00 Europe/Madrid",
+        },
+        ui: None,
+    });
+    let system = MockSystem::new();
+    let files = skillet_core::test_utils::MockFiles::new();
+    assert!(super::install_kexec(&system, &files, &profile).is_err());
 }
 
 #[test]

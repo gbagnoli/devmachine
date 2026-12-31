@@ -11,6 +11,7 @@ commands and [design](../design/README.md) for architecture. The
 | --- | --- |
 | [Skillet self-update](SKILLET-SELF-UPDATE.md) | Publish attested release assets, then implement host activation and VM failure acceptance. |
 | [Host hardening](HOST-HARDENING.md) | Validate kernel and coredump protections, then SSH validation, filesystem restrictions, firewall migration and audit ingestion. |
+| [Donbot supervised kexec](../skillet/crates/kexec/README.md#supervised-trial) | Keep automatic activation held. Verify a staged handoff with console recovery available, then decide whether to opt in to Tuesday activation. |
 | [Donbot Usenet trial](DONBOT-USENET.md) | Run the provider and indexer trial. |
 | [Double Pi-hole](DOUBLE-PIHOLE.md) | Apply and validate the first private dashboard on Donbot with Clamps and Joey peer APIs. |
 | [Dreeve on Donbot](DREEVE-DONBOT.md) | Validate two isolated instances and their Garmin connectors in a disposable VM. |

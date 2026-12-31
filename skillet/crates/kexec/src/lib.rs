@@ -58,6 +58,19 @@ pub enum ActivationAction {
     NormalReboot,
 }
 
+/// Select activation for the weekly update-only policy. This policy never
+/// schedules a firmware reboot when there is no eligible deployment.
+pub fn update_only_action(status: &serde_json::Value) -> Result<ActivationAction, Error> {
+    if has_activation_target(status)? {
+        // Validate the transaction and selected target as well as the
+        // deployment summary before allowing the runtime to prepare it.
+        activation_target(status)?;
+        Ok(ActivationAction::Kexec)
+    } else {
+        Ok(ActivationAction::Noop)
+    }
+}
+
 /// Choose one activation after staging: a monthly normal reboot owns the first
 /// Sunday, while other days reboot only when an update is staged.
 pub fn activation_action(

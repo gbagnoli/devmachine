@@ -1607,6 +1607,7 @@ fn install_kexec(
         if let ServiceConfig::WeeklyReboot {
             staging_calendar,
             reboot_calendar,
+            handoff,
         } = service.config
         {
             if profile.supports_service("kexec") || profile.supports_service("reboot") {
@@ -1614,7 +1615,13 @@ fn install_kexec(
                     "host must select exactly one reboot mode".into(),
                 ));
             }
-            skillet_kexec::service::apply_weekly(system, files, staging_calendar, reboot_calendar)?;
+            skillet_kexec::service::apply_weekly(
+                system,
+                files,
+                staging_calendar,
+                reboot_calendar,
+                handoff,
+            )?;
             return Ok(());
         }
     }

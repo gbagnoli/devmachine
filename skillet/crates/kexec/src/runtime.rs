@@ -26,9 +26,24 @@ pub enum Commands {
     FirmwareReboot,
     /// Record the outcome of an armed firmware boot trial
     TrialComplete,
+    /// Read-only readiness check for update-only kexec activation
+    Check,
 }
 
 const OWNER: &str = "/run/skillet-kexec-owner";
+const UPDATE_ONLY_ENV: &str = "SKILLET_KEXEC_UPDATE_ONLY";
+const BACKUP_UNITS: &[&str] = &[
+    "skillet-btrbk.service",
+    "skillet-homeassistant-backup.service",
+    "skillet-homeassistant-companion-backup.service",
+    "dreeve-primary-backup.service",
+    "dreeve-secondary-backup.service",
+    "skillet-partiu-backup.service",
+    "skillet-airtrail-backup.service",
+    "skillet-gokapi-backup.service",
+    "skillet-postgres-joplin-backup.service",
+    "skillet-unifi-backup.service",
+];
 
 pub fn dispatch(command: Commands) -> Result<(), RuntimeError> {
     dispatch_inner(command)
@@ -42,7 +57,161 @@ fn checked(program: &str, args: &[&str]) -> Result<(), RuntimeError> {
 }
 
 fn armed() -> io::Result<bool> {
-    Ok(fs::read_to_string("/sys/kernel/kexec_loaded")?.trim() == "1")
+    parse_armed(&fs::read_to_string("/sys/kernel/kexec_loaded")?)
+}
+
+fn parse_armed(value: &str) -> io::Result<bool> {
+    match value.trim() {
+        "0" => Ok(false),
+        "1" => Ok(true),
+        _ => Err(io::Error::other(
+            "kernel reported an invalid kexec-loaded state",
+        )),
+    }
+}
+
+fn update_only_value(value: Option<&str>) -> Result<bool, RuntimeError> {
+    match value {
+        None | Some("0") => Ok(false),
+        Some("1") => Ok(true),
+        Some(_) => Err(io::Error::other("invalid SKILLET_KEXEC_UPDATE_ONLY mode").into()),
+    }
+}
+
+fn update_only_mode() -> Result<bool, RuntimeError> {
+    match std::env::var(UPDATE_ONLY_ENV) {
+        Ok(value) => update_only_value(Some(&value)),
+        Err(std::env::VarError::NotPresent) => update_only_value(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err(io::Error::other("invalid SKILLET_KEXEC_UPDATE_ONLY mode").into())
+        }
+    }
+}
+
+fn file_load_enabled(value: &str) -> bool {
+    value.trim() == "0"
+}
+
+fn ostree_status() -> Result<serde_json::Value, RuntimeError> {
+    let output = Command::new("rpm-ostree")
+        .args(["status", "--json"])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other("rpm-ostree status failed").into());
+    }
+    Ok(serde_json::from_slice(&output.stdout)?)
+}
+
+fn no_trial_or_quarantine() -> Result<(), RuntimeError> {
+    for path in [
+        super::boot_trial::ENV,
+        super::boot_trial::QUARANTINE,
+        super::boot_trial::OPT_IN,
+    ] {
+        if Path::new(path).try_exists()? {
+            return Err(io::Error::other(
+                "a boot trial, quarantine, or trial opt-in blocks update-only kexec",
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+fn safe_version(target: &serde_json::Value) -> String {
+    target["version"]
+        .as_str()
+        .filter(|value| {
+            !value.is_empty()
+                && value.len() <= 80
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b".-+_".contains(&byte))
+        })
+        .unwrap_or("unknown")
+        .to_owned()
+}
+
+fn inhibitor_blocks_shutdown(inhibitors: &serde_json::Value) -> Result<bool, RuntimeError> {
+    let entries = inhibitors
+        .as_array()
+        .ok_or_else(|| io::Error::other("systemd returned an invalid inhibitor list"))?;
+    entries.iter().try_fold(false, |blocked, entry| {
+        let what = entry
+            .get("what")
+            .or_else(|| entry.get("WHAT"))
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| io::Error::other("systemd inhibitor entry has no resource list"))?;
+        let mode = entry
+            .get("mode")
+            .or_else(|| entry.get("MODE"))
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| io::Error::other("systemd inhibitor entry has no mode"))?;
+        let shutdown = what.split(':').any(|resource| resource == "shutdown");
+        Ok(blocked || (shutdown && matches!(mode, "block" | "block-weak")))
+    })
+}
+
+fn ensure_no_blocking_shutdown_inhibitor() -> Result<(), RuntimeError> {
+    let output = Command::new("systemd-inhibit")
+        .args(["--list", "--json=short"])
+        .output()?;
+    if !output.status.success() {
+        return Err(io::Error::other("systemd inhibitor query failed").into());
+    }
+    let inhibitors: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+    if inhibitor_blocks_shutdown(&inhibitors)? {
+        return Err(io::Error::other("a blocking shutdown inhibitor defers kexec").into());
+    }
+    Ok(())
+}
+
+fn check_update_only_readiness() -> Result<(), RuntimeError> {
+    let update_only = update_only_mode()?;
+    // systemd always supplies INVOCATION_ID to a service. The standalone
+    // operator command remains useful without inheriting the unit environment.
+    if std::env::var_os("INVOCATION_ID").is_some() && !update_only {
+        return Err(io::Error::other("update-only mode is not enabled").into());
+    }
+    let disabled = fs::read_to_string("/proc/sys/kernel/kexec_load_disabled")?;
+    if !file_load_enabled(&disabled) {
+        return Err(io::Error::other("kernel kexec loading is disabled").into());
+    }
+    if armed()? || Path::new(OWNER).try_exists()? {
+        return Err(io::Error::other(
+            "an existing kernel load or ownership marker blocks activation",
+        )
+        .into());
+    }
+    no_trial_or_quarantine()?;
+    let status = ostree_status()?;
+    if !super::has_activation_target(&status)? {
+        return Err(io::Error::other("no eligible OSTree update is pending").into());
+    }
+    let target = super::activation_target(&status)?;
+    let state = if target["staged"] == true {
+        "staged"
+    } else {
+        "finalized"
+    };
+    println!(
+        "kexec candidate: eligible {state} OSTree update, version {}",
+        safe_version(target)
+    );
+    if defer_for_logged_in_users()? {
+        println!("kexec deferred: an interactive login session is active");
+        return Err(io::Error::other("an interactive login session blocks activation").into());
+    }
+    if let Err(error) = ensure_no_blocking_shutdown_inhibitor() {
+        println!("kexec deferred: a shutdown inhibitor or inhibitor query blocks activation");
+        return Err(error);
+    }
+    if let Err(error) = ensure_backups_idle() {
+        println!("kexec deferred: backup work is not idle");
+        return Err(error);
+    }
+    println!("kexec ready");
+    Ok(())
 }
 
 fn defer_for_logged_in_users() -> Result<bool, RuntimeError> {
@@ -90,6 +259,10 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     if matches!(command, Commands::TrialComplete) {
         return super::boot_trial::conclude();
     }
+    if matches!(command, Commands::Check) {
+        return check_update_only_readiness();
+    }
+    let update_only = update_only_mode()?;
     let invocation = std::env::var("INVOCATION_ID")?;
     if invocation.len() != 32 || !invocation.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(io::Error::other("missing valid service invocation identity").into());
@@ -100,41 +273,25 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
         invocation
     );
     if matches!(command, Commands::Cleanup) {
-        match fs::read_to_string(OWNER) {
-            Ok(owner) if owner == identity => {
-                if armed()? {
-                    checked("kexec", &["-s", "-u"])?;
-                }
-                if armed()? {
-                    return Err(io::Error::other("kernel remains armed").into());
-                }
-                if Path::new("/run/skillet-maintenance/paused").exists() {
-                    checked("systemctl", &["unmask", "--runtime", "rpm-ostreed.service"])?;
-                    fs::remove_file("/run/skillet-maintenance/paused")?;
-                }
-                fs::remove_file(OWNER)?;
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => (),
-            _ => {
-                return Err(io::Error::other(
-                    "kernel ownership differs; manual intervention required",
-                )
-                .into())
-            }
-        }
+        cleanup(&identity)?;
         return Ok(());
     }
     if armed()? || Path::new(OWNER).exists() {
         return Err(io::Error::other("preexisting armed kernel or unresolved attempt").into());
     }
-    let status = Command::new("rpm-ostree")
-        .args(["status", "--json"])
-        .output()?;
-    if !status.status.success() {
-        return Err(io::Error::other("rpm-ostree status failed").into());
+    if update_only {
+        no_trial_or_quarantine()?;
+        if !file_load_enabled(&fs::read_to_string("/proc/sys/kernel/kexec_load_disabled")?) {
+            return Err(io::Error::other("kernel kexec loading is disabled").into());
+        }
     }
-    let status: serde_json::Value = serde_json::from_slice(&status.stdout)?;
-    match super::activation_action(&status, time::OffsetDateTime::now_utc())? {
+    let status = ostree_status()?;
+    let action = if update_only {
+        super::update_only_action(&status)?
+    } else {
+        super::activation_action(&status, time::OffsetDateTime::now_utc())?
+    };
+    match action {
         super::ActivationAction::NormalReboot => {
             tracing::info!("First Sunday staging run; requesting the monthly normal reboot");
             return request_normal_reboot();
@@ -150,6 +307,9 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     // automatic staging check retry without stranding a finalized deployment.
     if defer_for_logged_in_users()? {
         return Ok(());
+    }
+    if update_only {
+        ensure_no_blocking_shutdown_inhibitor()?;
     }
     let _configuration = skillet_core::maintenance::activation()?;
     ensure_backups_idle()?;
@@ -178,6 +338,31 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
+}
+
+fn cleanup(identity: &str) -> Result<(), RuntimeError> {
+    match fs::read_to_string(OWNER) {
+        Ok(owner) if owner == identity => {
+            if armed()? {
+                checked("kexec", &["-s", "-u"])?;
+            }
+            if armed()? {
+                return Err(io::Error::other("kernel remains armed").into());
+            }
+            if Path::new("/run/skillet-maintenance/paused").exists() {
+                checked("systemctl", &["unmask", "--runtime", "rpm-ostreed.service"])?;
+                fs::remove_file("/run/skillet-maintenance/paused")?;
+            }
+            fs::remove_file(OWNER)?;
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+        _ => {
+            return Err(
+                io::Error::other("kernel ownership differs; manual intervention required").into(),
+            )
+        }
+    }
+    Ok(())
 }
 
 fn normal_reboot_command() -> Command {
@@ -244,10 +429,7 @@ fn resume_staging() -> Result<(), RuntimeError> {
 }
 
 fn ensure_backups_idle() -> Result<(), RuntimeError> {
-    for unit in [
-        "skillet-btrbk.service",
-        "skillet-homeassistant-backup.service",
-    ] {
+    for unit in BACKUP_UNITS {
         let output = Command::new("systemctl")
             .args(["show", "--property=ActiveState", "--value", unit])
             .output()?;

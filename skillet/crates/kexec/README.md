@@ -1,9 +1,8 @@
 # Controlled OS reboot service
 
-Opt in through the canonical host profile with
-`HostService { config: ServiceConfig::NormalReboot, ui: None }`. Clamps declares this;
-Joey and Donbot currently do not. The host binary links `skillet_kexec` and the
-shared profile runner calls its `service::apply` in both base and full apply.
+Select the staging calendar and activation method in the canonical host
+profile. The shared profile runner installs the selected policy in both base
+and full apply. Donbot uses [weekly kexec](#donbot-weekly-kexec).
 The shared CLI delegates worker/cleanup commands to the same crate.
 
 Deploy and apply normally:
@@ -60,7 +59,7 @@ skipped. Review the failed digest and verify the booted deployment is the defaul
 before explicitly clearing quarantine. A leftover GRUB trial environment also
 blocks staging until reconciliation has finished.
 
-## Optional kexec mode
+## Daily kexec mode
 
 `ServiceConfig::Kexec` remains available for explicit caller opt-in. Clamps no
 longer selects it. The following handoff and recovery details apply only to that
@@ -121,12 +120,62 @@ boot. Rebooting does not restore application data changed by an OS update.
 Inspect failures with `journalctl -u skillet-kexec-activate.service`. Do not remove
 an unresolved marker or unload a kernel until ownership has been investigated.
 
-Donbot stages OS updates daily at 05:30 Europe/Madrid. Its
-`skillet-weekly-update-reboot.timer` requests a normal reboot on Tuesdays at
-06:30 Europe/Madrid when OSTree has a staged deployment. Missing the window
-does not trigger a catch-up reboot. The reboot service still respects logged-in
-users, maintenance locks, and active backups. Inspect the next runs with:
+## Donbot weekly kexec
+
+Donbot stages OS updates daily at 05:30 Europe/Madrid. Its Tuesday 06:30
+window selects a pending update for kexec. There is no catch-up on boot, no
+activation attached to the daily check, and no first-Sunday firmware fallback
+in this mode. Automatic activation requires `/etc/skillet/allow-automatic-reboot`.
+Leave that file absent for supervised trials. A skipped timer is expected
+while the hold is in effect.
+
+Use a regular full `skillet apply donbot` from a clean build with promotion
+support, or boot an image containing the new runner. A temporary runner can
+write the timer while leaving the image's service executable on an older
+version. Before scheduling a handoff, check the actual systemd runner on
+Donbot:
 
 ```sh
-systemctl list-timers rpm-ostreed-automatic.timer skillet-weekly-update-reboot.timer
+sudo /usr/bin/skillet kexec check --help
+sudo /usr/bin/skillet kexec check
+systemctl cat skillet-kexec-activate.service skillet-weekly-update-reboot.timer
+systemctl show skillet-weekly-update-reboot.timer -p Unit -p ActiveState -p ConditionResult
+systemctl show rpm-ostreed-automatic.service -p OnSuccess
+rpm-ostree status
 ```
+
+The check is read-only and returns nonzero on deferral. It reports the update
+candidate before checking logins. Verify that the service includes the update-only
+policy and preflight, that the timer targets `skillet-kexec-activate.service`
+and that daily staging has no activation hook. An older image runner can
+reject the new command. Update the image runner before the trial in that case.
+Logged-in users defer activation, including your own SSH session. Check alone
+cannot establish that the staged kernel will load or that hardware will reset.
+
+### Supervised trial
+
+Arrange local console and power recovery first. Finish all applies and backups,
+inspect `systemd-inhibit --list`, and have other interactive users log out.
+The following commands **schedule a real handoff**. Use them only when ready
+for downtime. Sign out of the remaining session within the three-minute window.
+
+```sh
+sudo touch /run/skillet-kexec-once
+sudo systemd-run --unit=skillet-supervised-kexec --on-active=3min \
+  /usr/bin/systemctl start skillet-kexec-activate.service
+```
+
+Cancel a pending trial before it fires with
+`sudo systemctl stop skillet-supervised-kexec.timer` and
+`sudo rm -f /run/skillet-kexec-once`. If a condition deferred the worker, remove
+the unused marker before trying again. Never bypass session or kernel checks.
+After reconnection, check the booted deployment, `uname -r`, `systemctl --failed`
+and `journalctl -b -1 -u skillet-kexec-activate.service`. A failure after OSTree
+finalization may require a supervised normal reboot before further configuration.
+
+After a successful supervised trial, opt into weekly attempts by creating
+`/etc/skillet/allow-automatic-reboot` and running
+`sudo systemctl enable --now skillet-weekly-update-reboot.timer`. To pause,
+remove the opt-in file and disable the timer with `--now`. The service rechecks
+permission at each invocation. A firmware reboot uses its own service and any
+local operator holds on it still apply.
