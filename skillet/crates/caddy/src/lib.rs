@@ -666,6 +666,14 @@ impl CaddySites {
         self.dreeve.is_some() || self.services.iter().any(|site| site.tailnet_identity)
     }
 
+    fn needs_tailnet_peer(&self) -> bool {
+        self.needs_identity_gate()
+            || self
+                .services
+                .iter()
+                .any(|site| site.access == SiteAccess::Tailnet)
+    }
+
     pub fn private_dashboard_service_hostname(&self) -> Option<String> {
         (self.version >= 16
             && self.dashboard_vips.is_some()
@@ -1552,18 +1560,7 @@ where
             private_network(&sites.host, "oauth").unit_name,
         ));
     }
-    let config_dir = Path::new("/etc/skillet/caddy");
-    files.ensure_directory(
-        config_dir,
-        Some(0o755),
-        &Ownership::named(Some("root"), Some("root")),
-    )?;
-    files.ensure_file(
-        &config_dir.join("Caddyfile"),
-        caddyfile.as_bytes(),
-        Some(0o644),
-        &Ownership::named(Some("root"), Some("root")),
-    )?;
+    let tailnet_filter = install_caddy_config(files, sites, &caddyfile)?;
 
     let mut config = PodmanConfig {
         name: "caddy".to_string(),
@@ -1593,7 +1590,7 @@ where
                 env_var_name: "CF_API_TOKEN".to_string(),
             },
         }],
-        config_revisions: vec![caddyfile.into_bytes()],
+        config_revisions: caddy_config_revisions(caddyfile.into_bytes(), tailnet_filter),
         extra_config: caddy_unit_options(sites, dual_access.is_some()),
     };
     config.volumes.extend(auth_volumes);
@@ -1624,6 +1621,42 @@ where
     Ok(())
 }
 
+fn install_caddy_config<F: FileMutationResource + ?Sized>(
+    files: &F,
+    sites: &CaddySites,
+    caddyfile: &str,
+) -> Result<Option<Vec<u8>>, CaddyError> {
+    let config_dir = Path::new("/etc/skillet/caddy");
+    let owner = Ownership::named(Some("root"), Some("root"));
+    files.ensure_directory(config_dir, Some(0o755), &owner)?;
+    files.ensure_file(
+        &config_dir.join("Caddyfile"),
+        caddyfile.as_bytes(),
+        Some(0o644),
+        &owner,
+    )?;
+    if sites.needs_tailnet_peer() {
+        let content = include_bytes!("auth/tailnet-ui.nft").to_vec();
+        files.ensure_file(
+            Path::new("/etc/skillet/tailnet-ui.nft"),
+            &content,
+            Some(0o600),
+            &owner,
+        )?;
+        Ok(Some(content))
+    } else {
+        Ok(None)
+    }
+}
+
+fn caddy_config_revisions(caddyfile: Vec<u8>, tailnet_filter: Option<Vec<u8>>) -> Vec<Vec<u8>> {
+    let mut revisions = vec![caddyfile];
+    if let Some(filter) = tailnet_filter {
+        revisions.push(filter);
+    }
+    revisions
+}
+
 fn caddy_unit_options(sites: &CaddySites, dual_access: bool) -> BTreeMap<String, Vec<String>> {
     let mut container = BTreeMap::new();
     container.insert(
@@ -1651,6 +1684,12 @@ fn caddy_unit_options(sites: &CaddySites, dual_access: bool) -> BTreeMap<String,
         container.entry("Container".into()).or_default().extend([
             "Sysctl=net.ipv4.ip_forward=0".into(),
             "Sysctl=net.ipv6.conf.all.forwarding=0".into(),
+        ]);
+    }
+    if sites.needs_tailnet_peer() {
+        container.entry("Service".into()).or_default().extend([
+            "ExecStartPre=/usr/sbin/nft -f /etc/skillet/tailnet-ui.nft".into(),
+            "ExecStopPost=/usr/sbin/nft destroy table inet skillet_tailnet_ui".into(),
         ]);
     }
     if sites.services.iter().any(|site| site.cache.is_some()) {

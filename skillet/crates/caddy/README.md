@@ -123,6 +123,15 @@ For caller-declared identity protection:
 
 Requests from unknown or disallowed clients are denied. Tagged devices require
 a caller-declared machine grant.
+
+If a private UI reports a tailnet policy denial or a dual-access UI sends
+tailnet clients to Google, check DNS first. From a user-owned tailnet device,
+open a fresh connection to the server's Tailscale address. Check
+`sudo nft list table inet skillet_tailnet_ui` on the server for increasing
+IPv4 or IPv6 counters. Caddy loads `/etc/skillet/tailnet-ui.nft` on start
+to preserve the peer through Podman port forwarding. An identity policy
+denial means the request reached the authorization broker.
+
 For Home Assistant only, `tag:ha-assistant` can access the exact `/api/mcp`
 endpoint. Grant that tag connectivity to the HA host on `tcp:443` in Tailscale
 and configure the assistant with its own HA authentication token. The proxy

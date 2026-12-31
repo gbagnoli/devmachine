@@ -7087,3 +7087,37 @@ Both injected failures recorded ActiveState=failed and Result=exit-code.
 
 Both named guests were destroyed after evidence collection. The final session
 libvirt inventory and Skillet test instance list were empty.
+
+## 2026-12-31 — Tailnet web ingress with exit-node forwarding
+
+On Roberto, the published proxy saw a Podman gateway as its IPv6 client.
+Applying the Caddy nftables table live restored the requesting node's IPv4
+and IPv6 addresses inside the proxy namespace. The tagged test server reached
+the identity gate and received a denial. The operator confirmed that the
+dashboard opened from a user device. After the same live repair on the other
+three hosts, the operator confirmed all four dashboards worked. A tagged
+server requesting the dual-access host over the tailnet reached the identity
+gate (403), while the public IP still selected the sign-in path (401).
+These live checks precede persistent deployment and physical reboot testing.
+
+An isolated Linux router fixture marked forwarded packets for masquerading
+and destination-translated TCP connections to a separate web namespace.
+After loading the shipped table twice, the receiver saw the client's address
+on tailnet HTTP and HTTPS, and the router address for an unrelated port and
+a public HTTPS destination. All eight IPv4 and IPv6 cases passed. Table
+removal succeeded. This fixture simulates exit forwarding and port publishing.
+
+Workspace formatting and strict all-target Clippy passed. Workspace tests
+passed (825 passed, 37 ignored), including 51 Caddy tests (16 ignored).
+The Joey base container passed both applies with no repeat service starts
+or restarts. Container cleanup needed SIGKILL after the stop timeout.
+
+The named Joey guest `tailnetfix` completed signed bootstrap on retry and
+reached Ready after growing the 10 GiB disk to 24 GiB. Its offline internal
+`tailnet-ready` snapshot predates smoke and provider enrollment. Synthetic
+smoke passed both applies and the reboot check. An isolated rootful Caddy
+Quadlet using the shipped rules and service directives installed the table
+on start, removed it on stop, recreated it on restart and came up active
+with both chains after a further reboot. No live providers were provisioned.
+The guest was shut down for reuse. Offline `qemu-img check` passed, the
+snapshot inventory contained one entry and the run occupied 13 GiB.

@@ -1,0 +1,11 @@
+destroy table inet skillet_tailnet_ui
+table inet skillet_tailnet_ui {
+    chain forward {
+        type filter hook forward priority filter + 50; policy accept;
+        iifname "tailscale0" ct direction original ct status dnat tcp dport { 80, 443 } ct original proto-dst { 80, 443 } meta mark & 0x00ff0000 == 0x00040000 jump preserve_peer
+    }
+    chain preserve_peer {
+        ip saddr 100.64.0.0/10 ct original ip daddr 100.64.0.0/10 counter meta mark set meta mark & 0xfffbffff
+        ip6 saddr fd7a:115c:a1e0::/48 ct original ip6 daddr fd7a:115c:a1e0::/48 counter meta mark set meta mark & 0xfffbffff
+    }
+}

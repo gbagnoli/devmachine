@@ -1,4 +1,4 @@
-use super::{CaddySites, UiEnvironment, UiService};
+use super::{CaddySites, SiteAccess, UiEnvironment, UiService};
 use skillet_core::{
     system::PodmanSecretResource,
     test_utils::{MockFiles, MockSystem},
@@ -51,7 +51,7 @@ fn applying_unchanged_caddy_sites_preserves_the_container() {
     system
         .ensure_podman_secret("cloudflare_acme_token", "dummy-token")
         .unwrap();
-    let sites = CaddySites::from_host(
+    let mut sites = CaddySites::from_host(
         "joey",
         &UiEnvironment {
             ui_domain: "test.example.invalid".to_string(),
@@ -60,6 +60,7 @@ fn applying_unchanged_caddy_sites_preserves_the_container() {
         &syncthing_only(),
     )
     .unwrap();
+    sites.services[0].access = SiteAccess::Public;
     super::apply(&system, &files, &sites, "joey").unwrap();
     let initial_restart_count = system.restart_count.load(Ordering::SeqCst);
     let initial_config = files
@@ -76,6 +77,11 @@ fn applying_unchanged_caddy_sites_preserves_the_container() {
         .lock()
         .unwrap()
         .contains_key("/etc/skillet/caddy/Caddyfile"));
+    assert!(!files
+        .files
+        .lock()
+        .unwrap()
+        .contains_key("/etc/skillet/tailnet-ui.nft"));
 
     super::apply(&system, &files, &sites, "joey").unwrap();
 
@@ -595,7 +601,16 @@ fn identity_caddy_has_only_the_authorization_socket_and_a_private_backend() {
     let quadlet = String::from_utf8_lossy(&records["/etc/containers/systemd/caddy.container"]);
     assert!(quadlet.contains("Network=joey-files.network"));
     assert!(quadlet.contains("Volume=/run/skillet-tailnet-ui:/run/skillet-tailnet-ui:ro,z"));
+    assert!(quadlet.contains("ExecStartPre=/usr/sbin/nft -f /etc/skillet/tailnet-ui.nft"));
+    assert!(quadlet.contains("ExecStopPost=/usr/sbin/nft destroy table inet skillet_tailnet_ui"));
     assert!(!quadlet.contains("skillet-tailscale"));
+    let filter = String::from_utf8_lossy(&records["/etc/skillet/tailnet-ui.nft"]);
+    assert_eq!(filter, include_str!("auth/tailnet-ui.nft"));
+    assert!(filter
+        .starts_with("destroy table inet skillet_tailnet_ui\ntable inet skillet_tailnet_ui {\n"));
+    assert!(filter.contains("iifname \"tailscale0\" ct direction original ct status dnat tcp dport { 80, 443 } ct original proto-dst { 80, 443 } meta mark & 0x00ff0000 == 0x00040000 jump preserve_peer"));
+    assert!(filter.contains("ip saddr 100.64.0.0/10 ct original ip daddr 100.64.0.0/10 counter meta mark set meta mark & 0xfffbffff"));
+    assert!(filter.contains("ip6 saddr fd7a:115c:a1e0::/48 ct original ip6 daddr fd7a:115c:a1e0::/48 counter meta mark set meta mark & 0xfffbffff"));
     let network = String::from_utf8_lossy(&records["/etc/containers/systemd/joey-files.network"]);
     assert!(network.contains("Internal=false"));
     assert!(network.contains("Options=isolate=strict"));
@@ -603,6 +618,32 @@ fn identity_caddy_has_only_the_authorization_socket_and_a_private_backend() {
     drop(records);
     super::apply(&system, &files, &sites, "joey").unwrap();
     assert_eq!(system.restart_count.load(Ordering::SeqCst), restarts);
+}
+
+#[test]
+fn tailnet_only_site_preserves_peer_without_starting_identity_broker() {
+    let system = MockSystem::new();
+    let files = MockFiles::new();
+    system
+        .ensure_podman_secret("cloudflare_acme_token", "dummy-token")
+        .unwrap();
+    let sites = CaddySites::from_host(
+        "joey",
+        &UiEnvironment {
+            ui_domain: "ui.example.invalid".into(),
+            acme_staging: true,
+        },
+        &syncthing_only(),
+    )
+    .unwrap();
+    assert!(!sites.needs_identity_gate());
+    super::apply(&system, &files, &sites, "joey").unwrap();
+    let records = files.files.lock().unwrap();
+    let quadlet = String::from_utf8_lossy(&records["/etc/containers/systemd/caddy.container"]);
+    assert!(quadlet.contains("ExecStartPre=/usr/sbin/nft -f /etc/skillet/tailnet-ui.nft"));
+    assert!(quadlet.contains("ExecStopPost=/usr/sbin/nft destroy table inet skillet_tailnet_ui"));
+    assert!(!quadlet.contains("Requires=skillet-tailnet-ui.service"));
+    assert!(records.contains_key("/etc/skillet/tailnet-ui.nft"));
 }
 
 #[test]

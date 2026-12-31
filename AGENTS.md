@@ -112,6 +112,9 @@
   revocation, daemon outages, browser origin checks, and direct backend isolation.
   Verify effective forwarding isolation in both IP families; network flags can
   change whether the runtime generates firewall rules at all.
+  When changing routing or NAT, verify the peer observed inside the published
+  proxy over IPv4 and IPv6 with exit-node forwarding enabled. Exercise both
+  the private identity path and public sign-in from their intended networks.
 - Concurrent boot consumers that mutate a process-global resource must serialize
   those mutations explicitly. Verify the full production ingress path after
   reboot; a local fixture proxy cannot establish that the deployed proxy started.

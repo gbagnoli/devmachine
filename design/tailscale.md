@@ -12,6 +12,16 @@ tables it needs. In that state the daemon can advertise default routes while
 failing to install forwarding and source NAT rules. Keep Tailscale responsible
 for those rules. The same backend also handles traffic on non-exit nodes.
 
+Tailscale marks forwarded packets for masquerading, including connections
+Podman has already destination-translated to the local web proxy. Caddy
+needs the original peer for routing and WhoIs. Its Quadlet loads an atomic
+dual-stack nftables table before starting and removes it on stop. After
+Tailscale's forward chain, clear only its subnet-routing mark bit for original
+direction TCP connections entering on `tailscale0` with tailnet source and
+original destination, DNAT and original and translated web ports (80/443).
+Exit traffic to public destinations keeps its mark and source NAT. The mark
+and hook ordering are integration points to verify on Tailscale upgrades.
+
 Production resolves advertise_exit_node from the caller; disposable policy
 always disables it. TS_AUTH_ONCE preserves one-use enrollment. Startup auth-only
 modes can skip later preferences, so supported tailscale set commands converge
