@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use thiserror::Error;
 
-pub const APP_IMAGE: &str = "ghcr.io/dreeveapp/dreeve@sha256:eaa4b34ba6790f50df068ad8d45fc8035c4511bfdfd3d4d24f22b6c3169d5e51";
-pub const GARMIN_IMAGE: &str = "ghcr.io/dreeveapp/dreeve-garmin-connector@sha256:d0da6b23995e48ccf9efaeeb22b6591f4ab7f870e75f756cd26037037dabf9e6";
+pub const APP_IMAGE: &str = "ghcr.io/dreeveapp/dreeve:latest";
+pub const GARMIN_IMAGE: &str = "ghcr.io/dreeveapp/dreeve-garmin-connector:latest";
 pub const PORT: u16 = 8080;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

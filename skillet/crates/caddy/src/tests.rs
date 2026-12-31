@@ -965,6 +965,11 @@ fn dual_access_apply_isolates_oauth_and_keeps_secrets_out_of_quadlets() {
     assert!(proxy.contains("Network=fixture-oauth.network"));
     assert!(caddy.contains("Network=fixture-oauth.network"));
     assert!(caddy.contains("Wants=skillet-oauth2-proxy.service"));
+    assert!(proxy
+        .lines()
+        .any(|line| line == "Image=quay.io/oauth2-proxy/oauth2-proxy:latest"));
+    assert!(!proxy.contains("AutoUpdate=registry"));
+    assert!(!proxy.contains("Pull=always"));
     assert!(
         proxy.contains("Secret=ui_google_client_secret,type=env,target=OAUTH2_PROXY_CLIENT_SECRET")
     );

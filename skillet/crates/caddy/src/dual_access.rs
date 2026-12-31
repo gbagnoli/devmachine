@@ -3,6 +3,8 @@
 use crate::{CaddyError, CaddySites, SiteAccess};
 use std::collections::BTreeSet;
 
+pub(crate) const OAUTH2_PROXY_IMAGE: &str = "quay.io/oauth2-proxy/oauth2-proxy:latest";
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct DnsInventory {
     pub suffix: String,
@@ -505,7 +507,7 @@ where
         files,
         PodmanConfig {
             name: name.into(),
-            image: "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6".into(),
+            image: OAUTH2_PROXY_IMAGE.into(),
             network_attachments: vec![NetworkAttachment::Bridge(network.unit_name)],
             port_publications: Vec::new(),
             storage_dependency: None,

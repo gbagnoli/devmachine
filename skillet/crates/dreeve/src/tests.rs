@@ -62,6 +62,19 @@ fn application_and_connector_share_only_the_intended_instance_storage() {
         assert!(app.contains(&format!("ContainerName={name}\n")));
         assert!(daemon.contains(&format!("ContainerName={name}-daemon\n")));
         assert!(garmin.contains(&format!("ContainerName={name}-garmin\n")));
+        assert!(app
+            .lines()
+            .any(|line| line == "Image=ghcr.io/dreeveapp/dreeve:latest"));
+        assert!(daemon
+            .lines()
+            .any(|line| line == "Image=ghcr.io/dreeveapp/dreeve:latest"));
+        assert!(garmin
+            .lines()
+            .any(|line| line == "Image=ghcr.io/dreeveapp/dreeve-garmin-connector:latest"));
+        for unit in [app, daemon, garmin] {
+            assert!(!unit.contains("AutoUpdate=registry"));
+            assert!(!unit.contains("Pull=always"));
+        }
         assert!(daemon.contains("Exec=bin/console app:daemon:run"));
         assert!(garmin.contains(&format!("Volume={root}/watch:/watch:z")));
         assert!(garmin.contains(&format!("Volume={root}/garmin-tokens:/tokens:Z")));

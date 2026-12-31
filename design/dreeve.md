@@ -17,6 +17,9 @@ slot is provisioned only when its Garmin account entry is supplied. Donbot
 selects the crate and boots the web and daemon from encrypted inputs.
 The primary application entry enables credential delivery for the selected
 host.
+The Dreeve and Garmin connector Quadlets reference their upstream `:latest`
+tags. Pull and automatic update directives remain at their defaults, so boot
+does not force a registry pull or opt these containers into Podman's updater.
 
 ## Identity routing and enrollment
 
@@ -55,3 +58,5 @@ The proxy and Dreeve have separate callbacks and sessions. The client secret
 is passed as a Podman secret.
 Password login stays available until the operator explicitly switches the
 instance to OIDC-only after testing sign-in.
+The OAuth2 Proxy Quadlet likewise uses its upstream `:latest` tag without
+adding automatic update or boot-time pull directives.

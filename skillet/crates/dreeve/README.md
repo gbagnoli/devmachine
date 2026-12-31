@@ -12,6 +12,24 @@ private backend for each configured account. Check both providers on the
 canonical entry point before setting the primary application entry’s custom field `publish-alias`
 to `yes`. Apply Donbot again to publish the short name. See the [design](../../../design/dreeve.md).
 
+## Image updates
+
+The web app and daemon share `ghcr.io/dreeveapp/dreeve:latest`. The Garmin
+connector and OAuth2 Proxy use their own upstream `latest` tags. Refresh
+the rootful Podman cache on the destination host for a subsequent rollout:
+
+```sh
+sudo podman pull ghcr.io/dreeveapp/dreeve:latest
+sudo podman pull ghcr.io/dreeveapp/dreeve-garmin-connector:latest
+sudo podman pull quay.io/oauth2-proxy/oauth2-proxy:latest
+```
+
+Check the OAuth2 Proxy release before applying because that tag can cross a
+major version. After pulling, recreate each running instance's web and daemon
+containers together. Restart only enrolled connectors. A proxy restart also
+affects other Google-protected applications. A repeat apply with identical
+Quadlets can reuse the existing containers.
+
 ## Garmin enrollment
 
 The UI and its backup timer can start before Garmin enrollment. Set
