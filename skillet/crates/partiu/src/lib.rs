@@ -62,6 +62,8 @@ pub struct Settings {
     pub secret_key: String,
     pub carto_api_key: Option<String>,
     pub aviationstack_api_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsplash_access_key: Option<String>,
     pub ai_suggestions: Option<AiSuggestions>,
     pub oidc: Option<OidcSettings>,
     #[serde(default)]
@@ -76,6 +78,7 @@ impl Settings {
         for key in [
             self.carto_api_key.as_deref(),
             self.aviationstack_api_key.as_deref(),
+            self.unsplash_access_key.as_deref(),
         ]
         .into_iter()
         .flatten()
@@ -259,6 +262,11 @@ fn runtime_options<S: PodmanSecretResource + ?Sized>(
             "AVIATIONSTACK_API_KEY",
             settings.aviationstack_api_key.as_deref(),
         ),
+        (
+            "partiu_unsplash_access_key",
+            "UNSPLASH_ACCESS_KEY",
+            settings.unsplash_access_key.as_deref(),
+        ),
     ] {
         if let Some(value) = value {
             add_secret(name, env, value)?;
@@ -270,22 +278,33 @@ fn runtime_options<S: PodmanSecretResource + ?Sized>(
         "Environment=DEMO_MODE=false".into(),
         "Environment=DISABLE_SCHEDULER=false".into(),
         "Environment=DB_PATH=/app/data/partiu.db".into(),
+        "Environment=EMAIL_LOG_LEVEL=DEBUG".into(),
+        "Environment=EMAIL_LOG_MAX_BYTES=10485760".into(),
+        "Environment=EMAIL_LOG_BACKUP_COUNT=5".into(),
+        "Environment=EMAIL_LOG_INCLUDE_SUBJECT=false".into(),
+        "Environment=PARSER_SAMPLES_ENABLED=true".into(),
+        "Environment=PARSER_SAMPLES_RETENTION_DAYS=90".into(),
+        "Environment=PARSER_SAMPLES_MAX_PER_USER=500".into(),
+        "Environment=PARSER_SAMPLES_MAX_STORAGE_MB=250".into(),
+        format!(
+            "Environment=IMAGE_SEARCH_PROVIDER={}",
+            if settings.unsplash_access_key.is_some() {
+                "unsplash"
+            } else {
+                "commons"
+            }
+        ),
         "Environment=UV_CACHE_DIR=/tmp/uv-cache".into(),
         "EnvironmentFile=/run/skillet/partiu/proxy.env".into(),
         "Environment=TZ=Etc/UTC".into(),
         skillet_datadog::process("partiu", "uvicorn backend.main:app"),
     ];
+    options.extend(email_ai_options(config, settings.ai_suggestions.as_ref()));
     if let Some(ai) = &settings.ai_suggestions {
         options.push(format!(
             "Environment=AI_SUGGESTIONS_PROVIDER={}",
             ai.provider
         ));
-        if config.openai_email_fallback
-            && ai.provider == "openai"
-            && ai.base_url.as_deref().is_none_or(is_native_openai_base_url)
-        {
-            options.push("Environment=AI_EMAIL_PROVIDER=openai".into());
-        }
         if let Some(model) = &ai.model {
             options.push(format!("Environment=AI_SUGGESTIONS_MODEL={model}"));
         }
@@ -316,6 +335,37 @@ fn runtime_options<S: PodmanSecretResource + ?Sized>(
         )?;
     }
     Ok((secrets, options))
+}
+
+fn email_ai_options(config: Config, suggestions: Option<&AiSuggestions>) -> Vec<String> {
+    let Some(ai) = suggestions else {
+        return vec!["Environment=AI_EMAIL_MODE=disabled".into()];
+    };
+    let Some(model) = ai.model.as_ref() else {
+        return vec!["Environment=AI_EMAIL_MODE=disabled".into()];
+    };
+    if !config.openai_email_fallback
+        || ai.provider != "openai"
+        || ai
+            .base_url
+            .as_deref()
+            .is_some_and(|url| !is_native_openai_base_url(url))
+    {
+        return vec!["Environment=AI_EMAIL_MODE=disabled".into()];
+    }
+    let mut options = vec![
+        "Environment=AI_EMAIL_MODE=review".into(),
+        format!("Environment=AI_EMAIL_PROVIDER={}", ai.provider),
+        format!("Environment=AI_EMAIL_MODEL={model}"),
+        "Environment=AI_EMAIL_USE_SUGGESTIONS_CREDENTIALS=true".into(),
+        "Environment=AI_EMAIL_DAILY_LIMIT=20".into(),
+        "Environment=AI_EMAIL_MAX_OUTPUT_TOKENS=4096".into(),
+        "Environment=AI_EMAIL_TIMEOUT=90".into(),
+    ];
+    if ai.base_url.is_some() {
+        options.push("Environment=AI_EMAIL_BASE_URL=https://api.openai.com/v1".into());
+    }
+    options
 }
 
 pub fn apply<S, F>(
@@ -416,6 +466,9 @@ where
     // it; this also makes retries safe after an interrupted removal apply.
     if settings.shared_admin.is_none() {
         system.delete_podman_secret("partiu_proxy_admin")?;
+    }
+    if settings.unsplash_access_key.is_none() {
+        system.delete_podman_secret("partiu_unsplash_access_key")?;
     }
     system.service_enable(backup::TIMER)?;
     system.service_start(backup::TIMER)?;

@@ -311,10 +311,28 @@ mod tests {
         let state = temp.path().join("state");
         let backups = temp.path().join("backups");
         fs::create_dir_all(state.join("data")).unwrap();
+        fs::create_dir_all(state.join("data/logs")).unwrap();
+        fs::create_dir_all(state.join("data/.partiu.db.parser-samples/42/sample-1")).unwrap();
+        fs::create_dir_all(state.join("data/images/trips")).unwrap();
         fs::create_dir(&backups).unwrap();
         fs::write(state.join(KEY_RECEIPT), "a".repeat(64)).unwrap();
         fs::write(state.join("data/partiu.db"), b"fixture database").unwrap();
         fs::write(state.join("data/attachment"), b"fixture attachment").unwrap();
+        fs::write(
+            state.join("data/logs/email-sync.jsonl"),
+            b"{\"event\":\"sync.complete\",\"count\":1}\n",
+        )
+        .unwrap();
+        fs::write(
+            state.join("data/.partiu.db.parser-samples/42/sample-1/sanitized.json"),
+            b"{\"subject\":\"[redacted]\",\"body\":\"[sanitized]\"}",
+        )
+        .unwrap();
+        fs::write(
+            state.join("data/images/trips/fixture-trip.webp"),
+            b"fixture webp",
+        )
+        .unwrap();
         let config = Config {
             state_path: Box::leak(state.to_string_lossy().into_owned().into_boxed_str()),
             backup_path: Box::leak(backups.to_string_lossy().into_owned().into_boxed_str()),
@@ -336,6 +354,19 @@ mod tests {
         assert_eq!(
             fs::read(restored.join("data/attachment")).unwrap(),
             b"fixture attachment"
+        );
+        assert_eq!(
+            fs::read(restored.join("data/logs/email-sync.jsonl")).unwrap(),
+            b"{\"event\":\"sync.complete\",\"count\":1}\n"
+        );
+        assert_eq!(
+            fs::read(restored.join("data/.partiu.db.parser-samples/42/sample-1/sanitized.json"))
+                .unwrap(),
+            b"{\"subject\":\"[redacted]\",\"body\":\"[sanitized]\"}"
+        );
+        assert_eq!(
+            fs::read(restored.join("data/images/trips/fixture-trip.webp")).unwrap(),
+            b"fixture webp"
         );
         fs::write(state.join(KEY_RECEIPT), "b".repeat(64)).unwrap();
         let foreign = temp.path().join("foreign");

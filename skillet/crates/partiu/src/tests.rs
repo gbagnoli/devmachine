@@ -25,6 +25,7 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
         secret_key: "ab".repeat(32),
         carto_api_key: Some("fixture-carto-private".into()),
         aviationstack_api_key: None,
+        unsplash_access_key: None,
         ai_suggestions: None,
         oidc: None,
         shared_admin: None,
@@ -38,6 +39,16 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
         "User=2001:3001",
         "target=SECRET_KEY",
         "target=CARTO_API_KEY",
+        "Environment=IMAGE_SEARCH_PROVIDER=commons",
+        "Environment=EMAIL_LOG_LEVEL=DEBUG",
+        "Environment=EMAIL_LOG_MAX_BYTES=10485760",
+        "Environment=EMAIL_LOG_BACKUP_COUNT=5",
+        "Environment=EMAIL_LOG_INCLUDE_SUBJECT=false",
+        "Environment=PARSER_SAMPLES_ENABLED=true",
+        "Environment=PARSER_SAMPLES_RETENTION_DAYS=90",
+        "Environment=PARSER_SAMPLES_MAX_PER_USER=500",
+        "Environment=PARSER_SAMPLES_MAX_STORAGE_MB=250",
+        "Environment=AI_EMAIL_MODE=disabled",
         "Environment=SECURE_COOKIES=true",
         "Requires=skillet-partiu-proxy.service",
     ] {
@@ -46,12 +57,41 @@ fn private_runtime_uses_native_secret_names_and_protects_key_on_reapply() {
     assert!(!unit.contains("fixture-carto-private"));
     assert!(!unit.contains(&settings.secret_key));
     assert!(!unit.contains("PublishPort="));
+    settings.unsplash_access_key = Some("fixture-unsplash-private".into());
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    let updated = files.files.lock().unwrap();
+    let unit = String::from_utf8_lossy(&updated["/etc/containers/systemd/partiu.container"]);
+    assert!(unit.contains("Environment=IMAGE_SEARCH_PROVIDER=unsplash"));
+    assert!(unit.contains("target=UNSPLASH_ACCESS_KEY"));
+    assert!(!unit.contains("fixture-unsplash-private"));
+    assert!(!updated
+        .values()
+        .any(|bytes| String::from_utf8_lossy(bytes).contains("fixture-unsplash-private")));
+    let unsplash_secret = system
+        .podman_secret_id("partiu_unsplash_access_key")
+        .unwrap();
+    drop(updated);
+    apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
+    assert_eq!(
+        system
+            .podman_secret_id("partiu_unsplash_access_key")
+            .unwrap(),
+        unsplash_secret
+    );
+    settings.unsplash_access_key = None;
     settings.carto_api_key = None;
     apply(&system, &files, config, "fixture-partiu", &settings).unwrap();
     assert!(!String::from_utf8_lossy(
         &files.files.lock().unwrap()["/etc/containers/systemd/partiu.container"]
     )
     .contains("CARTO_API_KEY"));
+    assert!(system
+        .podman_secret_id("partiu_unsplash_access_key")
+        .is_err());
+    assert!(String::from_utf8_lossy(
+        &files.files.lock().unwrap()["/etc/containers/systemd/partiu.container"]
+    )
+    .contains("Environment=IMAGE_SEARCH_PROVIDER=commons"));
     settings.secret_key = "cd".repeat(32);
     assert!(matches!(
         apply(&system, &files, config, "fixture-partiu", &settings),
@@ -72,6 +112,7 @@ fn openai_email_fallback_is_host_opt_in_and_reuses_the_existing_key() {
             secret_key: "ab".repeat(32),
             carto_api_key: None,
             aviationstack_api_key: None,
+            unsplash_access_key: None,
             ai_suggestions: Some(AiSuggestions {
                 provider: provider.into(),
                 model: Some("fixture-model".into()),
@@ -93,7 +134,14 @@ fn openai_email_fallback_is_host_opt_in_and_reuses_the_existing_key() {
     }
 
     let (enabled, files) = rendered(true, "openai", None);
+    assert!(enabled.contains("Environment=AI_EMAIL_MODE=review"));
     assert!(enabled.contains("Environment=AI_EMAIL_PROVIDER=openai"));
+    assert!(enabled.contains("Environment=AI_EMAIL_MODEL=fixture-model"));
+    assert!(enabled.contains("Environment=AI_EMAIL_USE_SUGGESTIONS_CREDENTIALS=true"));
+    assert!(enabled.contains("Environment=AI_EMAIL_DAILY_LIMIT=20"));
+    assert!(enabled.contains("Environment=AI_EMAIL_MAX_OUTPUT_TOKENS=4096"));
+    assert!(enabled.contains("Environment=AI_EMAIL_TIMEOUT=90"));
+    assert!(!enabled.contains("AI_EMAIL_CONSENT"));
     assert!(enabled.contains("AI_SUGGESTIONS_API_KEY"));
     assert!(!String::from_utf8_lossy(&files)
         .contains("abababababababababababababababababababababababababababababababab"));
@@ -105,9 +153,12 @@ fn openai_email_fallback_is_host_opt_in_and_reuses_the_existing_key() {
             "openai-compatible",
             Some("https://example.invalid/v1"),
         ),
+        (true, "ollama", Some("https://ollama.example.invalid/v1")),
+        (true, "anthropic", None),
         (true, "openai", Some("https://example.invalid/v1")),
     ] {
         let (unit, files) = rendered(enabled, provider, url);
+        assert!(unit.contains("Environment=AI_EMAIL_MODE=disabled"));
         assert!(!unit.contains("Environment=AI_EMAIL_PROVIDER=openai"));
         assert!(!String::from_utf8_lossy(&files)
             .contains("abababababababababababababababababababababababababababababababab"));
@@ -116,6 +167,7 @@ fn openai_email_fallback_is_host_opt_in_and_reuses_the_existing_key() {
     for url in ["https://api.openai.com/v1", "https://api.openai.com/v1/"] {
         let (unit, _) = rendered(true, "openai", Some(url));
         assert!(unit.contains("Environment=AI_EMAIL_PROVIDER=openai"));
+        assert!(unit.contains("Environment=AI_EMAIL_BASE_URL=https://api.openai.com/v1"));
     }
 }
 
@@ -125,6 +177,7 @@ fn ai_keys_require_explicit_supported_provider() {
         secret_key: "ab".repeat(32),
         carto_api_key: None,
         aviationstack_api_key: None,
+        unsplash_access_key: None,
         ai_suggestions: Some(AiSuggestions {
             provider: "openai".into(),
             model: None,
@@ -137,6 +190,8 @@ fn ai_keys_require_explicit_supported_provider() {
     assert!(settings.validate().is_err());
     settings.ai_suggestions.as_mut().unwrap().model = Some("gpt-model".into());
     assert!(settings.validate().is_ok());
+    settings.unsplash_access_key = Some("invalid access key".into());
+    assert!(settings.validate().is_err());
 }
 
 fn fixture() -> (MockSystem, MockFiles, Config) {
@@ -171,6 +226,7 @@ fn shared_admin_is_secret_mapped_changed_repeatable_and_removed() {
         secret_key: "ab".repeat(32),
         carto_api_key: None,
         aviationstack_api_key: None,
+        unsplash_access_key: None,
         ai_suggestions: None,
         oidc: None,
         shared_admin: Some(first.clone()),
@@ -232,6 +288,7 @@ fn shared_admin_rejects_native_oidc_and_retained_old_settings_decode() {
         secret_key: "ab".repeat(32),
         carto_api_key: None,
         aviationstack_api_key: None,
+        unsplash_access_key: None,
         ai_suggestions: None,
         oidc: Some(OidcSettings {
             client_id: "client".into(),
@@ -253,5 +310,9 @@ fn shared_admin_rejects_native_oidc_and_retained_old_settings_decode() {
     );
     let retained: Settings = serde_json::from_str(&old_payload).unwrap();
     assert!(retained.shared_admin.is_none());
+    assert!(retained.unsplash_access_key.is_none());
     assert!(retained.validate().is_ok());
+    assert!(!serde_json::to_string(&retained)
+        .unwrap()
+        .contains("unsplash_access_key"));
 }

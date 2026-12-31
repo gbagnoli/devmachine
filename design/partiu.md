@@ -11,15 +11,27 @@ native password recovery during enrollment and never link by username alone.
 
 ## Hosted email parsing
 
-Donbot opts into an OpenAI fallback for flight extraction. The host declaration
-selects this behavior separately from planner credentials. Other hosts keep
-email local by default. The runtime exposes the opt-in only for a native OpenAI
-profile using its official endpoint. The app checks that boundary again before
-using the planner’s existing model and injected key. This avoids a second secret
-or any changes to the encrypted settings format. The policy applies to all
-mailboxes on this instance. Extracted booking text may leave the host for
-incremental fallback, deliberately uploaded mail and user-requested drafts.
-No planner key on its own enables this behavior in the Partiu fork.
+Donbot selects review mode separately from planner suggestions. Only a native
+OpenAI profile on the official endpoint may reuse the planner model and key.
+Partiu checks provider and endpoint equality before sharing credentials.
+Missing or incompatible profiles disable email AI. Local parsers run first.
+Each Partiu account must consent before eligible messages can leave the host.
+Extracted suggestions require explicit human confirmation before import.
+Two people sharing one native account also share its consent and daily quota.
+
+## Private mail artifacts and covers
+
+The existing private data mount holds the database, rotating diagnostics,
+sanitized sample files and selected covers. Partiu owns rotation, sample
+pruning, consent and export approval. Keep subjects out of the diagnostics
+and keep the artifacts off public routes. The existing private full-state
+backups include these files and the associated database records. Treat the
+Syncthing replicas as private application backups.
+
+The operator confirmed approval to store selected Unsplash covers locally.
+The optional production access key travels in the encrypted settings and a
+Podman secret. The application uses Commons when the key is absent. The
+additional secret key has no role in this integration.
 
 ## Shared household account
 

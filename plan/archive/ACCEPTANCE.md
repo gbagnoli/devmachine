@@ -7121,3 +7121,41 @@ on start, removed it on stop, recreated it on restart and came up active
 with both chains after a further reboot. No live providers were provisioned.
 The guest was shut down for reuse. Offline `qemu-img check` passed, the
 snapshot inventory contained one entry and the run occupied 13 GiB.
+
+## 2026-12-31 — Partiu email review, diagnostics, samples and covers
+
+The published amd64 `latest` revision `2b2b4b6c98cc`
+matched the fork's deploy branch at inspection. The tested registry digest
+was `sha256:650084e12e68ac7af732b38b27a42cbf321d47586a29dd31430369479362ffc1`.
+The revision included the approved local-cover feature. Compared the generated settings
+names against that revision's example environment. A clean archive of the
+deploy branch passed 156 selected tests with network access isolated and
+temporary state. Coverage included mailbox diagnostics and routing, private
+parser samples, structured email review, shared provider configuration,
+Unsplash and trip image handling. No production mail or provider calls were
+used for those checks. The operator separately confirmed daily Syncthing
+backup replication. A synthetic archive round trip covered rotating logs,
+a sanitized sample and a local cover, including refusal of a mismatched key.
+
+Rust formatting, strict workspace Clippy and workspace all-target tests
+passed (825 passed, 37 ignored). The production credential fixture read only
+the Unsplash password, a disposable fixture omitted the entry, and the
+generated vault checklist matched its source. The Joey Fedora base container
+passed both applies with no repeat service start. Container cleanup needed
+SIGKILL after the stop timeout.
+
+The named Donbot guest `partiureview` passed synthetic smoke through reboot.
+Signed bootstrap completed on the original guest after a temporary timeout
+extension. The disk was grown to 24 GiB and the user-environment apply passed
+on retry. One internal `partiu-ready` snapshot was taken before smoke.
+
+The captured current host runner and synthetic encrypted settings activated
+the Skillet Partiu Quadlet with the verified fork image and a private test UI
+inventory. The guest used the rolling tag attached to the verified digest.
+The image initialized the database and consent table. Review settings showed
+OpenAI configured, user consent false and zero calls and tokens. Unsplash was
+enabled with a synthetic key. The diagnostic event persisted without its
+synthetic subject. A repeat apply preserved the Quadlet and container ID.
+Restart retained the user, review settings and diagnostics. The app fetched
+its public airport dataset on startup. Live mail, paid extraction, personal
+provider settings and interactive photo selection remain deployment checks.

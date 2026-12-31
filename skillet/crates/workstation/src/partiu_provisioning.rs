@@ -11,6 +11,7 @@ use skillet_vm::{credential, transport::GuestTransport};
 const SECRET_KEY: &str = "skillet/partiu/secret-key";
 const CARTO_KEY: &str = "skillet/partiu/carto-api-key";
 const AVIATIONSTACK_KEY: &str = "skillet/partiu/aviationstack-api-key";
+const UNSPLASH_KEY: &str = "skillet/partiu/unsplash";
 const AI_PROVIDER: &str = "skillet/partiu/ai-suggestions-provider";
 const AI_MODEL: &str = "skillet/partiu/ai-suggestions-model";
 const AI_BASE_URL: &str = "skillet/partiu/ai-suggestions-base-url";
@@ -131,6 +132,7 @@ fn resolve_settings(
         secret_key,
         carto_api_key: optional_value(production, store, CARTO_KEY)?,
         aviationstack_api_key: optional_value(production, store, AVIATIONSTACK_KEY)?,
+        unsplash_access_key: optional_value(production, store, UNSPLASH_KEY)?,
         ai_suggestions,
         oidc,
         shared_admin,

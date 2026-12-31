@@ -40,7 +40,16 @@ Hosted flight parsing and the rolling image need production verification. See
    See the [acceptance record](archive/ACCEPTANCE.md).
 8. Apply the declared shared-admin policy to Donbot and verify both people's
    browser sessions and hosted calendar refresh.
-9. After applying the fork’s `latest` image and the existing OpenAI planner
-   credentials, check **Settings → Optional integrations** and confirm one
-   incremental mailbox import with a flight that needs the fallback. See the
-   [mail settings and data sent](../skillet/crates/partiu/README.md#openai-flight-extraction-on-donbot).
+9. Record the running image digest and revision, then take and verify a fresh
+   stopped-service backup before pulling the fork's `latest` image. Require a
+   published build containing the approved local-cover feature. Retain the
+   previous image and matching pre-migration archive for rollback.
+10. Apply the new host runner and encrypted Partiu settings together. Verify
+    migrations, existing account access, trips and planner configuration.
+    Check email logging, consent-gated review settings, sample limits and
+    private storage using [Partiu diagnostics](../skillet/crates/partiu/README.md#diagnosing-forwarded-mail).
+    Use synthetic mail and mocked provider responses for extraction checks.
+    Keep the operator's confirmed daily Syncthing backup workflow.
+11. Confirm Unsplash search, pagination, attribution and local cover persistence
+    on a test trip. Keep production user consent and sample approval manual.
+    Record any remaining live checks in [acceptance](archive/ACCEPTANCE.md).

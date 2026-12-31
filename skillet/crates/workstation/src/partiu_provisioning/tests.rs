@@ -90,6 +90,13 @@ fn deliver_with(
 fn production_optional_provider_values_are_included_and_missing_values_omitted() {
     let mut store = test_store(SECRET_KEY);
     store.values.insert(CARTO_KEY.into(), "carto-token".into());
+    store
+        .values
+        .insert(UNSPLASH_KEY.into(), "unsplash-access-key".into());
+    store.fields.insert(
+        (UNSPLASH_KEY.into(), "secret-key".into()),
+        "not-an-input".into(),
+    );
     store.values.insert(AI_PROVIDER.into(), "openai".into());
     store.values.insert(AI_MODEL.into(), "gpt-test".into());
     store
@@ -100,6 +107,15 @@ fn production_optional_provider_values_are_included_and_missing_values_omitted()
     let settings: Settings = serde_json::from_slice(&guest.payloads.borrow()[0]).unwrap();
     assert_eq!(settings.carto_api_key.as_deref(), Some("carto-token"));
     assert_eq!(settings.aviationstack_api_key, None);
+    assert_eq!(
+        settings.unsplash_access_key.as_deref(),
+        Some("unsplash-access-key")
+    );
+    assert!(!store
+        .reads
+        .borrow()
+        .iter()
+        .any(|read| read.starts_with(&format!("{UNSPLASH_KEY}:"))));
     let ai = settings.ai_suggestions.unwrap();
     assert_eq!(ai.provider, "openai");
     assert_eq!(ai.model.as_deref(), Some("gpt-test"));
@@ -184,6 +200,9 @@ fn test_instance_reads_only_its_generated_key_and_omits_production_providers() {
         .insert(CARTO_KEY.into(), "should-not-read".into());
     store
         .values
+        .insert(UNSPLASH_KEY.into(), "should-not-read".into());
+    store
+        .values
         .insert(AI_PROVIDER.into(), "should-not-read".into());
     let guest = Guest::default();
     deliver_with(
@@ -197,6 +216,7 @@ fn test_instance_reads_only_its_generated_key_and_omits_production_providers() {
     assert_eq!(&*store.reads.borrow(), &[path]);
     let settings: Settings = serde_json::from_slice(&guest.payloads.borrow()[0]).unwrap();
     assert_eq!(settings.carto_api_key, None);
+    assert_eq!(settings.unsplash_access_key, None);
     assert!(settings.ai_suggestions.is_none());
 }
 #[test]
