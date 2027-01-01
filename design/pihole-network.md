@@ -89,3 +89,8 @@ belongs exclusively to the enabled Samsung TVs group. Client membership is
 operator-owned. Other subscriptions, allowlists and client groups remain
 operator-owned. Pi-hole's Gravity refresh runs after a managed subscription
 changes or when an enabled managed list has no usable download.
+
+The container acceptance test uses the same reconciliation policy and real
+Gravity importer with four local lists. Pi-hole's supported `file://` sources
+let the test verify group assignments and ingestion without depending on public
+feeds. The production URLs stay fixed in the fleet declaration.

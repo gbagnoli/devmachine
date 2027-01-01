@@ -125,6 +125,12 @@ Check **Lists** after apply for a successful Gravity download. Pi-hole's usual
 Gravity schedule refreshes the subscriptions thereafter. See the
 [Pi-hole design](../../../design/pihole-network.md#fleet-adlists).
 
+Run `cargo test -p skillet_pihole real_pihole_ -- --ignored` with Podman to
+exercise the v6 API. The Gravity test initializes an empty database and imports
+four local lists in an isolated container. A failure reports the first unusable
+managed list and its Pi-hole status. Check live feed availability in **Lists**
+on each resolver after apply.
+
 ## Donbot Double Pi-hole pilot
 
 The dashboard uses `ghcr.io/gbagnoli/dobbelt-pi-hole:latest`. Apply Donbot

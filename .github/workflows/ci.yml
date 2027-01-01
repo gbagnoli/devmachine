@@ -190,7 +190,7 @@ jobs:
           cd skillet
           cargo test -p skillet_gokapi real_gokapi_ -- --ignored
 
-      - name: Test Pi-hole proxy authentication without external credentials
+      - name: Test Pi-hole authentication, private DNS and offline Gravity reconciliation
         if: inputs.full-skillet || steps.filter.outputs.rust == 'true'
         run: |
           cd skillet

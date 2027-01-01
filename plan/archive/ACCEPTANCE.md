@@ -7269,3 +7269,20 @@ Joey Fedora base check passed; repeat apply issued no additional activation.
 Container cleanup required forced stop after the stop timeout. Actionlint
 passed for the release workflow. The next published build and host activation
 remain unverified. No update was applied on the physical host.
+
+## 2027-01-01 — Pi-hole Gravity acceptance without public feeds
+
+[Skillet job 164624095892](https://github.com/gbagnoli/devmachine/actions/runs/53161889721/job/164624095892#step:15:38)
+failed after a Gravity refresh. Its two authentication tests passed. The old
+live-feed check passed locally, leaving the failing upstream unidentified.
+The replacement used the Pi-hole v6 list API with four file subscriptions in
+a network-disabled Podman container. All four returned status 1 and one entry
+each in the isolated probe. The focused case and the three-test CI invocation
+passed, including repeat reconciliation, retained metadata and no new clients.
+This exercised real Gravity import with fixtures. External feed availability
+remains an operational observation.
+
+Workspace formatting and strict Clippy passed. All-target tests passed
+(850 passed, 37 ignored), including the unusable-list diagnostic. Actionlint
+passed. The Joey Fedora base check passed both applies without repeat activation.
+The test container needed forced cleanup after its stop timeout.

@@ -11,7 +11,9 @@ impl Drop for Container {
             .output();
     }
 }
-pub(super) fn start(root: &Path, password: &str, suffix: &str) -> (Container, String) {
+const IMAGE: &str = "docker.io/pihole/pihole:latest";
+
+fn launch(root: &Path, password: &str, suffix: &str, options: &[&str]) -> Container {
     let container = Container(format!(
         "skillet-pihole-auth-{}-{suffix}",
         std::process::id()
@@ -24,8 +26,6 @@ pub(super) fn start(root: &Path, password: &str, suffix: &str) -> (Container, St
             "--detach",
             "--name",
             &container.0,
-            "--publish",
-            "127.0.0.1::8088",
             "--volume",
             &volume,
             "--env",
@@ -34,8 +34,9 @@ pub(super) fn start(root: &Path, password: &str, suffix: &str) -> (Container, St
             "FTLCONF_webserver_port=8088o",
             "--env",
             "FTLCONF_dns_listeningMode=ALL",
-            "docker.io/pihole/pihole:latest",
         ])
+        .args(options)
+        .arg(IMAGE)
         .output()
         .unwrap();
     assert!(
@@ -43,6 +44,36 @@ pub(super) fn start(root: &Path, password: &str, suffix: &str) -> (Container, St
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    container
+}
+
+pub(super) fn start_adlists(root: &Path) -> Container {
+    // An uninitialized image installs and downloads the public default list at startup.
+    let output = std::process::Command::new("podman")
+        .args(["run", "--rm", "--network=none", "--volume"])
+        .arg(format!("{}:/etc/pihole:z", root.display()))
+        .args(["--entrypoint=/opt/pihole/gravity.sh", IMAGE, "--newdb"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "Failed to initialize Gravity: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // Gravity checks host resolution even for file:// feeds. Keep its probe on loopback.
+    launch(
+        root,
+        "",
+        "adlists",
+        &[
+            "--network=none",
+            "--add-host=raw.githubusercontent.com:127.0.0.1",
+        ],
+    )
+}
+
+fn start(root: &Path, password: &str, suffix: &str) -> (Container, String) {
+    let container = launch(root, password, suffix, &["--publish", "127.0.0.1::8088"]);
     let output = std::process::Command::new("podman")
         .args(["port", &container.0, "8088/tcp"])
         .output()

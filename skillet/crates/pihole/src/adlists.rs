@@ -12,12 +12,41 @@ const TIF: &str = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adbl
 const SAMSUNG: &str =
     "https://raw.githubusercontent.com/Rake-Pro/pihole-blocklists/main/samsung-tv-only.txt";
 const TV_GROUP: &str = "Samsung TVs";
-const SUBSCRIPTIONS: [(&str, &str); 4] = [
-    (STOCK, "StevenBlack Hosts"),
-    (PRO, "HaGeZi Multi Pro"),
-    (TIF, "HaGeZi Threat Intelligence Feeds"),
-    (SAMSUNG, "Samsung TV only"),
+const SUBSCRIPTIONS: [Subscription; 4] = [
+    Subscription {
+        address: STOCK,
+        label: "StevenBlack Hosts",
+        scope: Scope::Default,
+    },
+    Subscription {
+        address: PRO,
+        label: "HaGeZi Multi Pro",
+        scope: Scope::Default,
+    },
+    Subscription {
+        address: TIF,
+        label: "HaGeZi Threat Intelligence Feeds",
+        scope: Scope::Default,
+    },
+    Subscription {
+        address: SAMSUNG,
+        label: "Samsung TV only",
+        scope: Scope::SamsungTvs,
+    },
 ];
+
+#[derive(Clone, Copy)]
+enum Scope {
+    Default,
+    SamsungTvs,
+}
+
+#[derive(Clone, Copy)]
+struct Subscription {
+    address: &'static str,
+    label: &'static str,
+    scope: Scope,
+}
 
 #[derive(Deserialize)]
 struct Lists {
@@ -31,6 +60,9 @@ struct List {
     enabled: bool,
     status: u8,
     comment: Option<String>,
+    #[cfg(test)]
+    #[serde(default)]
+    number: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -148,8 +180,8 @@ fn lookup<'a>(lists: &'a Lists, address: &str) -> Option<&'a List> {
     lists.lists.iter().find(|list| list.address == address)
 }
 
-fn desired_groups(list: Option<&List>, address: &str, tv: u32) -> Vec<u32> {
-    if address == SAMSUNG {
+fn desired_groups(list: Option<&List>, subscription: Subscription, tv: u32) -> Vec<u32> {
+    if matches!(subscription.scope, Scope::SamsungTvs) {
         return vec![tv];
     }
     let mut groups = list.map_or_else(Vec::new, |list| list.groups.clone());
@@ -172,43 +204,50 @@ fn encoded(address: &str) -> String {
     path
 }
 
-fn verify(lists: &Lists, tv: u32) -> Result<bool, String> {
-    let mut needs_gravity = false;
-    for (address, _) in SUBSCRIPTIONS {
-        let list = lookup(lists, address)
-            .ok_or_else(|| format!("Pi-hole did not retain subscription {address}"))?;
-        if !list.enabled || list.groups != desired_groups(Some(list), address, tv) {
+fn verify(
+    lists: &Lists,
+    tv: u32,
+    subscriptions: &[Subscription],
+) -> Result<Option<(&'static str, u8)>, String> {
+    let mut unusable = None;
+    for subscription in subscriptions {
+        let list = lookup(lists, subscription.address)
+            .ok_or_else(|| format!("Pi-hole did not retain managed list {}", subscription.label))?;
+        if !list.enabled || list.groups != desired_groups(Some(list), *subscription, tv) {
             return Err(format!(
-                "Pi-hole did not retain the intended scope for {address}"
+                "Pi-hole did not retain the intended scope for managed list {}",
+                subscription.label
             ));
         }
-        needs_gravity |= !matches!(list.status, 1..=3);
+        if unusable.is_none() && !matches!(list.status, 1..=3) {
+            unusable = Some((subscription.label, list.status));
+        }
     }
-    Ok(needs_gravity)
+    Ok(unusable)
 }
 
 /// Apply only to the fleet's private, identity-protected Pi-hole backends.
 pub fn reconcile() -> Result<(), String> {
-    reconcile_container("pihole")
+    reconcile_container("pihole", &SUBSCRIPTIONS)
 }
 
-fn reconcile_container(container: &str) -> Result<(), String> {
+fn reconcile_container(container: &str, subscriptions: &[Subscription]) -> Result<(), String> {
     let api = Api(container);
     let lists = api.ready_lists()?;
     let tv = api.tv_group()?;
     let mut changed = false;
-    for (address, label) in SUBSCRIPTIONS {
-        let existing = lookup(&lists, address);
-        let groups = desired_groups(existing, address, tv);
+    for subscription in subscriptions {
+        let existing = lookup(&lists, subscription.address);
+        let groups = desired_groups(existing, *subscription, tv);
         if existing.is_some_and(|list| list.enabled && groups == list.groups) {
             continue;
         }
-        let comment = existing.map_or(Some(label), |list| list.comment.as_deref());
-        let body = json!({"address": address, "type": "block", "groups": groups, "comment": comment, "enabled": true});
+        let comment = existing.map_or(Some(subscription.label), |list| list.comment.as_deref());
+        let body = json!({"address": subscription.address, "type": "block", "groups": groups, "comment": comment, "enabled": true});
         if existing.is_some() {
             api.request(
                 "PUT",
-                &format!("lists/{}?type=block", encoded(address)),
+                &format!("lists/{}?type=block", encoded(subscription.address)),
                 Some(&body),
             )?;
         } else {
@@ -221,11 +260,14 @@ fn reconcile_container(container: &str) -> Result<(), String> {
     } else {
         lists
     };
-    if verify(&current, tv)? || changed {
+    if verify(&current, tv, subscriptions)?.is_some() || changed {
         tracing::info!("Refreshing Pi-hole Gravity for managed subscriptions");
         api.request("POST", "action/gravity", None)?;
-        if verify(&api.get("lists?type=block")?, tv)? {
-            return Err("Pi-hole Gravity did not download all managed subscriptions".into());
+        let refreshed = api.get("lists?type=block")?;
+        if let Some((label, status)) = verify(&refreshed, tv, subscriptions)? {
+            return Err(format!(
+                "Pi-hole Gravity left managed list {label} unusable (status {status})"
+            ));
         }
     }
     Ok(())
@@ -236,32 +278,84 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "requires disposable Pi-hole container and live subscriptions"]
+    #[ignore = "requires Podman and the Pi-hole container image"]
     fn real_pihole_reconciles_subscriptions_and_tv_group() {
         let temp = tempfile::tempdir().unwrap();
-        let (container, _) = crate::auth_tests::start(temp.path(), "", "adlists");
+        let addresses = [
+            "file:///etc/pihole/skillet-0.txt",
+            "file:///etc/pihole/skillet-1.txt",
+            "file:///etc/pihole/skillet-2.txt",
+            "file:///etc/pihole/skillet-3.txt",
+        ];
+        let mut subscriptions = SUBSCRIPTIONS;
+        for (index, subscription) in subscriptions.iter_mut().enumerate() {
+            std::fs::write(
+                temp.path().join(format!("skillet-{index}.txt")),
+                format!("blocked-{index}.example.org\n"),
+            )
+            .unwrap();
+            subscription.address = addresses[index];
+        }
+        let container = crate::auth_tests::start_adlists(temp.path());
         let api = Api(&container.0);
         api.ready_lists().unwrap();
         api.request(
             "POST",
             "lists?type=block",
             Some(
-                &json!({"address": SAMSUNG, "groups": [0], "enabled": true, "comment": "retained"}),
+                &json!({"address": subscriptions[3].address, "groups": [0], "enabled": true, "comment": "retained"}),
             ),
         )
         .unwrap();
-        reconcile_container(&container.0).unwrap();
+        reconcile_container(&container.0, &subscriptions).unwrap();
         let tv = api.tv_group().unwrap();
         let lists = api.get::<Lists>("lists?type=block").unwrap();
-        assert!(!verify(&lists, tv).unwrap());
+        for (subscription, group) in subscriptions.iter().zip([0, 0, 0, tv]) {
+            let list = lookup(&lists, subscription.address).unwrap();
+            assert!(
+                matches!(list.status, 1..=3),
+                "{} status {}",
+                subscription.label,
+                list.status
+            );
+            assert!(list.enabled);
+            assert_eq!(list.groups, [group]);
+            assert_eq!(list.number, Some(1), "{}", subscription.label);
+        }
         assert_eq!(
-            lookup(&lists, SAMSUNG).unwrap().comment.as_deref(),
+            lookup(&lists, subscriptions[3].address)
+                .unwrap()
+                .comment
+                .as_deref(),
             Some("retained")
         );
-        reconcile_container(&container.0).unwrap();
+        reconcile_container(&container.0, &subscriptions).unwrap();
         let lists = api.get::<Lists>("lists?type=block").unwrap();
-        assert!(!verify(&lists, tv).unwrap());
+        assert_eq!(verify(&lists, tv, &subscriptions).unwrap(), None);
         let clients: Value = api.get("clients").unwrap();
         assert_eq!(clients["clients"], json!([]));
+    }
+
+    #[test]
+    fn unusable_status_reports_the_known_list_and_numeric_status() {
+        let subscription = Subscription {
+            address: "https://example.invalid/list",
+            label: "Known fixture",
+            scope: Scope::Default,
+        };
+        let lists = Lists {
+            lists: vec![List {
+                address: subscription.address.into(),
+                groups: vec![0],
+                enabled: true,
+                status: 4,
+                comment: None,
+                number: Some(0),
+            }],
+        };
+        assert_eq!(
+            verify(&lists, 1, &[subscription]).unwrap(),
+            Some(("Known fixture", 4))
+        );
     }
 }
