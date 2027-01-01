@@ -26,6 +26,12 @@ D-Bus name before starting base apply. Systemd can report firewalld started
 before it can handle firewall calls. If the name never appears, base apply
 fails and systemd skips its dependent apply units.
 
+Selected application apply oneshots run in generator order because they share
+rootful Podman state and concurrent boot jobs can contend on its database. Units
+have ordering-only `After=` edges to every earlier selected application. These
+edges do not pull in disabled or credential-skipped jobs, and all-prior edges let
+later jobs proceed when an intermediate unit is absent.
+
 Credential delivery and consumer activation are separate effects. Standalone
 `secrets deliver` stages by default; `--activate` is explicit because a consumer
 may configure multiple applications. Remote apply stages the complete Pi-hole /

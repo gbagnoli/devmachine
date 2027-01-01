@@ -6,6 +6,11 @@ and `roberto` are full profiles; `agent` is the credential-free baseline. `/etc/
 selects the installed profile independently of a disposable VM's runtime
 hostname.
 
+Selected application apply oneshots run in declaration order to avoid concurrent
+access to shared rootful Podman state. Ordering edges do not enable peer jobs, so
+disabled or credential-skipped units do not block later applications. See the
+[host application design](../../../design/host-application.md).
+
 Syncthing/file browsing, Homer, and SMTP are shared fleet policy. Optional capabilities
 must be selected explicitly; vault entries do not enable them. Runtime values
 stay in the vault or private installation inputs.

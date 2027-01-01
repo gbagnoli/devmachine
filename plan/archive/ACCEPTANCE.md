@@ -7227,3 +7227,27 @@ Activation was never requested. Workspace formatting, strict Clippy and
 all-target tests passed (848 passed, 37 ignored). The Joey Fedora base check
 passed both applies with no repeated activation. The container required a
 forced stop after its normal cleanup timeout.
+
+## 2027-01-01 — Ordered Podman application jobs
+
+On physical Donbot, the three affected apply jobs started within 102 ms and
+failed on Podman secret reads during a locked database transaction. Their
+subsequent manual runs succeeded. All-profile generation tests checked the
+ordering of selected jobs, credential conditions and absence of peer requirements.
+
+On the retained Donbot guest, a base apply with the updated executable
+installed the six changed definitions. The live manager exposed all 21
+ordering edges across seven jobs, with no peer requirements or wants.
+Six isolated oneshots sharing a nonblocking file lock ran to completion in
+order across a seventh condition-skipped job. The fixture copied the rendered
+application ordering and used no application credentials. Standalone unit
+verification needed mount generators to resolve `var.mount`. With generators
+enabled, verification returned success and the guest's existing Plex Quadlet
+reported a missing network. Application startup with production credentials
+and a physical boot remain unverified.
+
+The retained `donbot/partiureview` release smoke passed the synthetic Podman
+fixture before and after the guest reboot, including repeated convergence,
+recovery from injected failure, persisted data and stable container identity
+on reapply. Guest snapshots and injected failure diagnostics remain in
+`/var/lib/skillet-smoke`. This was a fixture run without provider activation.

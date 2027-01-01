@@ -50,89 +50,88 @@ pub(super) fn install(
         system.daemon_reload()?;
         files.ensure_file(&state, unit.as_bytes(), Some(0o644), &root)?;
     }
-    install_application(
-        system,
-        files,
-        profile,
-        "joplin",
-        "Joplin",
-        "joplin",
-        &[skillet_joplin::DATABASE_PASSWORD_CREDENTIAL],
-    )?;
-    install_application(
-        system,
-        files,
-        profile,
-        "airtrail",
-        "AirTrail",
-        "airtrail",
-        &[
-            skillet_airtrail::DATABASE_PASSWORD_CREDENTIAL,
-            skillet_airtrail::INTEGRATIONS_CREDENTIAL,
-        ],
-    )?;
-    install_application(
-        system,
-        files,
-        profile,
-        "media",
-        "Linked Arr media stack",
-        "media",
-        &if profile.supports_service("sabnzbd") {
-            vec![skillet_media::CREDENTIAL, skillet_media::SABNZBD_CREDENTIAL]
-        } else {
-            vec![skillet_media::CREDENTIAL]
-        },
-    )?;
-    install_application(system, files, profile, "plex", "Plex", "plex", &[])?;
-    install_application(
-        system,
-        files,
-        profile,
-        "partiu",
-        "Partiu",
-        "partiu",
-        &[skillet_partiu::CREDENTIAL],
-    )?;
-    install_application(
-        system,
-        files,
-        profile,
-        "gokapi",
-        "Gokapi",
-        "gokapi",
-        &[skillet_gokapi::ADMIN_CREDENTIAL],
-    )?;
-    install_application(
-        system,
-        files,
-        profile,
-        "dreeve",
-        "Dreeve",
-        "dreeve",
-        &[skillet_dreeve::CREDENTIAL],
-    )?;
+    let mut previous = Vec::new();
+    for application in applications(profile) {
+        if !profile.supports_service(application.name) {
+            continue;
+        }
+        install_application(system, files, &application, &previous)?;
+        previous.push(application.name);
+    }
     Ok(())
+}
+
+struct Application {
+    name: &'static str,
+    title: &'static str,
+    credentials: Vec<&'static str>,
+}
+
+fn applications(profile: &HostProfile) -> Vec<Application> {
+    vec![
+        Application {
+            name: "joplin",
+            title: "Joplin",
+            credentials: vec![skillet_joplin::DATABASE_PASSWORD_CREDENTIAL],
+        },
+        Application {
+            name: "airtrail",
+            title: "AirTrail",
+            credentials: vec![
+                skillet_airtrail::DATABASE_PASSWORD_CREDENTIAL,
+                skillet_airtrail::INTEGRATIONS_CREDENTIAL,
+            ],
+        },
+        Application {
+            name: "media",
+            title: "Linked Arr media stack",
+            credentials: if profile.supports_service("sabnzbd") {
+                vec![skillet_media::CREDENTIAL, skillet_media::SABNZBD_CREDENTIAL]
+            } else {
+                vec![skillet_media::CREDENTIAL]
+            },
+        },
+        Application {
+            name: "plex",
+            title: "Plex",
+            credentials: vec![],
+        },
+        Application {
+            name: "partiu",
+            title: "Partiu",
+            credentials: vec![skillet_partiu::CREDENTIAL],
+        },
+        Application {
+            name: "gokapi",
+            title: "Gokapi",
+            credentials: vec![skillet_gokapi::ADMIN_CREDENTIAL],
+        },
+        Application {
+            name: "dreeve",
+            title: "Dreeve",
+            credentials: vec![skillet_dreeve::CREDENTIAL],
+        },
+    ]
 }
 
 fn install_application(
     system: &dyn SystemResource,
     files: &dyn FileResource,
-    profile: &HostProfile,
-    name: &str,
-    title: &str,
-    phase: &str,
-    application_credentials: &[&str],
+    application: &Application,
+    preceding: &[&str],
 ) -> Result<(), ApplyError> {
-    if !profile.supports_service(name) {
-        return Ok(());
-    }
+    let name = application.name;
+    let title = application.title;
+    let application_credentials = &application.credentials;
     let unit_name = format!("skillet-{name}-apply.service");
     let path = Path::new("/etc/systemd/system").join(&unit_name);
     let root = Ownership::named(Some("root"), Some("root"));
     let mut unit = format!(
         "[Unit]\nDescription=Apply the declared {title} service\nAfter=skillet-apply.service\nRequires=skillet-apply.service\nRequiresMountsFor=/var/lib/data\n"
     );
+    for previous in preceding {
+        let _ = writeln!(unit, "After=skillet-{previous}-apply.service");
+    }
     for credential in std::iter::once(crate::CADDY_SITES_CREDENTIAL)
         .chain(application_credentials.iter().copied())
     {
@@ -152,7 +151,7 @@ fn install_application(
     }
     let _ = writeln!(
         unit,
-        "ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase {phase}\n[Install]\nWantedBy=multi-user.target\n"
+        "ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase {name}\n[Install]\nWantedBy=multi-user.target\n"
     );
     let changed = files.ensure_file(&path, unit.as_bytes(), Some(0o644), &root)?;
     if changed {

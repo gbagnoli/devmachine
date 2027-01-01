@@ -118,3 +118,46 @@ fn airtrail_apply_unit_loads_database_integration_and_caddy_credentials() {
         "ExecStart=/usr/bin/skillet apply --host-file /etc/skillet/host --phase airtrail"
     ));
 }
+
+#[test]
+fn selected_application_units_are_ordered_without_pulling_in_skipped_jobs() {
+    const APPLICATIONS: [&str; 7] = [
+        "joplin", "airtrail", "media", "plex", "partiu", "gokapi", "dreeve",
+    ];
+
+    for profile in crate::declared_profiles() {
+        let system = MockSystem::new();
+        let files = MockFiles::new();
+        install(&system, &files, &profile).unwrap();
+        let units = files.files.lock().unwrap();
+
+        for (index, name) in APPLICATIONS.iter().enumerate() {
+            let path = format!("/etc/systemd/system/skillet-{name}-apply.service");
+            if !profile.supports_service(name) {
+                assert!(
+                    !units.contains_key(&path),
+                    "{} unexpectedly selected {name}",
+                    profile.id.as_str()
+                );
+                continue;
+            }
+            let unit = String::from_utf8(units[&path].clone()).unwrap();
+            for earlier in APPLICATIONS[..index]
+                .iter()
+                .filter(|earlier| profile.supports_service(earlier))
+            {
+                assert!(
+                    unit.contains(&format!("After=skillet-{earlier}-apply.service\n")),
+                    "{} {name} is missing ordering after selected {earlier}",
+                    profile.id.as_str()
+                );
+                assert!(
+                    !unit.contains(&format!("Requires=skillet-{earlier}-apply.service")),
+                    "{name} must not pull {earlier} into its transaction"
+                );
+            }
+            assert!(unit.contains("Requires=skillet-apply.service\n"));
+            assert!(unit.contains(&format!("--phase {name}\n")));
+        }
+    }
+}
