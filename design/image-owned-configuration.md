@@ -115,3 +115,13 @@ predating that command cannot satisfy the gate. The worker repeats checks at
 handoff, retaining the maintenance lock, deployment selection, kernel ownership
 and inhibitor checks. Only a physical trial with a recovery console can establish
 whether this avoids the observed Donbot hang.
+
+An explicit root `skillet kexec now` request is scoped to a single update.
+The caller runs readiness before starting a transient worker. That worker
+owns the load, private mount namespace, timeout and independent cleanup even
+if SSH disconnects. Interactive logins may remain open for the manual handoff.
+Check shutdown inhibitors separately from logins before finalization and
+again before handoff. Only the manual command accepts `--force` to skip
+operational deferrals. Deployment selection, ownership, maintenance exclusion
+and kernel verification apply in both paths. A manual request leaves the
+weekly timer and persistent operator hold unchanged.

@@ -1890,6 +1890,9 @@ mod vm_ssh_tests;
 #[cfg(test)]
 mod root_recovery_tests;
 
+#[cfg(test)]
+mod kexec_parser_tests;
+
 fn check_gokapi_health(
     transport: &impl skillet_vm::transport::GuestTransport,
 ) -> Result<Option<String>> {

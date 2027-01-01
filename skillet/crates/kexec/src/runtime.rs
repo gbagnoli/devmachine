@@ -28,10 +28,24 @@ pub enum Commands {
     TrialComplete,
     /// Read-only readiness check for update-only kexec activation
     Check,
+    /// Activate a staged OS update now, under a transient systemd service
+    Now {
+        /// Skip shutdown-inhibitor and backup checks
+        #[arg(long)]
+        force: bool,
+    },
+    /// Internal worker for the operator-owned transient activation unit
+    #[command(hide = true)]
+    Supervised {
+        /// Skip shutdown-inhibitor and backup checks
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 const OWNER: &str = "/run/skillet-kexec-owner";
 const UPDATE_ONLY_ENV: &str = "SKILLET_KEXEC_UPDATE_ONLY";
+const MANUAL_UNIT: &str = "skillet-kexec-now.service";
 const BACKUP_UNITS: &[&str] = &[
     "skillet-btrbk.service",
     "skillet-homeassistant-backup.service",
@@ -57,7 +71,12 @@ fn checked(program: &str, args: &[&str]) -> Result<(), RuntimeError> {
 }
 
 fn armed() -> io::Result<bool> {
-    parse_armed(&fs::read_to_string("/sys/kernel/kexec_loaded")?)
+    let value = fs::read_to_string("/sys/kernel/kexec_loaded").map_err(|error| {
+        io::Error::other(format!(
+            "cannot read /sys/kernel/kexec_loaded; verify kernel kexec support: {error}"
+        ))
+    })?;
+    parse_armed(&value)
 }
 
 fn parse_armed(value: &str) -> io::Result<bool> {
@@ -95,11 +114,20 @@ fn file_load_enabled(value: &str) -> bool {
 fn ostree_status() -> Result<serde_json::Value, RuntimeError> {
     let output = Command::new("rpm-ostree")
         .args(["status", "--json"])
-        .output()?;
+        .output()
+        .map_err(|error| io::Error::other(format!("could not run rpm-ostree status --json: {error}; install rpm-ostree or inspect its service")))?;
     if !output.status.success() {
-        return Err(io::Error::other("rpm-ostree status failed").into());
+        return Err(io::Error::other(
+            "rpm-ostree status failed; inspect `rpm-ostree status` and wait for any staging operation to finish",
+        )
+        .into());
     }
-    Ok(serde_json::from_slice(&output.stdout)?)
+    serde_json::from_slice(&output.stdout).map_err(|error| {
+        io::Error::other(format!(
+            "rpm-ostree returned invalid status data; inspect `rpm-ostree status`: {error}"
+        ))
+        .into()
+    })
 }
 
 fn no_trial_or_quarantine() -> Result<(), RuntimeError> {
@@ -110,7 +138,7 @@ fn no_trial_or_quarantine() -> Result<(), RuntimeError> {
     ] {
         if Path::new(path).try_exists()? {
             return Err(io::Error::other(
-                "a boot trial, quarantine, or trial opt-in blocks update-only kexec",
+                format!("update-only kexec is blocked by {path}; inspect the boot-trial state and logs before retrying"),
             )
             .into());
         }
@@ -155,40 +183,84 @@ fn inhibitor_blocks_shutdown(inhibitors: &serde_json::Value) -> Result<bool, Run
 fn ensure_no_blocking_shutdown_inhibitor() -> Result<(), RuntimeError> {
     let output = Command::new("systemd-inhibit")
         .args(["--list", "--json=short"])
-        .output()?;
+        .output()
+        .map_err(|error| io::Error::other(format!(
+            "could not inspect shutdown inhibitors; run `systemd-inhibit --list` before retrying: {error}"
+        )))?;
     if !output.status.success() {
-        return Err(io::Error::other("systemd inhibitor query failed").into());
+        return Err(io::Error::other(
+            "systemd inhibitor query failed; inspect `systemd-inhibit --list`",
+        )
+        .into());
     }
-    let inhibitors: serde_json::Value = serde_json::from_slice(&output.stdout)?;
-    if inhibitor_blocks_shutdown(&inhibitors)? {
-        return Err(io::Error::other("a blocking shutdown inhibitor defers kexec").into());
+    let blocked = serde_json::from_slice(&output.stdout)
+        .map_err(RuntimeError::from)
+        .and_then(|inhibitors| inhibitor_blocks_shutdown(&inhibitors))
+        .map_err(|error| {
+            io::Error::other(format!(
+                "cannot verify shutdown inhibitors; inspect `systemd-inhibit --list`: {error}"
+            ))
+        })?;
+    if blocked {
+        return Err(io::Error::other(
+            "shutdown is blocked; run `systemd-inhibit --list` and wait for the blocking task to finish",
+        )
+        .into());
     }
     Ok(())
 }
 
 fn check_update_only_readiness() -> Result<(), RuntimeError> {
+    check_readiness(ReadinessPolicy::Strict).map(|_| ())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ReadinessPolicy {
+    Strict,
+    Manual,
+    Forced,
+}
+
+impl ReadinessPolicy {
+    const fn check_logins(self) -> bool {
+        matches!(self, Self::Strict)
+    }
+
+    const fn checks_optional(self) -> bool {
+        !matches!(self, Self::Forced)
+    }
+}
+
+fn check_readiness(policy: ReadinessPolicy) -> Result<serde_json::Value, RuntimeError> {
     let update_only = update_only_mode()?;
     // systemd always supplies INVOCATION_ID to a service. The standalone
     // operator command remains useful without inheriting the unit environment.
-    if std::env::var_os("INVOCATION_ID").is_some() && !update_only {
+    if policy == ReadinessPolicy::Strict
+        && std::env::var_os("INVOCATION_ID").is_some()
+        && !update_only
+    {
         return Err(io::Error::other("update-only mode is not enabled").into());
     }
-    let disabled = fs::read_to_string("/proc/sys/kernel/kexec_load_disabled")?;
+    let disabled = fs::read_to_string("/proc/sys/kernel/kexec_load_disabled").map_err(|error| {
+        io::Error::other(format!(
+            "cannot read /proc/sys/kernel/kexec_load_disabled; verify kernel kexec support: {error}"
+        ))
+    })?;
     if !file_load_enabled(&disabled) {
-        return Err(io::Error::other("kernel kexec loading is disabled").into());
+        return Err(io::Error::other(
+            "kernel kexec loading is disabled by /proc/sys/kernel/kexec_load_disabled; review host kernel policy and arrange a normal reboot if policy changes require it",
+        )
+        .into());
     }
     if armed()? || Path::new(OWNER).try_exists()? {
         return Err(io::Error::other(
-            "an existing kernel load or ownership marker blocks activation",
+            "an existing kernel load or /run/skillet-kexec-owner marker blocks activation; inspect /sys/kernel/kexec_loaded and the owner marker before retrying",
         )
         .into());
     }
     no_trial_or_quarantine()?;
     let status = ostree_status()?;
-    if !super::has_activation_target(&status)? {
-        return Err(io::Error::other("no eligible OSTree update is pending").into());
-    }
-    let target = super::activation_target(&status)?;
+    let target = eligible_activation_target(&status)?;
     let state = if target["staged"] == true {
         "staged"
     } else {
@@ -198,28 +270,162 @@ fn check_update_only_readiness() -> Result<(), RuntimeError> {
         "kexec candidate: eligible {state} OSTree update, version {}",
         safe_version(target)
     );
-    if defer_for_logged_in_users()? {
+    if policy.check_logins() && defer_for_logged_in_users()? {
         println!("kexec deferred: an interactive login session is active");
-        return Err(io::Error::other("an interactive login session blocks activation").into());
+        return Err(io::Error::other(
+            "an interactive login session blocks activation; inspect `loginctl list-sessions` and log out for scheduled activation, or use `sudo skillet kexec now` when ready for immediate downtime",
+        )
+        .into());
     }
-    if let Err(error) = ensure_no_blocking_shutdown_inhibitor() {
-        println!("kexec deferred: a shutdown inhibitor or inhibitor query blocks activation");
-        return Err(error);
-    }
-    if let Err(error) = ensure_backups_idle() {
-        println!("kexec deferred: backup work is not idle");
-        return Err(error);
+    if policy.checks_optional() {
+        if let Err(error) = ensure_no_blocking_shutdown_inhibitor() {
+            println!("kexec deferred: a shutdown inhibitor or inhibitor query blocks activation");
+            return Err(error);
+        }
+        if let Err(error) = ensure_backups_idle() {
+            println!("kexec deferred: backup work is not idle");
+            return Err(error);
+        }
     }
     println!("kexec ready");
+    Ok(status)
+}
+
+fn eligible_activation_target(
+    status: &serde_json::Value,
+) -> Result<&serde_json::Value, RuntimeError> {
+    let transaction = status.get("transaction").ok_or_else(|| {
+        io::Error::other(
+            "missing transaction state; inspect `rpm-ostree status --json` before retrying",
+        )
+    })?;
+    if !transaction.is_null() {
+        return Err(io::Error::other(
+            "an OSTree transaction is active; inspect `rpm-ostree status` and wait for staging to finish",
+        )
+        .into());
+    }
+    match super::has_activation_target(status) {
+        Ok(true) => (),
+        Ok(false) => {
+            return Err(io::Error::other(
+                "no eligible OSTree update is pending; inspect `rpm-ostree status` and wait for daily staging",
+            )
+            .into())
+        }
+        Err(_) => {
+            return Err(io::Error::other(
+                "rpm-ostree deployment status is invalid or a transaction is active; inspect `rpm-ostree status` and wait for staging to finish",
+            )
+            .into())
+        }
+    }
+    super::activation_target(status).map_err(|_| {
+        io::Error::other(
+            "no valid staged or newer default OSTree target is available; inspect `rpm-ostree status` and wait for staging",
+        )
+        .into()
+    })
+}
+
+fn backup_unit_blocker(unit: &str, query_succeeded: bool, state: &str) -> Option<String> {
+    if query_succeeded && matches!(state.trim(), "inactive" | "failed") {
+        None
+    } else {
+        Some(format!(
+            "maintenance deferred: backup unit {unit} is active or could not be verified; inspect `systemctl status {unit}` and retry when idle"
+        ))
+    }
+}
+
+fn validate_systemd_executable(executable: &Path) -> Result<&str, RuntimeError> {
+    let value = executable
+        .to_str()
+        .filter(|value| {
+            executable.is_absolute()
+                && !executable.components().any(|component| {
+                    matches!(
+                        component,
+                        std::path::Component::CurDir | std::path::Component::ParentDir
+                    )
+                })
+                && !value.is_empty()
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"/._-".contains(&byte))
+        })
+        .ok_or_else(|| io::Error::other("current executable path is not systemd-safe"))?;
+    Ok(value)
+}
+
+fn transient_service_command(executable: &Path, force: bool) -> Result<Command, RuntimeError> {
+    let executable = validate_systemd_executable(executable)?;
+    let mut command = Command::new("systemd-run");
+    command.args([
+        "--unit=skillet-kexec-now.service",
+        "--service-type=exec",
+        "--property=DefaultDependencies=no",
+        "--property=After=local-fs.target",
+        "--property=PrivateMounts=yes",
+        "--property=RuntimeMaxSec=120s",
+        "--property=TimeoutStopSec=20s",
+        "--property=Restart=no",
+        "--property=Environment=SKILLET_KEXEC_UPDATE_ONLY=1",
+        "--pipe",
+    ]);
+    command.arg(format!(
+        "--property=ExecStopPost={executable} kexec cleanup"
+    ));
+    command.args(["--collect", "--wait", "--quiet", "--"]);
+    command.args([executable, "kexec", "supervised"]);
+    if force {
+        command.arg("--force");
+    }
+    Ok(command)
+}
+
+fn handoff_arguments(manual_force: Option<bool>) -> &'static [&'static str] {
+    if manual_force.is_some() {
+        &["--check-inhibitors=no", "kexec"]
+    } else {
+        &["--check-inhibitors=yes", "kexec"]
+    }
+}
+
+fn manual_now(force: bool) -> Result<(), RuntimeError> {
+    let _status = check_readiness(if force {
+        ReadinessPolicy::Forced
+    } else {
+        ReadinessPolicy::Manual
+    })?;
+    let executable = std::env::current_exe()?;
+    let mut command = transient_service_command(&executable, force)?;
+    let status = command.status().map_err(|error| {
+        io::Error::other(format!(
+            "could not start systemd-run for {MANUAL_UNIT}; inspect systemd and retry: {error}"
+        ))
+    })?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "transient kexec activation service failed; inspect `journalctl -u {MANUAL_UNIT}`"
+        ))
+        .into());
+    }
     Ok(())
 }
 
 fn defer_for_logged_in_users() -> Result<bool, RuntimeError> {
     let output = Command::new("loginctl")
         .args(["--json=short", "list-sessions"])
-        .output()?;
+        .output()
+        .map_err(|error| io::Error::other(format!(
+            "could not query interactive logins with loginctl; retry after verifying logind: {error}"
+        )))?;
     if !output.status.success() {
-        return Err(io::Error::other("loginctl session query failed").into());
+        return Err(io::Error::other(
+            "loginctl session query failed; verify logind before retrying activation",
+        )
+        .into());
     }
     let sessions: serde_json::Value = serde_json::from_slice(&output.stdout)?;
     let blocking = has_interactive_session(&sessions)?;
@@ -251,7 +457,7 @@ mod tests;
 
 fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     if !nix::unistd::Uid::effective().is_root() {
-        return Err(io::Error::other("root is required").into());
+        return Err(io::Error::other("root is required; rerun the same command with sudo").into());
     }
     if matches!(command, Commands::FirmwareReboot) {
         return request_normal_reboot();
@@ -262,7 +468,14 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     if matches!(command, Commands::Check) {
         return check_update_only_readiness();
     }
-    let update_only = update_only_mode()?;
+    if let Commands::Now { force } = command {
+        return manual_now(force);
+    }
+    let manual_force = match command {
+        Commands::Supervised { force } => Some(force),
+        _ => None,
+    };
+    let update_only = manual_force.is_some() || update_only_mode()?;
     let invocation = std::env::var("INVOCATION_ID")?;
     if invocation.len() != 32 || !invocation.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(io::Error::other("missing valid service invocation identity").into());
@@ -276,6 +489,32 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
         cleanup(&identity)?;
         return Ok(());
     }
+    let checked_status = if let Some(force) = manual_force {
+        Some(check_readiness(readiness_policy(force))?)
+    } else {
+        None
+    };
+    let status = match checked_status {
+        Some(status) => status,
+        None => ostree_status()?,
+    };
+    dispatch_activation_worker(&identity, update_only, manual_force, &status)
+}
+
+fn readiness_policy(force: bool) -> ReadinessPolicy {
+    if force {
+        ReadinessPolicy::Forced
+    } else {
+        ReadinessPolicy::Manual
+    }
+}
+
+fn dispatch_activation_worker(
+    identity: &str,
+    update_only: bool,
+    manual_force: Option<bool>,
+    status: &serde_json::Value,
+) -> Result<(), RuntimeError> {
     if armed()? || Path::new(OWNER).exists() {
         return Err(io::Error::other("preexisting armed kernel or unresolved attempt").into());
     }
@@ -285,11 +524,14 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
             return Err(io::Error::other("kernel kexec loading is disabled").into());
         }
     }
-    let status = ostree_status()?;
     let action = if update_only {
-        super::update_only_action(&status)?
+        super::update_only_action(status).map_err(|_| {
+            io::Error::other(
+                "rpm-ostree has no eligible staged or newer default target, or a transaction is active; inspect `rpm-ostree status` and wait for staging",
+            )
+        })?
     } else {
-        super::activation_action(&status, time::OffsetDateTime::now_utc())?
+        super::activation_action(status, time::OffsetDateTime::now_utc())?
     };
     match action {
         super::ActivationAction::NormalReboot => {
@@ -305,14 +547,24 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     // Check before finalizing: systemctl refuses kexec while an interactive
     // user session is open. Leaving the update staged lets the next successful
     // automatic staging check retry without stranding a finalized deployment.
-    if defer_for_logged_in_users()? {
+    if manual_force.is_none() && defer_for_logged_in_users()? {
         return Ok(());
     }
-    if update_only {
+    if update_only && manual_force.is_none() {
         ensure_no_blocking_shutdown_inhibitor()?;
     }
-    let _configuration = skillet_core::maintenance::activation()?;
-    ensure_backups_idle()?;
+    start_kexec_handoff(identity, manual_force)
+}
+
+fn start_kexec_handoff(identity: &str, manual_force: Option<bool>) -> Result<(), RuntimeError> {
+    let _configuration = skillet_core::maintenance::activation().map_err(|error| {
+        io::Error::other(format!(
+            "activation is blocked by the Skillet maintenance gate; wait for configuration work to finish or reboot if /etc is finalized: {error}"
+        ))
+    })?;
+    if manual_force != Some(true) {
+        ensure_backups_idle()?;
+    }
     let mut owner = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -322,17 +574,48 @@ fn dispatch_inner(command: Commands) -> Result<(), RuntimeError> {
     owner.sync_all()?;
     checked("mount", &["--bind", "/sysroot", "/sysroot"])?;
     checked("mount", &["-o", "remount,bind,rw", "/sysroot"])?;
-    let entry = prepare_target(None, None)?;
+    let entry = prepare_target(None, None).map_err(|error| {
+        io::Error::other(format!(
+            "could not prepare the selected signed boot entry; inspect /boot/loader/entries and verify kexec-tools and OSTree state. If /run/skillet-maintenance/finalized exists, use console recovery or a normal reboot: {error}"
+        ))
+    })?;
     let loaded = Command::new("kexec")
         .args(["-s", "-l"])
         .arg(&entry.kernel)
         .arg(format!("--initrd={}", entry.initrd.display()))
         .arg(format!("--command-line={}", entry.options))
-        .status()?;
+        .status()
+        .map_err(|error| {
+            io::Error::other(format!(
+                "could not execute kexec-tools to load the signed kernel; install or repair kexec-tools and inspect the kexec service journal: {error}"
+            ))
+        })?;
     if !loaded.success() || !armed()? {
-        return Err(io::Error::other("signed kernel load failed").into());
+        return Err(io::Error::other(
+            "signed kernel load failed after finalization; inspect `journalctl -k -b` and verify the selected kernel signature. Configuration writes are held until reboot. Arrange a supervised normal reboot with console access if the handoff cannot complete",
+        )
+        .into());
     }
-    checked("systemctl", &["--check-inhibitors=yes", "kexec"])?;
+    if let Some(force) = manual_force {
+        if !force {
+            ensure_no_blocking_shutdown_inhibitor().map_err(|error| {
+                io::Error::other(format!(
+                    "shutdown inhibitor blocked kexec after target finalization; inspect the inhibitor and use console recovery or a normal reboot if needed: {error}"
+                ))
+            })?;
+        }
+        checked("systemctl", handoff_arguments(Some(force))).map_err(|error| {
+            io::Error::other(format!(
+                "systemctl kexec failed; inspect `journalctl -u {MANUAL_UNIT}` and use console recovery if the deployment was finalized: {error}"
+            ))
+        })?;
+    } else {
+        checked("systemctl", handoff_arguments(None)).map_err(|error| {
+            io::Error::other(format!(
+                "systemctl kexec failed; inspect the kexec service journal and use console recovery if the deployment was finalized: {error}"
+            ))
+        })?;
+    }
     // Remain alive until shutdown. RuntimeMaxSec makes a cancelled handoff
     // fail and invokes independent ExecStopPost cleanup, including on SIGKILL.
     loop {
@@ -432,12 +715,13 @@ fn ensure_backups_idle() -> Result<(), RuntimeError> {
     for unit in BACKUP_UNITS {
         let output = Command::new("systemctl")
             .args(["show", "--property=ActiveState", "--value", unit])
-            .output()?;
+            .output()
+            .map_err(|error| io::Error::other(format!(
+                "could not inspect backup unit {unit}; run `systemctl status {unit}` before retrying: {error}"
+            )))?;
         let state = String::from_utf8_lossy(&output.stdout);
-        if !output.status.success() || !matches!(state.trim(), "inactive" | "failed") {
-            return Err(
-                io::Error::other(format!("maintenance deferred: {unit} is not idle")).into(),
-            );
+        if let Some(message) = backup_unit_blocker(unit, output.status.success(), &state) {
+            return Err(io::Error::other(message).into());
         }
     }
     Ok(())

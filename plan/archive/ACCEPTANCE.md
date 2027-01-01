@@ -7195,3 +7195,19 @@ The older image-owned generic runner rejected the check subcommand, leaving
 the service gate closed. Verify the default runner after promotion. No kernel
 was loaded or handed off. The guest was shut off with one retained internal
 snapshot and a clean offline disk check.
+
+## 2027-01-01 — Immediate supervised Donbot kexec
+
+Workspace formatting and strict Clippy passed. All-target tests passed
+(846 passed, 37 ignored), including generic and host CLI parsing, login
+policy, force scope, deployment diagnostics and backup deferrals. The Joey
+Fedora base container passed both applies without repeat activation. Cleanup
+required a forced stop after the container stop timeout.
+
+The retained Donbot guest exercised the transient service properties with
+harmless substitutes. Failure and success returned 1 and 0 respectively.
+Both ran the cleanup hook. A missing-file probe with `--pipe` returned 2,
+showed stderr in the terminal and ran cleanup. The guest was shut off with
+one retained snapshot and passed the offline disk check. This exercised
+systemd supervision only. Signed loading and a physical handoff remain open
+under the [supervised trial](../../skillet/crates/kexec/README.md#supervised-trial).

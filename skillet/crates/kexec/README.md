@@ -136,7 +136,7 @@ version. Before scheduling a handoff, check the actual systemd runner on
 Donbot:
 
 ```sh
-sudo /usr/bin/skillet kexec check --help
+sudo /usr/bin/skillet kexec now --help
 sudo /usr/bin/skillet kexec check
 systemctl cat skillet-kexec-activate.service skillet-weekly-update-reboot.timer
 systemctl show skillet-weekly-update-reboot.timer -p Unit -p ActiveState -p ConditionResult
@@ -149,29 +149,40 @@ candidate before checking logins. Verify that the service includes the update-on
 policy and preflight, that the timer targets `skillet-kexec-activate.service`
 and that daily staging has no activation hook. An older image runner can
 reject the new command. Update the image runner before the trial in that case.
-Logged-in users defer activation, including your own SSH session. Check alone
-cannot establish that the staged kernel will load or that hardware will reset.
+Logged-in users defer scheduled activation, including your own SSH session.
+The supervised command below accepts that session. Neither the check nor
+the VM tests establish that the physical machine can complete the handoff.
 
 ### Supervised trial
 
-Arrange local console and power recovery first. Finish all applies and backups,
-inspect `systemd-inhibit --list`, and have other interactive users log out.
-The following commands **schedule a real handoff**. Use them only when ready
-for downtime. Sign out of the remaining session within the three-minute window.
+Arrange console and power recovery first. Finish applies and backups, and tell
+other users to save their work. From Donbot, run this **only when ready for
+immediate downtime**:
 
 ```sh
-sudo touch /run/skillet-kexec-once
-sudo systemd-run --unit=skillet-supervised-kexec --on-active=3min \
-  /usr/bin/systemctl start skillet-kexec-activate.service
+sudo skillet kexec now
 ```
 
-Cancel a pending trial before it fires with
-`sudo systemctl stop skillet-supervised-kexec.timer` and
-`sudo rm -f /run/skillet-kexec-once`. If a condition deferred the worker, remove
-the unused marker before trying again. Never bypass session or kernel checks.
+This runs the update readiness check while allowing interactive logins,
+including SSH. It respects backups and blocking shutdown inhibitors. Stay
+connected while it runs. The handoff disconnects all sessions. The command
+does not opt you into the weekly timer.
+
+`sudo skillet kexec now --force` skips the operational preflight, including
+backup and shutdown inhibitor checks. It can interrupt active writes. Root,
+an eligible OSTree deployment, exclusive ownership, trial protection and the
+signed kernel load are still required. Neither command falls back to firmware.
+
+If the command stops, read the failed check and suggested action in the
+terminal. Use `rpm-ostree status` to check for a pending deployment and
+`systemd-inhibit --list` to identify a shutdown blocker. If a signed load
+fails, inspect `sudo journalctl -k -b` and the selected deployment's boot
+entry. If `/run/skillet-maintenance/finalized` exists, Skillet holds further
+configuration writes until reboot. Keep the marker in place and arrange a
+supervised normal reboot with console access if the handoff cannot complete.
+
 After reconnection, check the booted deployment, `uname -r`, `systemctl --failed`
-and `journalctl -b -1 -u skillet-kexec-activate.service`. A failure after OSTree
-finalization may require a supervised normal reboot before further configuration.
+and `journalctl -b -1 -u skillet-kexec-now.service`.
 
 After a successful supervised trial, opt into weekly attempts by creating
 `/etc/skillet/allow-automatic-reboot` and running
