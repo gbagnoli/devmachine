@@ -367,12 +367,15 @@ fn transient_service_command(executable: &Path, force: bool) -> Result<Command, 
         "--property=DefaultDependencies=no",
         "--property=After=local-fs.target",
         "--property=PrivateMounts=yes",
-        "--property=RuntimeMaxSec=120s",
         "--property=TimeoutStopSec=20s",
         "--property=Restart=no",
         "--property=Environment=SKILLET_KEXEC_UPDATE_ONLY=1",
         "--pipe",
     ]);
+    command.arg(format!(
+        "--property=RuntimeMaxSec={}",
+        super::HANDOFF_TIMEOUT
+    ));
     command.arg(format!(
         "--property=ExecStopPost={executable} kexec cleanup"
     ));

@@ -7,6 +7,9 @@ mod boot_trial;
 pub mod runtime;
 pub mod service;
 
+// Covers OSTree finalization, kernel loading and the entire shutdown transaction.
+pub(crate) const HANDOFF_TIMEOUT: &str = "30min";
+
 /// Report whether rpm-ostree has an update selected for the next boot.
 /// This includes a staged deployment and a deployment finalized by an earlier
 /// attempt that was deferred before kexec could run.

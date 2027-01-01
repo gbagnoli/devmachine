@@ -29,6 +29,9 @@ pub const UPDATE_DROPIN: &str =
 pub const WEEKLY_KEXEC_DROPIN: &str =
     "/etc/systemd/system/skillet-kexec-activate.service.d/50-skillet-weekly-kexec.conf";
 const WEEKLY_KEXEC_RECEIPT: &str = "/var/lib/skillet/kexec/weekly-kexec-activation.applied";
+const HANDOFF_DROPIN: &str =
+    "/etc/systemd/system/skillet-kexec-activate.service.d/50-skillet-handoff-timeout.conf";
+const HANDOFF_RECEIPT: &str = "/var/lib/skillet/kexec/handoff-timeout.applied";
 const WEEKLY_TIMER_RECEIPT: &str = "/var/lib/skillet/kexec/weekly-timer.applied";
 const AUTO_REBOOT_MARKER: &str = "/etc/skillet/allow-automatic-reboot";
 
@@ -155,6 +158,7 @@ where
         &legacy,
         Some(&receipt),
     )? {
+        converge_handoff_timeout(system, files)?;
         converge_update_trigger(system, files, trigger)?;
         converge_timers(system)?;
         return Ok(());
@@ -180,6 +184,7 @@ where
         files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &owner)?;
         files.ensure_file(state, receipt.as_bytes(), Some(0o644), &owner)?;
     }
+    converge_handoff_timeout(system, files)?;
     converge_update_trigger(system, files, trigger)?;
     converge_timers(system)?;
     Ok(())
@@ -250,7 +255,13 @@ pub fn apply_weekly(
                 staging_calendar,
                 WEEKLY_TRIGGER_CONTENT,
             )?;
-            converge_weekly_kexec_dropin(system, files)?;
+            converge_activation_dropin(
+                system,
+                files,
+                WEEKLY_KEXEC_DROPIN,
+                WEEKLY_KEXEC_RECEIPT,
+                WEEKLY_KEXEC_DROPIN_CONTENT,
+            )?;
             apply_weekly_kexec(system, files, reboot_calendar)
         }
     }
@@ -355,21 +366,39 @@ where
     Ok(())
 }
 
-fn converge_weekly_kexec_dropin<S, F>(system: &S, files: &F) -> Result<(), Error>
+fn converge_handoff_timeout(
+    system: &(impl ServiceResource + ?Sized),
+    files: &(impl FileMutationResource + FileReadResource + ?Sized),
+) -> Result<(), Error> {
+    // Cover existing signed images without changing the exact vendor/legacy unit contract.
+    converge_activation_dropin(
+        system,
+        files,
+        HANDOFF_DROPIN,
+        HANDOFF_RECEIPT,
+        &format!("[Service]\nRuntimeMaxSec={}\n", super::HANDOFF_TIMEOUT),
+    )
+}
+
+fn converge_activation_dropin<S, F>(
+    system: &S,
+    files: &F,
+    unit_path: &'static str,
+    receipt_path: &str,
+    content: &str,
+) -> Result<(), Error>
 where
     S: ServiceResource + ?Sized,
     F: FileMutationResource + FileReadResource + ?Sized,
 {
     let owner = Ownership::named(Some("root"), Some("root"));
-    let path = Path::new(WEEKLY_KEXEC_DROPIN);
-    let receipt = Path::new(WEEKLY_KEXEC_RECEIPT);
+    let path = Path::new(unit_path);
+    let receipt = Path::new(receipt_path);
     let current = files.read_regular_file(path)?;
     let previous = files.read_regular_file(receipt)?;
     if let Some(bytes) = &current {
-        if bytes != WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes()
-            && previous.as_deref() != Some(bytes.as_slice())
-        {
-            return Err(Error::UnownedConfiguration(WEEKLY_KEXEC_DROPIN));
+        if bytes != content.as_bytes() && previous.as_deref() != Some(bytes.as_slice()) {
+            return Err(Error::UnownedConfiguration(unit_path));
         }
     }
     files.ensure_directory(
@@ -378,20 +407,10 @@ where
         &owner,
     )?;
     files.ensure_directory(Path::new("/var/lib/skillet/kexec"), Some(0o755), &owner)?;
-    let changed = files.ensure_file(
-        path,
-        WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes(),
-        Some(0o644),
-        &owner,
-    )?;
-    if changed || previous.as_deref() != Some(WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes()) {
+    let changed = files.ensure_file(path, content.as_bytes(), Some(0o644), &owner)?;
+    if changed || previous.as_deref() != Some(content.as_bytes()) {
         system.daemon_reload()?;
-        files.ensure_file(
-            receipt,
-            WEEKLY_KEXEC_DROPIN_CONTENT.as_bytes(),
-            Some(0o600),
-            &owner,
-        )?;
+        files.ensure_file(receipt, content.as_bytes(), Some(0o600), &owner)?;
     }
     Ok(())
 }

@@ -7211,3 +7211,19 @@ showed stderr in the terminal and ran cleanup. The guest was shut off with
 one retained snapshot and passed the offline disk check. This exercised
 systemd supervision only. Signed loading and a physical handoff remain open
 under the [supervised trial](../../skillet/crates/kexec/README.md#supervised-trial).
+
+## 2027-01-01 — Slow kexec handoff
+
+Donbot's journal showed both 120-second workers timing out. The second started
+at 15:04:02, requested kexec at 15:05:11 and hit cleanup at 15:06:02. The
+system reached kexec.target at 15:07:03. Kernel unload and the final handoff
+were not visible in the journal. Keep the physical console trial open.
+
+The 30-minute bound passed transient command, daily and weekly convergence,
+vendor migration, edited-file refusal and interrupted reload checks.
+After a base apply with the updated executable, systemd in the retained
+Donbot VM reported `RuntimeMaxUSec=30min` with the original cleanup command.
+Activation was never requested. Workspace formatting, strict Clippy and
+all-target tests passed (848 passed, 37 ignored). The Joey Fedora base check
+passed both applies with no repeated activation. The container required a
+forced stop after its normal cleanup timeout.

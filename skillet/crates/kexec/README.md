@@ -109,14 +109,18 @@ update remains staged and is retried after activation resumes.
 
 The service loads the uniquely matching signed kernel and initramfs, then requests
 graceful kexec respecting shutdown inhibitors. Its independent `ExecStopPost`
-unloads only a kernel associated with its own boot and invocation. A 120-second
-runtime limit cleans up an abandoned handoff. Cleanup failures remain visible in
+unloads only a kernel associated with its own boot and invocation. Both scheduled
+and immediate kexec allow 30 minutes from worker startup through shutdown.
+This is a maximum, so a ready machine proceeds immediately. On timeout, cleanup
+can unload the prepared kernel even during a slow shutdown. Cleanup failures remain visible in
 the journal and retain the ownership marker, preventing another attempt.
 
 The ownership marker is under `/run`; neither it nor an armed kernel survives a
 power loss. The ordinary OSTree bootloader entries remain available for firmware
 boot. Rebooting does not restore application data changed by an OS update.
 
+After apply, verify the scheduled limit with
+`systemctl show skillet-kexec-activate.service -p RuntimeMaxUSec`.
 Inspect failures with `journalctl -u skillet-kexec-activate.service`. Do not remove
 an unresolved marker or unload a kernel until ownership has been investigated.
 

@@ -33,6 +33,10 @@ after worker failure; unloading the kernel alone cannot undo that merge boundary
 Cleanup restores the staging daemon's temporary mask. Other administrative tools
 must observe the maintenance boundary. Remote multi-phase apply may be interrupted
 and retried after reboot; its complete sequence is not an atomic transaction.
+Manual and scheduled kexec share a 30-minute runtime bound. OSTree preparation
+and shutdown consume the same budget, and early timeout cleanup can unload the
+kernel while shutdown is still running. A managed service drop-in extends the
+limit on existing images while preserving exact vendor unit migration checks.
 Firmware/TPM policy changes remain supervised. Remote apply uses its verified
 workstation runner through scoped runtime systemd overrides for the transaction.
 On a promotion-capable image, successful remote apply atomically selects a

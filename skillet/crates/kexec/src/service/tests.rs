@@ -19,6 +19,13 @@ fn image_migration_retires_overrides_and_disables_legacy_timers() {
     }
     apply(&system, &files, binary).unwrap();
     assert!(files.read_regular_file(Path::new(PATH)).unwrap().is_none());
+    assert_eq!(
+        files
+            .read_regular_file(Path::new(HANDOFF_DROPIN))
+            .unwrap()
+            .as_deref(),
+        Some(b"[Service]\nRuntimeMaxSec=30min\n".as_slice())
+    );
     assert!(files
         .read_regular_file(Path::new(
             "/etc/systemd/system/skillet-kexec-activate.service.skillet-legacy"
@@ -55,6 +62,38 @@ fn image_migration_retires_overrides_and_disables_legacy_timers() {
     );
     assert!(!system.service_is_active(REBOOT_TIMER).unwrap());
     apply(&system, &files, binary).unwrap();
+}
+
+#[test]
+fn handoff_timeout_retries_reload_and_preserves_operator_edits() {
+    let files = MockFiles::new();
+    let system = MockSystem::new();
+    system.fail_reload_once.store(true, Ordering::SeqCst);
+    assert!(converge_handoff_timeout(&system, &files).is_err());
+    let receipt = Path::new(HANDOFF_RECEIPT);
+    assert!(files.read_file(receipt).unwrap().is_none());
+    converge_handoff_timeout(&system, &files).unwrap();
+    let path = Path::new(HANDOFF_DROPIN);
+    assert_eq!(
+        files.read_file(receipt).unwrap(),
+        files.read_file(path).unwrap()
+    );
+    system.services.lock().unwrap().clear();
+    converge_handoff_timeout(&system, &files).unwrap();
+    assert!(!system
+        .services
+        .lock()
+        .unwrap()
+        .contains_key("daemon-reload"));
+    files.files.lock().unwrap().insert(
+        HANDOFF_DROPIN.into(),
+        b"[Service]\nRuntimeMaxSec=1h\n".to_vec(),
+    );
+    assert!(matches!(
+        converge_handoff_timeout(&system, &files),
+        Err(Error::UnownedConfiguration(HANDOFF_DROPIN))
+    ));
+    assert_eq!(system.start_count.load(Ordering::SeqCst), 0);
 }
 
 #[test]
@@ -272,6 +311,7 @@ fn weekly_kexec_uses_shared_checked_unit_and_keeps_staging_separate() {
     let kexec = read(PATH);
     assert!(kexec.contains("/usr/bin/skillet kexec run"));
     assert!(kexec.contains("/usr/bin/skillet kexec cleanup"));
+    assert_eq!(read(HANDOFF_DROPIN), "[Service]\nRuntimeMaxSec=30min\n");
     let dropin = read(WEEKLY_KEXEC_DROPIN);
     for directive in [
         "ConditionPathExists=|/etc/skillet/allow-automatic-reboot",

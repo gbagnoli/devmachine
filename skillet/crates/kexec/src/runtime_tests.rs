@@ -137,7 +137,7 @@ fn manual_transient_service_uses_same_executable_for_worker_and_cleanup() {
     assert!(args.contains(&"--property=DefaultDependencies=no"));
     assert!(args.contains(&"--property=After=local-fs.target"));
     assert!(args.contains(&"--property=PrivateMounts=yes"));
-    assert!(args.contains(&"--property=RuntimeMaxSec=120s"));
+    assert!(args.contains(&"--property=RuntimeMaxSec=30min"));
     assert!(args.contains(&"--property=TimeoutStopSec=20s"));
     assert!(args.contains(&"--property=Restart=no"));
     assert!(args.contains(&"--collect"));
