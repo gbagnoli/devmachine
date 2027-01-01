@@ -7251,3 +7251,21 @@ fixture before and after the guest reboot, including repeated convergence,
 recovery from injected failure, persisted data and stable container identity
 on reapply. Guest snapshots and injected failure diagnostics remain in
 `/var/lib/skillet-smoke`. This was a fixture run without provider activation.
+
+## 2027-01-01 — Release updater on pre-AVX2 x86_64
+
+Donbot's installed 0.7.6 trapped in the reqwest worker at ELF offset
+`0xadbcd7`, a 256-bit broadcast in the generic ring X25519 implementation.
+The host supports AVX and lacks AVX2. The attested x86_64 0.7.7 archive had
+the same instruction. On the physical CPU in separate user and mount namespaces
+with disposable update state, the image and published 0.7.7 CLI both exited
+132 on `update check`. The updated optimized musl CLI reached the GitHub
+releases API and returned success. The release guard rejected the broken
+binary and accepted the rebuild. The loopback ClientHello regression passed
+in both debug and release builds.
+
+Workspace formatting, strict Clippy, tests (849 passed, 37 ignored) and the
+Joey Fedora base check passed; repeat apply issued no additional activation.
+Container cleanup required forced stop after the stop timeout. Actionlint
+passed for the release workflow. The next published build and host activation
+remain unverified. No update was applied on the physical host.

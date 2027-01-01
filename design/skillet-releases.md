@@ -41,6 +41,14 @@ repositories to catch behavior changes.
 
 ## Release archives for host updates
 
+The x86_64 musl artifacts must also run on hosts without AVX2. Native
+dependencies need the same baseline as Rust, even on a runner whose GCC
+defaults to x86-64-v3. The workspace lock selects `cc` 1.11.0, which passes
+`-march=x86-64` to GCC for generic Linux x86_64 builds. Release validation
+checks the optimized CLI's generic ring X25519 routine separately from
+runtime-dispatched paths. A version probe cannot exercise the updater's TLS
+handshake.
+
 Release CI packages every validated generic/host executable pair for each native
 musl target, plus the version/commit identity. The archive is attested by the
 release workflow using GitHub OIDC after the full check job succeeds. Both the

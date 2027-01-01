@@ -85,6 +85,33 @@ jobs:
       - name: Build matching release binaries
         working-directory: skillet
         run: cargo build --locked --release --target "$BUILD_TARGET" --workspace --bins
+      - name: Check generic Ring X25519 CPU compatibility
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: |
+          set -euo pipefail
+          binary="$CARGO_TARGET_DIR/$BUILD_TARGET/release/skillet"
+          symbols=$(nm --defined-only "$binary" | awk '$NF ~ /(^|_)x25519_ge_scalarmult_base$/ { print $NF }')
+          count=$(awk 'NF { n++ } END { print n+0 }' <<<"$symbols")
+          if [[ $count -ne 1 ]]; then
+            echo "expected exactly one defined generic Ring X25519 symbol; found $count" >&2
+            exit 1
+          fi
+          symbol=$symbols
+          objdump -d --no-show-raw-insn --disassemble="$symbol" "$binary" |
+            awk '
+              /^[[:space:]]*[[:xdigit:]]+:/ {
+                count++
+                if ($2 ~ /^v[a-z][[:alnum:]]*$/ ||
+                    $2 ~ /^(andn|bextr|blsi|blsmsk|blsr|bzhi|mulx|pdep|pext|rorx|sarx|shlx|shrx|tzcnt|lzcnt)$/) {
+                  print "unsupported generic X25519 instruction: " $2
+                  bad=1
+                }
+              }
+              END {
+                if (!count) { print "generic X25519 symbol has no instructions" > "/dev/stderr"; exit 2 }
+                if (bad) exit 1
+              }
+            '
       - name: Verify source and binary identity
         id: release
         env:

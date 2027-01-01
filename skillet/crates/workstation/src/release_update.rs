@@ -30,6 +30,12 @@ pub enum Error {
 
 type Result<T> = std::result::Result<T, Error>;
 
+fn http_client() -> reqwest::blocking::ClientBuilder {
+    reqwest::blocking::Client::builder()
+        .user_agent("skillet-release-update")
+        .timeout(Duration::from_secs(120))
+}
+
 /// Stable versions only. A 0.x minor is a compatibility boundary.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct Version(pub u64, pub u64, pub u64);
@@ -141,10 +147,7 @@ pub fn download(host: &str, current: &str) -> Result<Option<VerifiedRelease>> {
         return Err(Error::Invalid("unknown host profile"));
     }
     let current = Version::parse(current)?;
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("skillet-release-update")
-        .timeout(Duration::from_secs(120))
-        .build()?;
+    let client = http_client().build()?;
     let releases: Vec<Release> = client
         .get(format!(
             "https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"

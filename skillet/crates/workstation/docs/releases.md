@@ -49,7 +49,9 @@ Both musl targets publish `skillet-<target>.tar.gz` containing the generic CLI,
 all host executables and `release.json` with the tested version and commit.
 Each archive has a matching `.sigstore.json` GitHub build attestation bundle.
 CI attests only after full checks and source/binary identity verification.
-Host automatic download and activation are still under implementation.
+Build from the locked workspace with the generic x86_64 target. Leave CPU
+tuning to runtime dispatch. Release CI inspects the optimized generic X25519
+path for instructions that would crash older CPUs during HTTPS startup.
 
 ## Automatic host updates
 

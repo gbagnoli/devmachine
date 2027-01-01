@@ -1,4 +1,52 @@
 use super::*;
+use std::{net::TcpListener, thread, time::Instant};
+
+#[test]
+fn updater_client_sends_tls_client_hello_and_reports_closed_connection() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let (mut stream, _) = loop {
+            match listener.accept() {
+                Ok(connection) => break connection,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        return Err(error);
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(error) => return Err(error),
+            }
+        };
+        stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+        let mut hello = [0; 9];
+        stream.read_exact(&mut hello)?;
+        Ok::<_, std::io::Error>(hello)
+    });
+
+    let client = http_client()
+        .timeout(Duration::from_secs(2))
+        .no_proxy()
+        .build()
+        .unwrap();
+    let response = client.get(format!("https://{address}/release")).send();
+    let hello = server.join().unwrap().unwrap();
+    assert!(
+        response.is_err(),
+        "server closes after capturing ClientHello"
+    );
+    assert_eq!(hello[0], 0x16, "TLS handshake record");
+    assert_eq!(hello[1], 0x03, "TLS record legacy version major");
+    assert!((1..=4).contains(&hello[2]), "supported TLS record version");
+    let record_length = u16::from_be_bytes([hello[3], hello[4]]);
+    assert!(record_length > 0, "nonempty TLS record");
+    assert_eq!(hello[5], 0x01, "ClientHello handshake message");
+    let handshake_length = u32::from_be_bytes([0, hello[6], hello[7], hello[8]]);
+    assert!(handshake_length > 0, "nonempty ClientHello");
+}
+
 #[test]
 fn channel_rejects_prereleases_downgrades_and_minor_changes() {
     let installed = Version::parse("0.6.1").unwrap();
